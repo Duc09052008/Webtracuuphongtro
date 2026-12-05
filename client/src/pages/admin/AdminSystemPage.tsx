@@ -21,7 +21,9 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  adminCreateLandmark,
   adminCreateUser,
+  adminCreateWard,
   adminDeleteUser,
   adminResetPassword,
   adminUpdateUser,
@@ -107,6 +109,19 @@ export function AdminSystemPage({
   const [showPw, setShowPw] = useState(false);
   const [pwError, setPwError] = useState<string | null>(null);
   const [savingPw, setSavingPw] = useState(false);
+
+  // Add Ward / Landmark Modals
+  const [wardModalOpen, setWardModalOpen] = useState(false);
+  const [wardName, setWardName] = useState('');
+  const [wardDistrict, setWardDistrict] = useState('');
+  const [wardFeatured, setWardFeatured] = useState(true);
+
+  const [landmarkModalOpen, setLandmarkModalOpen] = useState(false);
+  const [lmName, setLmName] = useState('');
+  const [lmShortName, setLmShortName] = useState('');
+  const [lmSubtitle, setLmSubtitle] = useState('');
+  const [lmCategory, setLmCategory] = useState<'UNIVERSITY' | 'INDUSTRIAL_ZONE' | 'AREA'>('INDUSTRIAL_ZONE');
+  const [lmWardId, setLmWardId] = useState<number>(wards[0]?.wardId ?? 1);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -222,6 +237,43 @@ export function AdminSystemPage({
     await resolveReport(reportId, 'RESOLVED');
     await loadOverview();
     showToast('Đã đánh dấu xử lý báo cáo');
+  };
+
+  const handleCreateWardSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      await adminCreateWard({ name: wardName, district: wardDistrict, isFilterFeatured: wardFeatured });
+      setWardModalOpen(false);
+      setWardName('');
+      setWardDistrict('');
+      await Promise.all([loadOverview(), onDataChanged()]);
+      showToast('Đã thêm khu vực / phường mới');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể thêm khu vực');
+    }
+  };
+
+  const handleCreateLandmarkSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      const iconName = lmCategory === 'UNIVERSITY' ? 'GraduationCap' : lmCategory === 'INDUSTRIAL_ZONE' ? 'Factory' : 'MapPin';
+      await adminCreateLandmark({
+        name: lmName,
+        shortName: lmShortName || lmName,
+        subtitle: lmSubtitle || 'Khu vực mở rộng mới',
+        category: lmCategory,
+        iconName,
+        wardId: lmWardId || wards[0]?.wardId || 1,
+      });
+      setLandmarkModalOpen(false);
+      setLmName('');
+      setLmShortName('');
+      setLmSubtitle('');
+      await Promise.all([loadOverview(), onDataChanged()]);
+      showToast('Đã thêm điểm mốc trường / KCN mới');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể thêm điểm mốc');
+    }
   };
 
   const openCreateUserModal = () => {
@@ -782,16 +834,27 @@ export function AdminSystemPage({
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       {targetRoom && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingRoom(targetRoom);
-                            setRoomModalOpen(true);
-                          }}
-                          className="h-9 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-xs font-bold text-[#334155] cursor-pointer"
-                        >
-                          Sửa phòng {rep.roomCode}
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingRoom(targetRoom);
+                              setRoomModalOpen(true);
+                            }}
+                            className="h-9 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-xs font-bold text-[#334155] cursor-pointer"
+                          >
+                            Sửa phòng {rep.roomCode}
+                          </button>
+                          {targetRoom.approvalStatus !== 'REJECTED' && (
+                            <button
+                              type="button"
+                              onClick={() => handleApproval(targetRoom.roomId, 'REJECTED')}
+                              className="h-9 px-3 rounded-lg border border-[#FECACA] hover:bg-[#FEF2F2] text-xs font-bold text-[#DC2626] cursor-pointer"
+                            >
+                              Ẩn tin ngay
+                            </button>
+                          )}
+                        </>
                       )}
                       {rep.reportStatus === 'OPEN' && (
                         <button
@@ -815,10 +878,33 @@ export function AdminSystemPage({
           <div className="space-y-6">
             {data.landmarkStats && data.landmarkStats.length > 0 && (
               <section className="bg-white rounded-xl border border-[#E2E8F0] p-5">
-                <h2 className="text-base font-extrabold text-[#0F172A] mb-4">
-                  Hiệu quả phòng trọ &amp; lượt kết nối Zalo theo điểm mốc
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                  <h2 className="text-base font-extrabold text-[#0F172A]">
+                    Hiệu quả phòng trọ &amp; lượt kết nối Zalo theo điểm mốc
+                  </h2>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setWardModalOpen(true)}
+                      className="h-9 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-xs font-bold text-[#334155] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-[#0F766E]" />
+                      <span>Thêm Khu vực/Phường ({wards.length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLmWardId(wards[0]?.wardId ?? 1);
+                        setLandmarkModalOpen(true);
+                      }}
+                      className="h-9 px-3 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Thêm Điểm mốc Trường/KCN ({landmarks.length})</span>
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                   {data.landmarkStats.map((ls) => {
                     const availPct =
                       ls.totalRooms > 0 ? Math.round((ls.availableRooms / ls.totalRooms) * 100) : 0;
@@ -887,9 +973,172 @@ export function AdminSystemPage({
           amenities={amenities}
           defaultZaloPhone={currentUser.zaloPhone ?? currentUser.phone}
           defaultContactName={currentUser.fullName}
+          suggestedRoomCode={`#P${Math.max(138, ...data.rooms.map((r) => Number(r.roomCode.replace(/\D/g, '')) || 0)) + 1}`}
+          ownerOptions={data.users.filter((u) => u.role === 'LANDLORD' || u.role === 'ADMIN')}
           onClose={() => setRoomModalOpen(false)}
           onSave={handleSaveRoom}
         />
+      )}
+
+      {/* Modal: Thêm Khu vực / Phường mới */}
+      {wardModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-[#0F172A]">Thêm Khu vực / Phường mới</h3>
+              <button
+                type="button"
+                onClick={() => setWardModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-200 text-[#64748B] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateWardSubmit} className="p-5 space-y-3.5">
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Tên Phường / Xã / Thị trấn *</label>
+                <input
+                  type="text"
+                  required
+                  value={wardName}
+                  onChange={(e) => setWardName(e.target.value)}
+                  placeholder="VD: P. Hóa An"
+                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Thành phố / Huyện *</label>
+                <input
+                  type="text"
+                  required
+                  value={wardDistrict}
+                  onChange={(e) => setWardDistrict(e.target.value)}
+                  placeholder="VD: TP. Biên Hòa"
+                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                />
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#334155] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={wardFeatured}
+                  onChange={(e) => setWardFeatured(e.target.checked)}
+                  className="accent-[#0F766E]"
+                />
+                <span>Hiển thị ưu tiên ở bộ lọc trang Tìm phòng</span>
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setWardModalOpen(false)}
+                  className="h-10 px-4 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-[#475569] cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="h-10 px-5 rounded-xl bg-[#0F766E] text-white text-sm font-bold cursor-pointer"
+                >
+                  Thêm khu vực
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Thêm Điểm mốc Trường ĐH / KCN mới */}
+      {landmarkModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-[#0F172A]">Thêm Điểm mốc Trường / KCN</h3>
+              <button
+                type="button"
+                onClick={() => setLandmarkModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-200 text-[#64748B] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateLandmarkSubmit} className="p-5 space-y-3.5">
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Tên đầy đủ điểm mốc *</label>
+                <input
+                  type="text"
+                  required
+                  value={lmName}
+                  onChange={(e) => setLmName(e.target.value)}
+                  placeholder="VD: KCN Loteco – Long Bình"
+                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#334155] mb-1">Tên ngắn *</label>
+                  <input
+                    type="text"
+                    required
+                    value={lmShortName}
+                    onChange={(e) => setLmShortName(e.target.value)}
+                    placeholder="VD: KCN Loteco"
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#334155] mb-1">Phân loại</label>
+                  <select
+                    value={lmCategory}
+                    onChange={(e) => setLmCategory(e.target.value as 'UNIVERSITY' | 'INDUSTRIAL_ZONE' | 'AREA')}
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm"
+                  >
+                    <option value="INDUSTRIAL_ZONE">Khu công nghiệp</option>
+                    <option value="UNIVERSITY">Trường ĐH / CĐ</option>
+                    <option value="AREA">Khu vực dân cư</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Thuộc khu vực / phường</label>
+                <select
+                  value={lmWardId}
+                  onChange={(e) => setLmWardId(Number(e.target.value))}
+                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm"
+                >
+                  {wards.map((w) => (
+                    <option key={w.wardId} value={w.wardId}>
+                      {w.name} ({w.district})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Mô tả ngắn hiển thị trang chủ</label>
+                <input
+                  type="text"
+                  value={lmSubtitle}
+                  onChange={(e) => setLmSubtitle(e.target.value)}
+                  placeholder="VD: P. Long Bình • Bán kính dưới 2km"
+                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setLandmarkModalOpen(false)}
+                  className="h-10 px-4 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-[#475569] cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="h-10 px-5 rounded-xl bg-[#0F766E] text-white text-sm font-bold cursor-pointer"
+                >
+                  Thêm điểm mốc
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* Modal: Create / Edit User */}

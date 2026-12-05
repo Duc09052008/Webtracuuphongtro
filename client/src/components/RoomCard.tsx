@@ -1,4 +1,4 @@
-import { BadgeCheck, Heart, MapPin, Maximize2 } from 'lucide-react';
+import { BadgeCheck, Heart, MapPin, Maximize2, Scale } from 'lucide-react';
 import type { Room } from '../types';
 import { computeDefaultMonthlyEstimate, formatDistance, formatMoney, formatPriceVnd } from '../utils/format';
 import { ZaloBadgeIcon } from './Icons';
@@ -8,9 +8,18 @@ interface RoomCardProps {
   onOpenDetail: (room: Room) => void;
   onQuickZalo: (room: Room) => void;
   onToggleSave?: (room: Room) => void;
+  compareSelected?: boolean;
+  onToggleCompare?: (room: Room) => void;
 }
 
-export function RoomCard({ room, onOpenDetail, onQuickZalo, onToggleSave }: RoomCardProps) {
+export function RoomCard({
+  room,
+  onOpenDetail,
+  onQuickZalo,
+  onToggleSave,
+  compareSelected,
+  onToggleCompare,
+}: RoomCardProps) {
   const isAvailable = room.status === 'AVAILABLE';
   const estMonthly = computeDefaultMonthlyEstimate(room);
 
@@ -61,23 +70,44 @@ export function RoomCard({ room, onOpenDetail, onQuickZalo, onToggleSave }: Room
             <span />
           )}
 
-          {onToggleSave && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleSave(room);
-              }}
-              aria-label={room.isSaved ? 'Bỏ lưu phòng' : 'Lưu phòng yêu thích'}
-              className={`pointer-events-auto w-8 h-8 rounded-full flex items-center justify-center shadow-sm transition-colors cursor-pointer ${
-                room.isSaved
-                  ? 'bg-[#DC2626] text-white'
-                  : 'bg-white/90 hover:bg-white text-[#475569] hover:text-[#DC2626]'
-              }`}
-            >
-              <Heart className={`w-4 h-4 ${room.isSaved ? 'fill-current' : ''}`} />
-            </button>
-          )}
+          <div className="pointer-events-auto flex items-center gap-1.5">
+            {onToggleCompare && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleCompare(room);
+                }}
+                aria-label={compareSelected ? 'Bỏ so sánh' : 'Thêm vào so sánh'}
+                className={`h-8 px-2.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 shadow-sm transition-colors cursor-pointer ${
+                  compareSelected
+                    ? 'bg-[#0F766E] text-white'
+                    : 'bg-white/90 hover:bg-white text-[#334155] hover:text-[#0F766E]'
+                }`}
+              >
+                <Scale className="w-3.5 h-3.5" />
+                <span>{compareSelected ? 'Đã chọn' : 'So sánh'}</span>
+              </button>
+            )}
+
+            {onToggleSave && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleSave(room);
+                }}
+                aria-label={room.isSaved ? 'Bỏ lưu phòng' : 'Lưu phòng yêu thích'}
+                className={`w-8 h-8 rounded-full flex items-center justify-center shadow-sm transition-colors cursor-pointer ${
+                  room.isSaved
+                    ? 'bg-[#DC2626] text-white'
+                    : 'bg-white/90 hover:bg-white text-[#475569] hover:text-[#DC2626]'
+                }`}
+              >
+                <Heart className={`w-4 h-4 ${room.isSaved ? 'fill-current' : ''}`} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

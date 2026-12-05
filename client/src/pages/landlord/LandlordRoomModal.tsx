@@ -2,6 +2,14 @@ import { X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { Amenity, Landmark, Room, UpsertRoomPayload, Ward } from '../../types';
 
+interface OwnerOption {
+  userId: number;
+  fullName: string;
+  zaloPhone?: string | null;
+  phone?: string;
+  role: string;
+}
+
 interface LandlordRoomModalProps {
   editingRoom: Room | null;
   wards: Ward[];
@@ -9,6 +17,8 @@ interface LandlordRoomModalProps {
   amenities: Amenity[];
   defaultZaloPhone?: string | null;
   defaultContactName?: string;
+  suggestedRoomCode?: string;
+  ownerOptions?: OwnerOption[];
   onClose: () => void;
   onSave: (payload: UpsertRoomPayload, editingRoomId?: number) => Promise<void>;
 }
@@ -20,6 +30,8 @@ export function LandlordRoomModal({
   amenities,
   defaultZaloPhone,
   defaultContactName,
+  suggestedRoomCode,
+  ownerOptions,
   onClose,
   onSave,
 }: LandlordRoomModalProps) {
@@ -51,9 +63,10 @@ export function LandlordRoomModal({
           zaloPhone: editingRoom.zaloPhone,
           contactName: editingRoom.contactName,
           amenityIds: editingRoom.amenities.map((a) => a.amenityId),
+          ownerUserId: editingRoom.ownerUserId,
         }
       : {
-          roomCode: '#P113',
+          roomCode: suggestedRoomCode || '#P113',
           title: '',
           address: '',
           wardId: wards[2]?.wardId ?? wards[0]?.wardId ?? 1,
@@ -75,6 +88,7 @@ export function LandlordRoomModal({
           zaloPhone: defaultZaloPhone || '0901002026',
           contactName: defaultContactName || 'Điều phối Nexus (Pilot)',
           amenityIds: amenities.slice(0, 5).map((a) => a.amenityId),
+          ownerUserId: ownerOptions?.[0]?.userId,
         }
   );
 
@@ -443,6 +457,38 @@ export function LandlordRoomModal({
               className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] outline-none text-sm"
             />
           </div>
+
+          {ownerOptions && ownerOptions.length > 0 && (
+            <div className="p-3.5 rounded-xl bg-[#F0FDFA] border border-[#CCFBF1]">
+              <label className="block text-xs font-bold text-[#0F766E] mb-1">
+                Chủ trọ sở hữu phòng (Admin phân quyền)
+              </label>
+              <select
+                value={formState.ownerUserId ?? ''}
+                onChange={(e) => {
+                  const chosenId = Number(e.target.value);
+                  const chosen = ownerOptions.find((o) => o.userId === chosenId);
+                  setFormState((prev) => ({
+                    ...prev,
+                    ownerUserId: chosenId,
+                    ...(editingRoom
+                      ? {}
+                      : {
+                          contactName: chosen?.fullName || prev.contactName,
+                          zaloPhone: chosen?.zaloPhone || chosen?.phone || prev.zaloPhone,
+                        }),
+                  }));
+                }}
+                className="w-full h-10 px-3 rounded-lg border border-[#99F6E4] bg-white outline-none text-sm font-semibold text-[#0F172A]"
+              >
+                {ownerOptions.map((opt) => (
+                  <option key={opt.userId} value={opt.userId}>
+                    {opt.fullName} ({opt.role === 'ADMIN' ? 'Admin' : 'Chủ trọ'})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-bold text-[#334155] mb-2">Tiện ích cơ bản</label>

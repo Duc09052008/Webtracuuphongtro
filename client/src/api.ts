@@ -148,6 +148,18 @@ export function verifyQuickPin(pin: string): Promise<{ valid: boolean; message: 
   );
 }
 
+export function updateProfile(payload: {
+  fullName?: string;
+  zaloPhone?: string;
+  quickPin?: string;
+}): Promise<{ user: AuthUser }> {
+  return requestJson(
+    '/api/auth/profile',
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    () => staticApi.updateProfile(payload, getStoredToken())
+  );
+}
+
 export async function fetchBootstrap(): Promise<BootstrapData> {
   const data = await requestJson<BootstrapData>(
     '/api/bootstrap',
@@ -199,12 +211,25 @@ export async function fetchRoomDetail(codeOrId: string): Promise<RoomDetailRespo
 export function logZaloInquiry(
   roomId: number,
   estimatedMonthlyTotal?: number,
-  channel = 'ZALO_WEB'
+  channel = 'ZALO_WEB',
+  appointment?: {
+    customerName?: string;
+    customerPhone?: string;
+    appointmentNote?: string;
+    leadStatus?: LeadStatus;
+  }
 ): Promise<{ logged: boolean }> {
   return requestJson(
     `/api/rooms/${roomId}/inquiries`,
-    { method: 'POST', body: JSON.stringify({ estimatedMonthlyTotal, channel }) },
-    () => staticApi.logInquiry(roomId, estimatedMonthlyTotal, channel, getStoredToken())
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        estimatedMonthlyTotal,
+        channel,
+        ...appointment,
+      }),
+    },
+    () => staticApi.logInquiry(roomId, estimatedMonthlyTotal, channel, getStoredToken(), appointment)
   );
 }
 
@@ -324,6 +349,21 @@ export function updateInquiryLead(
   );
 }
 
+export function createLandlordInquiry(payload: {
+  roomId: number;
+  customerName: string;
+  customerPhone?: string;
+  appointmentNote?: string;
+  leadStatus: LeadStatus;
+  estimatedMonthlyTotal?: number;
+}): Promise<{ inquiryId: number; autoBooked: boolean; roomCode: string }> {
+  return requestJson(
+    '/api/landlord/inquiries',
+    { method: 'POST', body: JSON.stringify(payload) },
+    () => staticApi.createLandlordInquiry(payload, getStoredToken())
+  );
+}
+
 export async function fetchAdminOverview(): Promise<AdminOverviewResponse> {
   const res = await requestJson<AdminOverviewResponse>(
     '/api/admin/overview',
@@ -419,5 +459,32 @@ export function resolveReport(
     `/api/admin/reports/${reportId}`,
     { method: 'PATCH', body: JSON.stringify({ reportStatus }) },
     () => staticApi.resolveReport(reportId, reportStatus, getStoredToken())
+  );
+}
+
+export function adminCreateWard(payload: {
+  name: string;
+  district: string;
+  isFilterFeatured: boolean;
+}): Promise<{ wardId: number }> {
+  return requestJson(
+    '/api/admin/wards',
+    { method: 'POST', body: JSON.stringify(payload) },
+    () => staticApi.adminCreateWard(payload, getStoredToken())
+  );
+}
+
+export function adminCreateLandmark(payload: {
+  name: string;
+  shortName: string;
+  subtitle: string;
+  category: 'UNIVERSITY' | 'INDUSTRIAL_ZONE' | 'AREA';
+  iconName: string;
+  wardId: number;
+}): Promise<{ landmarkId: number }> {
+  return requestJson(
+    '/api/admin/landmarks',
+    { method: 'POST', body: JSON.stringify(payload) },
+    () => staticApi.adminCreateLandmark(payload, getStoredToken())
   );
 }

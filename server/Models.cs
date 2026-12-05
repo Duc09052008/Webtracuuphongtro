@@ -141,12 +141,17 @@ public sealed record UpsertRoomRequest(
     string? Description,
     string? ZaloPhone,
     string? ContactName,
-    List<int>? AmenityIds
+    List<int>? AmenityIds,
+    int? OwnerUserId = null
 );
 
 public sealed record InquiryLogRequest(
     int? EstimatedMonthlyTotal,
-    string? Channel
+    string? Channel,
+    string? CustomerName = null,
+    string? CustomerPhone = null,
+    string? AppointmentNote = null,
+    string? LeadStatus = null
 );
 
 public sealed record ReportRoomRequest(
@@ -191,3 +196,33 @@ public sealed record UpdateInquiryLeadRequest(
 );
 
 public sealed record ReportStatusUpdateRequest(string ReportStatus);
+
+public sealed record ProfileUpdateRequest(
+    string? FullName,
+    string? ZaloPhone,
+    string? QuickPin
+);
+
+public sealed record LandlordCreateInquiryRequest(
+    int RoomId,
+    string CustomerName,
+    string? CustomerPhone,
+    string? AppointmentNote,
+    string LeadStatus,
+    int? EstimatedMonthlyTotal
+);
+
+public sealed record AdminCreateWardRequest(
+    string Name,
+    string District,
+    bool IsFilterFeatured
+);
+
+public sealed record AdminCreateLandmarkRequest(
+    string Name,
+    string ShortName,
+    string Subtitle,
+    string Category,
+    string IconName,
+    int WardId
+);

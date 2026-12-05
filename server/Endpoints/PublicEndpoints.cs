@@ -281,9 +281,26 @@ public static class PublicEndpoints
                 }
             }
 
+            if (!string.IsNullOrWhiteSpace(req.CustomerName))
+            {
+                custName = req.CustomerName.Trim();
+            }
+            if (!string.IsNullOrWhiteSpace(req.CustomerPhone))
+            {
+                custPhone = req.CustomerPhone.Trim();
+            }
+
+            var reqLeadStatus = (req.LeadStatus ?? string.Empty).Trim().ToUpperInvariant();
+            var leadStatus = (reqLeadStatus == "SCHEDULED" || !string.IsNullOrWhiteSpace(req.AppointmentNote))
+                ? "SCHEDULED"
+                : "NEW";
+            var note = string.IsNullOrWhiteSpace(req.AppointmentNote)
+                ? (leadStatus == "SCHEDULED" ? "Khách đặt lịch xem phòng qua web" : "Khách bấm liên hệ qua web")
+                : req.AppointmentNote.Trim();
+
             await db.ExecuteAsync("""
-                INSERT INTO dbo.ZaloInquiries (RoomId, CustomerUserId, CustomerName, CustomerPhone, EstimatedMonthlyTotal, Channel)
-                VALUES (@RoomId, @CustomerUserId, @CustomerName, @CustomerPhone, @EstimatedMonthlyTotal, @Channel)
+                INSERT INTO dbo.ZaloInquiries (RoomId, CustomerUserId, CustomerName, CustomerPhone, EstimatedMonthlyTotal, Channel, LeadStatus, AppointmentNote)
+                VALUES (@RoomId, @CustomerUserId, @CustomerName, @CustomerPhone, @EstimatedMonthlyTotal, @Channel, @LeadStatus, @AppointmentNote)
                 """,
                 new
                 {
@@ -292,7 +309,9 @@ public static class PublicEndpoints
                     CustomerName = custName,
                     CustomerPhone = custPhone,
                     req.EstimatedMonthlyTotal,
-                    Channel = string.IsNullOrWhiteSpace(req.Channel) ? "ZALO_WEB" : req.Channel.Trim()
+                    Channel = string.IsNullOrWhiteSpace(req.Channel) ? "ZALO_WEB" : req.Channel.Trim(),
+                    LeadStatus = leadStatus,
+                    AppointmentNote = note
                 });
 
             return Results.Ok(new { logged = true });

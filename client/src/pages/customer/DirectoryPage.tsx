@@ -25,6 +25,8 @@ interface DirectoryPageProps {
   onOpenDetail: (room: Room) => void;
   onQuickZalo: (room: Room) => void;
   onToggleSave: (room: Room) => void;
+  compareIds?: number[];
+  onToggleCompare?: (room: Room) => void;
 }
 
 const PRICE_OPTIONS: { key: PriceRangeKey; label: string }[] = [
@@ -62,9 +64,12 @@ export function DirectoryPage({
   onOpenDetail,
   onQuickZalo,
   onToggleSave,
+  compareIds = [],
+  onToggleCompare,
 }: DirectoryPageProps) {
   const [page, setPage] = useState(1);
   const [showAllWards, setShowAllWards] = useState(false);
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   const featuredWards = useMemo(
     () => (showAllWards ? wards : wards.filter((w) => w.isFilterFeatured)),
@@ -202,7 +207,20 @@ export function DirectoryPage({
 
       <div className="flex flex-col lg:flex-row gap-6 items-start">
         {/* Left Sidebar (25%) */}
-        <aside className="w-full lg:w-[280px] shrink-0 bg-white rounded-xl border border-[#E2E8F0] p-5 lg:sticky lg:top-[88px]">
+        <div className="w-full lg:hidden">
+          <button
+            type="button"
+            onClick={() => setShowMobileFilters((p) => !p)}
+            className="w-full h-11 px-4 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between text-sm font-bold text-[#0F172A] cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2">
+              <SlidersHorizontal className="w-4 h-4 text-[#0F766E]" />
+              <span>Bộ lọc khu vực &amp; giá {activeChips.length > 0 ? `(${activeChips.length} đang chọn)` : ''}</span>
+            </span>
+            <span className="text-xs text-[#0F766E]">{showMobileFilters ? 'Thu gọn' : 'Mở bộ lọc'}</span>
+          </button>
+        </div>
+        <aside className={`${showMobileFilters ? 'block' : 'hidden'} lg:block w-full lg:w-[280px] shrink-0 bg-white rounded-xl border border-[#E2E8F0] p-5 lg:sticky lg:top-[88px]`}>
           <div className="flex items-center justify-between pb-3.5 border-b border-[#E2E8F0]">
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4 text-[#0F766E]" />
@@ -395,7 +413,7 @@ export function DirectoryPage({
               <div>
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h1 className="text-lg sm:text-xl font-extrabold text-[#0F172A] tracking-tight">
-                    Danh sách phòng trọ khu vực Biên Hòa – Vĩnh Cửu
+                    Danh sách phòng trọ Đồng Nai &amp; Vùng lân cận
                   </h1>
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1]">
                     {totalCount} phòng
@@ -507,6 +525,8 @@ export function DirectoryPage({
                     onOpenDetail={onOpenDetail}
                     onQuickZalo={onQuickZalo}
                     onToggleSave={onToggleSave}
+                    compareSelected={compareIds.includes(room.roomId)}
+                    onToggleCompare={onToggleCompare}
                   />
                 ))}
               </div>

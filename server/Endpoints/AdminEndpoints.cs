@@ -324,6 +324,68 @@ public static class AdminEndpoints
 
             return Results.Ok(new { reportId, reportStatus = next });
         });
+
+        group.MapPost("/wards", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            AdminCreateWardRequest req) =>
+        {
+            var err = security.RequireRole(ctx, out _, "ADMIN");
+            if (err is not null) return err;
+
+            var name = (req.Name ?? string.Empty).Trim();
+            var district = (req.District ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(district))
+            {
+                return Results.BadRequest(new { message = "Vui lòng nhập tên phường/xã và quận/huyện." });
+            }
+
+            var dup = await db.QuerySingleAsync<int>("SELECT COUNT(1) FROM dbo.Wards WHERE LOWER(Name) = LOWER(@Name)", new { Name = name });
+            if (dup > 0) return Results.Conflict(new { message = $"Khu vực '{name}' đã tồn tại." });
+
+            var nextOrder = await db.QuerySingleAsync<int>("SELECT ISNULL(MAX(SortOrder), 0) + 1 FROM dbo.Wards");
+            var newId = await db.QuerySingleAsync<int>("""
+                INSERT INTO dbo.Wards (Name, District, IsFilterFeatured, SortOrder)
+                OUTPUT INSERTED.WardId
+                VALUES (@Name, @District, @IsFilterFeatured, @SortOrder)
+                """,
+                new { Name = name, District = district, req.IsFilterFeatured, SortOrder = nextOrder });
+
+            return Results.Created($"/api/admin/wards/{newId}", new { wardId = newId });
+        });
+
+        group.MapPost("/landmarks", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            AdminCreateLandmarkRequest req) =>
+        {
+            var err = security.RequireRole(ctx, out _, "ADMIN");
+            if (err is not null) return err;
+
+            var name = (req.Name ?? string.Empty).Trim();
+            var shortName = string.IsNullOrWhiteSpace(req.ShortName) ? name : req.ShortName.Trim();
+            var subtitle = string.IsNullOrWhiteSpace(req.Subtitle) ? "Khu vực mở rộng mới" : req.Subtitle.Trim();
+            if (string.IsNullOrWhiteSpace(name)) return Results.BadRequest(new { message = "Vui lòng nhập tên điểm mốc." });
+
+            var cat = (req.Category ?? "AREA").Trim().ToUpperInvariant();
+            if (cat != "UNIVERSITY" && cat != "INDUSTRIAL_ZONE" && cat != "AREA") cat = "AREA";
+            var icon = string.IsNullOrWhiteSpace(req.IconName) ? (cat == "UNIVERSITY" ? "GraduationCap" : cat == "INDUSTRIAL_ZONE" ? "Factory" : "MapPin") : req.IconName.Trim();
+
+            var rawSlug = new string(shortName.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
+            var slug = $"{(string.IsNullOrWhiteSpace(rawSlug) ? "landmark" : rawSlug)}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 10000}";
+            var nextOrder = await db.QuerySingleAsync<int>("SELECT ISNULL(MAX(SortOrder), 0) + 1 FROM dbo.Landmarks");
+
+            var newId = await db.QuerySingleAsync<int>("""
+                INSERT INTO dbo.Landmarks (Slug, Name, ShortName, Subtitle, Category, IconName, WardId, SortOrder)
+                OUTPUT INSERTED.LandmarkId
+                VALUES (@Slug, @Name, @ShortName, @Subtitle, @Category, @IconName, @WardId, @SortOrder)
+                """,
+                new { Slug = slug, Name = name, ShortName = shortName, Subtitle = subtitle, Category = cat, IconName = icon, req.WardId, SortOrder = nextOrder });
+
+            return Results.Created($"/api/admin/landmarks/{newId}", new { landmarkId = newId });
+        });
     }
 }
 

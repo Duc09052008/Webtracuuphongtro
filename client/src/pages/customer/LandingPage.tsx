@@ -29,6 +29,8 @@ interface LandingPageProps {
   onOpenDetail: (room: Room) => void;
   onQuickZalo: (room: Room) => void;
   onToggleSave: (room: Room) => void;
+  compareIds?: number[];
+  onToggleCompare?: (room: Room) => void;
 }
 
 const MUABAN_QUICK_CATEGORIES: { tag: CategoryTagKey; label: string; icon: typeof Flame }[] = [
@@ -51,6 +53,8 @@ export function LandingPage({
   onOpenDetail,
   onQuickZalo,
   onToggleSave,
+  compareIds = [],
+  onToggleCompare,
 }: LandingPageProps) {
   const [heroQuery, setHeroQuery] = useState('');
   const spotlightRoom =
@@ -306,6 +310,8 @@ export function LandingPage({
                 onOpenDetail={onOpenDetail}
                 onQuickZalo={onQuickZalo}
                 onToggleSave={onToggleSave}
+                compareSelected={compareIds.includes(room.roomId)}
+                onToggleCompare={onToggleCompare}
               />
             ))}
           </div>

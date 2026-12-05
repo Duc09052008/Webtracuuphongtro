@@ -167,6 +167,50 @@ public static class AuthEndpoints
 
             return Results.Ok(new { valid = true, message = "Đã mở khóa thao tác nhanh 1 chạm." });
         });
+
+        group.MapPatch("/profile", async (HttpContext ctx, IDbConnection db, SecurityService security, ProfileUpdateRequest req) =>
+        {
+            var err = security.RequireRole(ctx, out var payload);
+            if (err is not null) return err;
+
+            string? pin = null;
+            if (!string.IsNullOrWhiteSpace(req.QuickPin))
+            {
+                var trimmedPin = req.QuickPin.Trim();
+                if (trimmedPin.Length != 4 || !trimmedPin.All(char.IsDigit))
+                {
+                    return Results.BadRequest(new { message = "Mã PIN nhanh phải gồm đúng 4 chữ số." });
+                }
+                pin = trimmedPin;
+            }
+
+            var fullName = string.IsNullOrWhiteSpace(req.FullName) ? null : req.FullName.Trim();
+            var zaloPhone = string.IsNullOrWhiteSpace(req.ZaloPhone) ? null : req.ZaloPhone.Trim();
+
+            await db.ExecuteAsync("""
+                UPDATE dbo.Users
+                SET FullName = COALESCE(@FullName, FullName),
+                    ZaloPhone = COALESCE(@ZaloPhone, ZaloPhone),
+                    QuickPin = COALESCE(@QuickPin, QuickPin)
+                WHERE UserId = @UserId
+                """,
+                new
+                {
+                    UserId = payload!.UserId,
+                    FullName = fullName,
+                    ZaloPhone = zaloPhone,
+                    QuickPin = (payload.Role == "LANDLORD" || payload.Role == "ADMIN") ? pin : null
+                });
+
+            var row = await db.QuerySingleAsync<(int UserId, string FullName, string Email, string Phone, string Role, string? ZaloPhone, string? QuickPin, bool IsVerified, bool IsActive)>(
+                "SELECT UserId, FullName, Email, Phone, Role, ZaloPhone, QuickPin, IsVerified, IsActive FROM dbo.Users WHERE UserId = @UserId",
+                new { payload.UserId });
+
+            var user = new AuthUserDto(
+                row.UserId, row.FullName, row.Email, row.Phone, row.Role,
+                row.ZaloPhone, row.IsVerified, row.IsActive, !string.IsNullOrWhiteSpace(row.QuickPin));
+            return Results.Ok(new { user });
+        });
     }
 }
 

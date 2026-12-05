@@ -11,24 +11,30 @@ import {
   Pencil,
   Phone,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
+  Settings,
   Trash2,
+  X,
   XCircle,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
+  createLandlordInquiry,
   createLandlordRoom,
   deleteLandlordRoom,
   fetchLandlordRooms,
   toggleLandlordRoomStatus,
   updateInquiryLead,
   updateLandlordRoom,
+  updateProfile,
   verifyQuickPin,
 } from '../../api';
 import { NexusLogo } from '../../components/Icons';
 import type {
   Amenity,
+  ApprovalStatus,
   AuthUser,
   Landmark,
   LandlordInquiry,
@@ -48,6 +54,7 @@ interface LandlordDashboardPageProps {
   landmarks: Landmark[];
   amenities: Amenity[];
   onDataChanged: () => Promise<void>;
+  onUserUpdated?: (user: AuthUser) => void;
   onNavigateHome: () => void;
   onViewRoom: (room: Room) => void;
 }
@@ -58,6 +65,7 @@ export function LandlordDashboardPage({
   landmarks,
   amenities,
   onDataChanged,
+  onUserUpdated,
   onNavigateHome,
   onViewRoom,
 }: LandlordDashboardPageProps) {
@@ -73,9 +81,27 @@ export function LandlordDashboardPage({
   const [activeTab, setActiveTab] = useState<'rooms' | 'inquiries'>('rooms');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusTab, setStatusTab] = useState<'ALL' | RoomStatus>('ALL');
+  const [approvalTab, setApprovalTab] = useState<'ALL' | ApprovalStatus>('ALL');
   const [wardFilter, setWardFilter] = useState<number | 'ALL'>('ALL');
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [toast, setToast] = useState<{ msg: string; undoRoom?: Room } | null>(null);
+
+  // Settings (Zalo & Quick PIN) modal
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [profileName, setProfileName] = useState(currentUser.fullName);
+  const [profileZalo, setProfileZalo] = useState(currentUser.zaloPhone || currentUser.phone);
+  const [profilePin, setProfilePin] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Add walk-in lead / appointment modal
+  const [leadModalOpen, setLeadModalOpen] = useState(false);
+  const [leadRoomId, setLeadRoomId] = useState<number>(0);
+  const [leadCustomerName, setLeadCustomerName] = useState('');
+  const [leadCustomerPhone, setLeadCustomerPhone] = useState('');
+  const [leadNote, setLeadNote] = useState('');
+  const [leadInitialStatus, setLeadInitialStatus] = useState<LeadStatus>('SCHEDULED');
+  const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
+  const [editingNoteText, setEditingNoteText] = useState('');
 
   // Optional Quick PIN Lock for phone-in-hand safety
   const [pinLocked, setPinLocked] = useState(false);
@@ -113,6 +139,7 @@ export function LandlordDashboardPage({
   const filteredRooms = useMemo(() => {
     return rooms.filter((r) => {
       if (statusTab !== 'ALL' && r.status !== statusTab) return false;
+      if (approvalTab !== 'ALL' && r.approvalStatus !== approvalTab) return false;
       if (wardFilter !== 'ALL' && r.wardId !== wardFilter) return false;
       if (searchTerm.trim()) {
         const q = searchTerm.trim().toLowerCase();
@@ -124,7 +151,15 @@ export function LandlordDashboardPage({
       }
       return true;
     });
-  }, [rooms, statusTab, wardFilter, searchTerm]);
+  }, [rooms, statusTab, approvalTab, wardFilter, searchTerm]);
+
+  const suggestedRoomCode = useMemo(() => {
+    const maxCodeNum = rooms.reduce((max, r) => {
+      const n = Number(r.roomCode.replace(/\D/g, ''));
+      return Number.isFinite(n) ? Math.max(max, n) : max;
+    }, 137);
+    return `#P${Math.max(138, maxCodeNum + 1)}`;
+  }, [rooms]);
 
   const handleToggleStatus = async (room: Room, skipUndo = false) => {
     const nextStatus: RoomStatus = room.status === 'AVAILABLE' ? 'BOOKED' : 'AVAILABLE';
@@ -181,13 +216,74 @@ export function LandlordDashboardPage({
     showToast(`Đã xóa phòng ${room.roomCode}`);
   };
 
-  const handleUpdateLead = async (inq: LandlordInquiry, nextStatus: LeadStatus) => {
-    const res = await updateInquiryLead(inq.inquiryId, nextStatus);
+  const handleRefreshVerifiedTime = async (room: Room) => {
+    setTogglingId(room.roomId);
+    try {
+      const res = await toggleLandlordRoomStatus(
+        room.roomId,
+        room.status,
+        'Chủ trọ xác nhận lại trạng thái phòng hôm nay'
+      );
+      setRooms((prev) => prev.map((r) => (r.roomId === room.roomId ? res.room : r)));
+      setSummary(res.summary);
+      await onDataChanged();
+      showToast(`Đã làm mới thời gian xác thực cho ${room.roomCode}`);
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const handleUpdateLead = async (inq: LandlordInquiry, nextStatus: LeadStatus, customNote?: string) => {
+    const res = await updateInquiryLead(inq.inquiryId, nextStatus, customNote);
     await Promise.all([loadMyRooms(), onDataChanged()]);
+    setEditingNoteId(null);
     if (res.autoBooked) {
       showToast(`Đã xác nhận cọc! Phòng ${res.roomCode} tự động chuyển sang Đã nhận cọc.`);
     } else {
-      showToast(`Đã cập nhật trạng thái khách hỏi phòng ${inq.roomCode}`);
+      showToast(`Đã cập nhật lịch hẹn phòng ${inq.roomCode}`);
+    }
+  };
+
+  const handleCreateLeadSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const targetRoomId = leadRoomId || rooms[0]?.roomId;
+    if (!targetRoomId || !leadCustomerName.trim()) return;
+    const res = await createLandlordInquiry({
+      roomId: targetRoomId,
+      customerName: leadCustomerName,
+      customerPhone: leadCustomerPhone || undefined,
+      appointmentNote: leadNote || undefined,
+      leadStatus: leadInitialStatus,
+    });
+    setLeadModalOpen(false);
+    setLeadCustomerName('');
+    setLeadCustomerPhone('');
+    setLeadNote('');
+    await Promise.all([loadMyRooms(), onDataChanged()]);
+    showToast(
+      res.autoBooked
+        ? `Đã thêm khách cọc & tự khóa phòng ${res.roomCode}!`
+        : `Đã lưu lịch hẹn xem phòng ${res.roomCode}`
+    );
+  };
+
+  const handleSaveProfile = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    try {
+      const res = await updateProfile({
+        fullName: profileName,
+        zaloPhone: profileZalo,
+        quickPin: profilePin.trim() || undefined,
+      });
+      onUserUpdated?.(res.user);
+      setSettingsOpen(false);
+      setProfilePin('');
+      showToast('Đã cập nhật SĐT Zalo & mã PIN của bạn');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể cập nhật cài đặt');
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -254,12 +350,26 @@ export function LandlordDashboardPage({
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                onClick={() => {
+                  setProfileName(currentUser.fullName);
+                  setProfileZalo(currentUser.zaloPhone || currentUser.phone);
+                  setProfilePin('');
+                  setSettingsOpen(true);
+                }}
+                className="h-9 sm:h-10 px-3 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs font-semibold text-[#334155] inline-flex items-center gap-1.5 cursor-pointer"
+                title="Đổi SĐT Zalo & mã PIN nhanh"
+              >
+                <Settings className="w-3.5 h-3.5 text-[#0F766E]" />
+                <span className="hidden sm:inline">Zalo &amp; PIN</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setPinLocked(true)}
                 className="h-9 sm:h-10 px-3 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs font-semibold text-[#64748B] inline-flex items-center gap-1.5 cursor-pointer"
                 title="Khóa màn hình nhanh bằng PIN 4 số"
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Khóa PIN nhanh</span>
+                <span className="hidden sm:inline">Khóa PIN</span>
               </button>
               <button
                 type="button"
@@ -431,6 +541,17 @@ export function LandlordDashboardPage({
                       {tab.label}
                     </button>
                   ))}
+
+                  <select
+                    value={approvalTab}
+                    onChange={(e) => setApprovalTab(e.target.value as 'ALL' | ApprovalStatus)}
+                    className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
+                  >
+                    <option value="ALL">Mọi kiểm duyệt</option>
+                    <option value="APPROVED">Đã duyệt</option>
+                    <option value="PENDING">Chờ Admin duyệt</option>
+                    <option value="REJECTED">Bị từ chối</option>
+                  </select>
 
                   <select
                     value={wardFilter}
@@ -641,6 +762,15 @@ export function LandlordDashboardPage({
                                 <div className="inline-flex items-center gap-1">
                                   <button
                                     type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleRefreshVerifiedTime(room)}
+                                    className="p-2 rounded-lg border border-[#E2E8F0] hover:border-[#16A34A] hover:text-[#16A34A] text-[#475569] cursor-pointer"
+                                    title="Làm mới thời gian xác nhận phòng"
+                                  >
+                                    <RefreshCw className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    type="button"
                                     onClick={() => {
                                       setEditingRoom(room);
                                       setModalOpen(true);
@@ -688,13 +818,26 @@ export function LandlordDashboardPage({
           ) : (
             /* TAB 2: ZALO INQUIRIES & AUTO-LOCK APPOINTMENT PIPELINE (EPICS Idea #6) */
             <section className="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4">
-              <div>
-                <h2 className="text-base font-extrabold text-[#0F172A]">
-                  Quản lý khách hỏi Zalo &amp; lịch hẹn xem phòng
-                </h2>
-                <p className="text-xs text-[#64748B]">
-                  Khi bấm <strong>Xác nhận đã cọc</strong> trên lịch hẹn, hệ thống tự động khóa trạng thái phòng sang <strong>Đã nhận cọc</strong> để không làm khách sau mất công đi xem.
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-extrabold text-[#0F172A]">
+                    Quản lý khách hỏi Zalo &amp; lịch hẹn xem phòng
+                  </h2>
+                  <p className="text-xs text-[#64748B]">
+                    Khi bấm <strong>Xác nhận đã cọc</strong> trên lịch hẹn, hệ thống tự động khóa trạng thái phòng sang <strong>Đã nhận cọc</strong> để không làm khách sau mất công đi xem.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLeadRoomId(rooms[0]?.roomId ?? 0);
+                    setLeadModalOpen(true);
+                  }}
+                  className="h-9 px-3.5 rounded-lg bg-[#0068FF] hover:bg-[#0055D4] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Thêm khách hẹn xem</span>
+                </button>
               </div>
 
               {inquiries.length === 0 ? (
@@ -753,9 +896,44 @@ export function LandlordDashboardPage({
                           {' • '}
                           {formatRelativeTime(inq.createdAt)}
                         </div>
+                        {editingNoteId === inq.inquiryId && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                            <input
+                              type="text"
+                              value={editingNoteText}
+                              onChange={(e) => setEditingNoteText(e.target.value)}
+                              placeholder="VD: Hẹn 18h T7 / Đã đặt giữ 500k"
+                              className="h-8 px-2.5 rounded-md border border-[#CBD5E1] text-xs w-64 outline-none focus:border-[#0068FF]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateLead(inq, inq.leadStatus, editingNoteText)}
+                              className="h-8 px-3 rounded-md bg-[#0F766E] text-white text-xs font-bold cursor-pointer"
+                            >
+                              Lưu ghi chú
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingNoteId(null)}
+                              className="h-8 px-2.5 rounded-md border border-[#E2E8F0] text-xs text-[#64748B] cursor-pointer"
+                            >
+                              Hủy
+                            </button>
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingNoteId(inq.inquiryId);
+                            setEditingNoteText(inq.appointmentNote || '');
+                          }}
+                          className="h-9 px-2.5 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-[#475569] text-xs font-semibold cursor-pointer"
+                        >
+                          Ghi chú
+                        </button>
                         {inq.leadStatus !== 'SCHEDULED' && inq.leadStatus !== 'DEPOSITED' && (
                           <button
                             type="button"
@@ -849,9 +1027,171 @@ export function LandlordDashboardPage({
           amenities={amenities}
           defaultZaloPhone={currentUser.zaloPhone ?? currentUser.phone}
           defaultContactName={currentUser.fullName}
+          suggestedRoomCode={suggestedRoomCode}
           onClose={() => setModalOpen(false)}
           onSave={handleSaveRoom}
         />
+      )}
+
+      {/* Modal: Cài đặt Zalo & Quick PIN */}
+      {settingsOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-[#0F172A]">Cài đặt Zalo &amp; Mã PIN nhanh</h3>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-200 text-[#64748B] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveProfile} className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Tên hiển thị Chủ trọ / Điều phối</label>
+                <input
+                  type="text"
+                  required
+                  value={profileName}
+                  onChange={(e) => setProfileName(e.target.value)}
+                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">SĐT Zalo mặc định nhận tin</label>
+                <input
+                  type="tel"
+                  required
+                  value={profileZalo}
+                  onChange={(e) => setProfileZalo(e.target.value)}
+                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-semibold"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Mã PIN nhanh mới (4 chữ số — bỏ trống nếu giữ nguyên)</label>
+                <input
+                  type="text"
+                  maxLength={4}
+                  value={profilePin}
+                  onChange={(e) => setProfilePin(e.target.value.replace(/\D/g, ''))}
+                  placeholder="VD: 2026"
+                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-bold"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(false)}
+                  className="h-10 px-4 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-[#475569] cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="h-10 px-5 rounded-xl bg-[#0F766E] text-white text-sm font-bold cursor-pointer"
+                >
+                  {savingProfile ? 'Đang lưu...' : 'Lưu cài đặt'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Thêm khách hẹn xem / đặt cọc ngoài web */}
+      {leadModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-[#0F172A]">Thêm khách hẹn xem / đặt cọc</h3>
+              <button
+                type="button"
+                onClick={() => setLeadModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-200 text-[#64748B] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateLeadSubmit} className="p-5 space-y-3.5">
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Chọn phòng khách hỏi</label>
+                <select
+                  value={leadRoomId || rooms[0]?.roomId || ''}
+                  onChange={(e) => setLeadRoomId(Number(e.target.value))}
+                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm font-semibold"
+                >
+                  {rooms.map((r) => (
+                    <option key={r.roomId} value={r.roomId}>
+                      {r.roomCode} — {r.wardName} ({r.status === 'AVAILABLE' ? 'Còn trống' : 'Đã cọc'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#334155] mb-1">Tên khách *</label>
+                  <input
+                    type="text"
+                    required
+                    value={leadCustomerName}
+                    onChange={(e) => setLeadCustomerName(e.target.value)}
+                    placeholder="VD: Nguyễn Minh"
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#334155] mb-1">SĐT khách</label>
+                  <input
+                    type="tel"
+                    value={leadCustomerPhone}
+                    onChange={(e) => setLeadCustomerPhone(e.target.value)}
+                    placeholder="090xxxxxxx"
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Trạng thái</label>
+                <select
+                  value={leadInitialStatus}
+                  onChange={(e) => setLeadInitialStatus(e.target.value as LeadStatus)}
+                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm font-semibold"
+                >
+                  <option value="SCHEDULED">Đã hẹn xem phòng</option>
+                  <option value="DEPOSITED">Đã nhận cọc (Tự khóa phòng)</option>
+                  <option value="NEW">Mới hỏi</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Ghi chú giờ hẹn / tiền cọc</label>
+                <input
+                  type="text"
+                  value={leadNote}
+                  onChange={(e) => setLeadNote(e.target.value)}
+                  placeholder="VD: Hẹn 17h30 chiều nay qua xem phòng"
+                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setLeadModalOpen(false)}
+                  className="h-10 px-4 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-[#475569] cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="h-10 px-5 rounded-xl bg-[#0068FF] text-white text-sm font-bold cursor-pointer"
+                >
+                  Lưu lịch hẹn
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

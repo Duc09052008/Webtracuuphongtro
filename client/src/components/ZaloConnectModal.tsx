@@ -1,4 +1,4 @@
-import { Check, Copy, ExternalLink, MessageSquareText, Smartphone, X } from 'lucide-react';
+import { CalendarCheck, Check, Copy, ExternalLink, MessageSquareText, Smartphone, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useState } from 'react';
 import { logZaloInquiry } from '../api';
@@ -34,6 +34,11 @@ export function ZaloConnectModal({
   const [editingTestPhone, setEditingTestPhone] = useState(false);
   const [testPhoneInput, setTestPhoneInput] = useState(() => getDemoZaloOverride());
   const [showReceiverSim, setShowReceiverSim] = useState(false);
+  const [showScheduler, setShowScheduler] = useState(false);
+  const [guestName, setGuestName] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
+  const [visitTime, setVisitTime] = useState('');
+  const [appointmentSaved, setAppointmentSaved] = useState(false);
   const [, setVersion] = useState(0);
 
   if (!room) return null;
@@ -41,7 +46,10 @@ export function ZaloConnectModal({
   const estTotal = estimatedMonthlyTotal ?? computeDefaultMonthlyEstimate(room);
   const { phone: effectivePhone, isOverridden } = getEffectiveZaloPhone(room);
   const zaloUrl = buildZaloDeepLink(room);
-  const prefilledMsg = buildZaloInquiryMessage(room, estTotal);
+  const basePrefilledMsg = buildZaloInquiryMessage(room, estTotal);
+  const prefilledMsg = visitTime.trim()
+    ? `${basePrefilledMsg} Mình dự kiến qua xem lúc ${visitTime.trim()}${guestPhone.trim() ? ` (SĐT: ${guestPhone.trim()})` : ''}.`
+    : basePrefilledMsg;
 
   const handleTrackAndCopy = async (channel: string) => {
     setTriedOpen(true);
@@ -52,7 +60,39 @@ export function ZaloConnectModal({
     } catch {
       // ignore clipboard errors
     }
-    logZaloInquiry(room.roomId, estTotal, channel).catch(() => {});
+    const hasAppt = Boolean(guestName.trim() || guestPhone.trim() || visitTime.trim());
+    logZaloInquiry(
+      room.roomId,
+      estTotal,
+      channel,
+      hasAppt
+        ? {
+            customerName: guestName.trim() || undefined,
+            customerPhone: guestPhone.trim() || undefined,
+            appointmentNote: visitTime.trim()
+              ? `Hẹn xem phòng: ${visitTime.trim()}`
+              : 'Khách để lại thông tin liên hệ trên web',
+            leadStatus: 'SCHEDULED',
+          }
+        : undefined
+    )
+      .then(() => {
+        if (hasAppt) setAppointmentSaved(true);
+      })
+      .catch(() => {});
+  };
+
+  const handleOnlySaveSchedule = async () => {
+    if (!guestName.trim() && !guestPhone.trim() && !visitTime.trim()) return;
+    await logZaloInquiry(room.roomId, estTotal, 'WEB_APPOINTMENT', {
+      customerName: guestName.trim() || 'Khách đặt lịch web',
+      customerPhone: guestPhone.trim() || undefined,
+      appointmentNote: visitTime.trim()
+        ? `Hẹn xem phòng: ${visitTime.trim()}`
+        : 'Khách yêu cầu chủ trọ gọi lại tư vấn',
+      leadStatus: 'SCHEDULED',
+    });
+    setAppointmentSaved(true);
   };
 
   const handleApplyTestPhone = () => {
@@ -139,7 +179,60 @@ export function ZaloConnectModal({
                 <MessageSquareText className="w-3 h-3" />
                 <span>{showReceiverSim ? 'Ẩn mô phỏng nhận tin' : 'Mô phỏng máy chủ trọ nhận'}</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setShowScheduler((p) => !p)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#EFF6FF] hover:bg-blue-100 text-[11px] font-semibold text-[#0068FF] cursor-pointer"
+              >
+                <CalendarCheck className="w-3 h-3" />
+                <span>{showScheduler ? 'Ẩn đặt lịch hẹn' : 'Đặt lịch xem phòng'}</span>
+              </button>
             </div>
+
+            {showScheduler && (
+              <div className="mt-3 w-full p-3 rounded-lg bg-[#EFF6FF]/60 border border-[#BFDBFE] space-y-2">
+                <p className="text-[11px] font-bold text-[#1E3A8A]">
+                  Để lại SĐT &amp; giờ hẹn — hệ thống gửi thẳng vào bảng Lịch hẹn của chủ trọ:
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <input
+                    type="text"
+                    value={guestName}
+                    onChange={(e) => setGuestName(e.target.value)}
+                    placeholder="Tên bạn (VD: Minh)"
+                    className="h-8 px-2.5 rounded-md border border-[#CBD5E1] bg-white text-xs outline-none focus:border-[#0068FF]"
+                  />
+                  <input
+                    type="tel"
+                    value={guestPhone}
+                    onChange={(e) => setGuestPhone(e.target.value)}
+                    placeholder="SĐT của bạn"
+                    className="h-8 px-2.5 rounded-md border border-[#CBD5E1] bg-white text-xs outline-none focus:border-[#0068FF]"
+                  />
+                </div>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={visitTime}
+                    onChange={(e) => setVisitTime(e.target.value)}
+                    placeholder="Giờ muốn xem (VD: 17h30 hôm nay)"
+                    className="flex-1 h-8 px-2.5 rounded-md border border-[#CBD5E1] bg-white text-xs outline-none focus:border-[#0068FF]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleOnlySaveSchedule}
+                    className="h-8 px-3 rounded-md bg-[#0F766E] text-white text-xs font-bold cursor-pointer shrink-0"
+                  >
+                    Gửi lịch hẹn
+                  </button>
+                </div>
+                {appointmentSaved && (
+                  <p className="text-[11px] font-semibold text-[#15803D]">
+                    ✓ Đã ghi nhận lịch hẹn cho phòng {room.roomCode} vào danh sách chờ của chủ trọ!
+                  </p>
+                )}
+              </div>
+            )}
 
             {editingTestPhone && (
               <div className="mt-3 w-full p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">

@@ -336,9 +336,21 @@ export function RoomDetailPage({
             </h1>
 
             <div className="mt-4 space-y-2.5">
-              <div className="flex items-start gap-2 text-sm text-[#334155]">
-                <MapPin className="w-4 h-4 text-[#0F766E] shrink-0 mt-0.5" />
-                <span className="font-medium">{room.address}</span>
+              <div className="flex flex-wrap items-start justify-between gap-2 text-sm text-[#334155]">
+                <div className="flex items-start gap-2">
+                  <MapPin className="w-4 h-4 text-[#0F766E] shrink-0 mt-0.5" />
+                  <span className="font-medium">{room.address}</span>
+                </div>
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(room.address)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F0FDFA] border border-[#CCFBF1] hover:bg-[#CCFBF1]/60 text-xs font-bold text-[#0F766E] shrink-0"
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  <span>Xem Google Maps</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">

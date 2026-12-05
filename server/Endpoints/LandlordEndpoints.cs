@@ -113,9 +113,17 @@ public static class LandlordEndpoints
                 return Results.Conflict(new { message = $"Mã phòng {code} đã tồn tại trong hệ thống." });
             }
 
+            var targetOwnerId = user!.UserId;
+            if (user.Role == "ADMIN" && req.OwnerUserId.HasValue && req.OwnerUserId.Value > 0)
+            {
+                var ownerExists = await db.QuerySingleOrDefaultAsync<int?>(
+                    "SELECT UserId FROM dbo.Users WHERE UserId = @Id", new { Id = req.OwnerUserId.Value });
+                if (ownerExists.HasValue) targetOwnerId = ownerExists.Value;
+            }
+
             var ownerInfo = await db.QuerySingleAsync<(string FullName, string? ZaloPhone, bool IsVerified)>(
                 "SELECT FullName, ZaloPhone, IsVerified FROM dbo.Users WHERE UserId = @UserId",
-                new { user!.UserId });
+                new { UserId = targetOwnerId });
 
             var status = req.Status?.Trim().ToUpperInvariant() == "BOOKED" ? "BOOKED" : "AVAILABLE";
             var waterType = req.WaterBillingType?.Trim().ToUpperInvariant() == "PER_PERSON" ? "PER_PERSON" : "PER_CUBIC";
@@ -139,7 +147,7 @@ public static class LandlordEndpoints
                 new
                 {
                     RoomCode = code,
-                    OwnerUserId = user.UserId,
+                    OwnerUserId = targetOwnerId,
                     Title = req.Title.Trim(),
                     Address = address,
                     req.WardId,
@@ -200,7 +208,7 @@ public static class LandlordEndpoints
 
             var created = await db.QuerySingleAsync<RoomDto>(RoomQueries.RoomSelectBase + " WHERE r.RoomId = @RoomId", new { RoomId = newId });
             await RoomQueries.HydrateRoomsAsync(db, new List<RoomDto> { created }, user.UserId);
-            var summary = await RoomQueries.GetOwnerSummaryStatsAsync(db, user.UserId);
+            var summary = await RoomQueries.GetOwnerSummaryStatsAsync(db, targetOwnerId);
 
             return Results.Created($"/api/rooms/{newId}", new { room = created, summary });
         });
@@ -241,9 +249,18 @@ public static class LandlordEndpoints
             var waterType = req.WaterBillingType?.Trim().ToUpperInvariant() == "PER_PERSON" ? "PER_PERSON" : "PER_CUBIC";
             var wardName = await db.QuerySingleOrDefaultAsync<string>("SELECT Name FROM dbo.Wards WHERE WardId = @WardId", new { req.WardId }) ?? "Đồng Nai";
 
+            var targetOwnerId = existing.Value.OwnerUserId;
+            if (user.Role == "ADMIN" && req.OwnerUserId.HasValue && req.OwnerUserId.Value > 0)
+            {
+                var ownerExists = await db.QuerySingleOrDefaultAsync<int?>(
+                    "SELECT UserId FROM dbo.Users WHERE UserId = @Id", new { Id = req.OwnerUserId.Value });
+                if (ownerExists.HasValue) targetOwnerId = ownerExists.Value;
+            }
+
             await db.ExecuteAsync("""
                 UPDATE dbo.Rooms
                 SET RoomCode = @RoomCode,
+                    OwnerUserId = @OwnerUserId,
                     Title = @Title,
                     Address = @Address,
                     WardId = @WardId,
@@ -271,6 +288,7 @@ public static class LandlordEndpoints
                 {
                     RoomId = roomId,
                     RoomCode = code,
+                    OwnerUserId = targetOwnerId,
                     Title = req.Title.Trim(),
                     Address = string.IsNullOrWhiteSpace(req.Address) ? $"Khu vực {wardName}, Đồng Nai" : req.Address.Trim(),
                     req.WardId,
@@ -404,6 +422,63 @@ public static class LandlordEndpoints
             }
 
             return Results.Ok(new { inquiryId, leadStatus, autoBooked, roomCode = info.Value.RoomCode });
+        });
+
+        group.MapPost("/inquiries", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            LandlordCreateInquiryRequest req) =>
+        {
+            var err = security.RequireRole(ctx, out var user, "LANDLORD", "ADMIN");
+            if (err is not null) return err;
+
+            if (string.IsNullOrWhiteSpace(req.CustomerName))
+            {
+                return Results.BadRequest(new { message = "Vui lòng nhập tên khách hàng." });
+            }
+
+            var room = await db.QuerySingleOrDefaultAsync<(int RoomId, int OwnerUserId, string RoomCode, string Status, int MonthlyPrice)?>(
+                "SELECT RoomId, OwnerUserId, RoomCode, Status, MonthlyPrice FROM dbo.Rooms WHERE RoomId = @RoomId",
+                new { req.RoomId });
+            if (room is null) return Results.NotFound(new { message = "Không tìm thấy phòng." });
+            if (user!.Role != "ADMIN" && room.Value.OwnerUserId != user.UserId)
+            {
+                return Results.Json(new { message = "Bạn không sở hữu phòng này." }, statusCode: 403);
+            }
+
+            var leadStatus = (req.LeadStatus ?? "SCHEDULED").Trim().ToUpperInvariant();
+            if (leadStatus != "NEW" && leadStatus != "SCHEDULED" && leadStatus != "DEPOSITED" && leadStatus != "CANCELLED")
+            {
+                leadStatus = "SCHEDULED";
+            }
+
+            var newId = await db.QuerySingleAsync<int>("""
+                INSERT INTO dbo.ZaloInquiries (RoomId, CustomerUserId, CustomerName, CustomerPhone, EstimatedMonthlyTotal, Channel, LeadStatus, AppointmentNote)
+                OUTPUT INSERTED.InquiryId
+                VALUES (@RoomId, NULL, @CustomerName, @CustomerPhone, @EstimatedMonthlyTotal, N'DIRECT_LANDLORD', @LeadStatus, @AppointmentNote)
+                """,
+                new
+                {
+                    req.RoomId,
+                    CustomerName = req.CustomerName.Trim(),
+                    CustomerPhone = string.IsNullOrWhiteSpace(req.CustomerPhone) ? null : req.CustomerPhone.Trim(),
+                    EstimatedMonthlyTotal = req.EstimatedMonthlyTotal ?? (room.Value.MonthlyPrice + 350000),
+                    LeadStatus = leadStatus,
+                    AppointmentNote = string.IsNullOrWhiteSpace(req.AppointmentNote) ? "Chủ trọ tự ghi nhận khách hẹn xem" : req.AppointmentNote.Trim()
+                });
+
+            var autoBooked = false;
+            if (leadStatus == "DEPOSITED" && room.Value.Status != "BOOKED")
+            {
+                await db.ExecuteAsync("UPDATE dbo.Rooms SET Status = N'BOOKED', UpdatedAt = SYSDATETIME() WHERE RoomId = @RoomId", new { req.RoomId });
+                await db.ExecuteAsync(
+                    "INSERT INTO dbo.StatusChangeLogs (RoomId, ActorUserId, OldStatus, NewStatus, Note) VALUES (@RoomId, @ActorId, @OldStatus, N'BOOKED', N'Khách cọc trực tiếp - tự khóa phòng')",
+                    new { req.RoomId, ActorId = user.UserId, OldStatus = room.Value.Status });
+                autoBooked = true;
+            }
+
+            return Results.Created($"/api/landlord/inquiries/{newId}", new { inquiryId = newId, autoBooked, roomCode = room.Value.RoomCode });
         });
     }
 }

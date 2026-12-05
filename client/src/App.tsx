@@ -9,8 +9,10 @@ import {
   setStoredToken,
   unsaveRoom,
 } from './api';
+import { Scale } from 'lucide-react';
 import { NexusLogo } from './components/Icons';
 import { Navbar } from './components/Navbar';
+import { RoomCompareModal } from './components/RoomCompareModal';
 import { ZaloConnectModal } from './components/ZaloConnectModal';
 import { AdminSystemPage } from './pages/admin/AdminSystemPage';
 import { DirectoryPage } from './pages/customer/DirectoryPage';
@@ -115,6 +117,20 @@ export function App() {
   });
 
   const [quickZaloRoom, setQuickZaloRoom] = useState<{ room: Room; est?: number } | null>(null);
+  const [compareRooms, setCompareRooms] = useState<Room[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
+
+  const handleToggleCompare = useCallback((room: Room) => {
+    setCompareRooms((prev) => {
+      if (prev.some((r) => r.roomId === room.roomId)) {
+        return prev.filter((r) => r.roomId !== room.roomId);
+      }
+      if (prev.length >= 3) {
+        return [...prev.slice(1), room];
+      }
+      return [...prev, room];
+    });
+  }, []);
 
   const navigate = useCallback((nextRoute: RouteView, urlPath: string) => {
     const targetHash = `#${urlPath}`;
@@ -326,7 +342,7 @@ export function App() {
         <div className="flex flex-col items-center gap-3">
           <NexusLogo size={44} />
           <p className="text-sm font-semibold text-[#64748B]">
-            Đang tải dữ liệu phòng trọ Biên Hòa – Vĩnh Cửu...
+            Đang tải dữ liệu phòng trọ Nexus Đồng Nai &amp; Vùng lân cận...
           </p>
         </div>
       </div>
@@ -351,6 +367,7 @@ export function App() {
         landmarks={bootstrap.landmarks}
         amenities={bootstrap.amenities}
         onDataChanged={loadBootstrap}
+        onUserUpdated={setCurrentUser}
         onNavigateHome={() => navigate({ name: 'landing' }, '/')}
         onViewRoom={handleOpenDetail}
       />
@@ -447,6 +464,8 @@ export function App() {
             onOpenDetail={handleOpenDetail}
             onQuickZalo={(room) => setQuickZaloRoom({ room })}
             onToggleSave={handleToggleSave}
+            compareIds={compareRooms.map((r) => r.roomId)}
+            onToggleCompare={handleToggleCompare}
           />
         )}
 
@@ -465,6 +484,8 @@ export function App() {
             onOpenDetail={handleOpenDetail}
             onQuickZalo={(room) => setQuickZaloRoom({ room })}
             onToggleSave={handleToggleSave}
+            compareIds={compareRooms.map((r) => r.roomId)}
+            onToggleCompare={handleToggleCompare}
           />
         )}
 
@@ -601,6 +622,46 @@ export function App() {
           </div>
         </div>
       </footer>
+
+      {compareRooms.length > 0 && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-[#0F172A] text-white px-4 py-2.5 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-3 max-w-[94vw]">
+          <Scale className="w-4 h-4 text-[#14B8A6] shrink-0" />
+          <div className="text-xs font-semibold truncate">
+            Đang chọn <strong>{compareRooms.length}/3</strong> phòng:{' '}
+            <span className="text-slate-300">{compareRooms.map((r) => r.roomCode).join(', ')}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCompareOpen(true)}
+            className="h-8 px-3.5 rounded-xl bg-[#0F766E] hover:bg-[#14B8A6] text-white text-xs font-bold shrink-0 cursor-pointer"
+          >
+            So sánh ngay
+          </button>
+          <button
+            type="button"
+            onClick={() => setCompareRooms([])}
+            className="text-xs text-slate-400 hover:text-white shrink-0 cursor-pointer"
+          >
+            Xóa
+          </button>
+        </div>
+      )}
+
+      {compareOpen && (
+        <RoomCompareModal
+          rooms={compareRooms}
+          onClose={() => setCompareOpen(false)}
+          onRemoveRoom={(id) =>
+            setCompareRooms((prev) => {
+              const next = prev.filter((r) => r.roomId !== id);
+              if (next.length === 0) setCompareOpen(false);
+              return next;
+            })
+          }
+          onOpenDetail={handleOpenDetail}
+          onQuickZalo={(room) => setQuickZaloRoom({ room })}
+        />
+      )}
 
       <ZaloConnectModal
         room={quickZaloRoom?.room ?? null}

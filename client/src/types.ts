@@ -167,6 +167,7 @@ export interface UpsertRoomPayload {
   zaloPhone: string;
   contactName: string;
   amenityIds: number[];
+  ownerUserId?: number;
 }
 
 export type LeadStatus = 'NEW' | 'SCHEDULED' | 'DEPOSITED' | 'CANCELLED';
