@@ -7,6 +7,7 @@ import type {
   CustomerInquiryItem,
   DirectoryFilters,
   LandlordInquiry,
+  LeadStatus,
   Room,
   RoomDetailResponse,
   RoomsListResponse,
@@ -19,7 +20,7 @@ import type {
   Amenity,
 } from './types';
 
-const STORAGE_KEY = 'nexus_static_db_v3';
+const STORAGE_KEY = 'nexus_static_db_v4';
 const TOKEN_PREFIX = 'nexus-static-token:';
 
 interface StoredUser extends AuthUser {
@@ -58,6 +59,8 @@ interface StoredInquiry {
   customerPhone?: string | null;
   estimatedMonthlyTotal?: number | null;
   channel: string;
+  leadStatus: LeadStatus;
+  appointmentNote?: string | null;
   createdAt: string;
 }
 
@@ -215,9 +218,9 @@ function createInitialDb(): StaticDbState {
     rooms,
     savedByUser: { 1: [1, 2, 6] },
     inquiries: [
-      { inquiryId: 1, roomId: 2, customerUserId: 1, customerName: 'Nguyễn Văn An', customerPhone: '0911223344', estimatedMonthlyTotal: 2115000, channel: 'ZALO_WEB', createdAt: ago(120) },
-      { inquiryId: 2, roomId: 1, customerUserId: 1, customerName: 'Nguyễn Văn An', customerPhone: '0911223344', estimatedMonthlyTotal: 1965000, channel: 'ZALO_WEB', createdAt: ago(180) },
-      { inquiryId: 3, roomId: 5, customerUserId: null, customerName: 'Khách vãng lai', customerPhone: null, estimatedMonthlyTotal: 1765000, channel: 'ZALO_QR', createdAt: ago(300) },
+      { inquiryId: 1, roomId: 2, customerUserId: 1, customerName: 'Nguyễn Văn An', customerPhone: '0911223344', estimatedMonthlyTotal: 2115000, channel: 'ZALO_WEB', leadStatus: 'SCHEDULED', appointmentNote: 'Hẹn xem phòng lúc 17h30 chiều nay', createdAt: ago(120) },
+      { inquiryId: 2, roomId: 1, customerUserId: 1, customerName: 'Nguyễn Văn An', customerPhone: '0911223344', estimatedMonthlyTotal: 1965000, channel: 'ZALO_WEB', leadStatus: 'NEW', appointmentNote: 'Khách hỏi chi phí điện nước và chỗ để xe', createdAt: ago(180) },
+      { inquiryId: 3, roomId: 5, customerUserId: null, customerName: 'Khách vãng lai', customerPhone: null, estimatedMonthlyTotal: 1765000, channel: 'ZALO_QR', leadStatus: 'NEW', appointmentNote: 'Quét mã QR từ trang chi tiết', createdAt: ago(300) },
     ],
     reports: [
       { reportId: 1, roomId: 3, roomCode: '#P103', roomTitle: rooms[2].title, reason: 'Kiểm tra trạng thái phòng', details: 'Nhờ Admin xác minh lại phòng #P103 xem chủ đã cho thuê chưa.', reportStatus: 'OPEN', createdAt: ago(240), reporterName: 'Nguyễn Văn An' },
@@ -493,6 +496,8 @@ export const staticApi = {
       customerPhone: user?.phone ?? null,
       estimatedMonthlyTotal: estimatedMonthlyTotal ?? null,
       channel,
+      leadStatus: 'NEW',
+      appointmentNote: 'Khách bấm liên hệ qua web',
       createdAt: new Date().toISOString(),
     });
     saveDb(db);
@@ -558,6 +563,8 @@ export const staticApi = {
           wardName: room?.wardName ?? '',
           estimatedMonthlyTotal: i.estimatedMonthlyTotal,
           channel: i.channel,
+          leadStatus: i.leadStatus ?? 'NEW',
+          appointmentNote: i.appointmentNote,
           createdAt: i.createdAt,
         };
       });
@@ -574,17 +581,23 @@ export const staticApi = {
     const myIds = new Set(mine.map((r) => r.roomId));
     const recentInquiries = db.inquiries
       .filter((i) => myIds.has(i.roomId))
-      .slice(0, 15)
-      .map((i) => ({
-        inquiryId: i.inquiryId,
-        roomId: i.roomId,
-        roomCode: db.rooms.find((r) => r.roomId === i.roomId)?.roomCode ?? '',
-        customerName: i.customerName,
-        customerPhone: i.customerPhone,
-        estimatedMonthlyTotal: i.estimatedMonthlyTotal,
-        channel: i.channel,
-        createdAt: i.createdAt,
-      }));
+      .slice(0, 20)
+      .map((i) => {
+        const rm = db.rooms.find((r) => r.roomId === i.roomId);
+        return {
+          inquiryId: i.inquiryId,
+          roomId: i.roomId,
+          roomCode: rm?.roomCode ?? '',
+          roomStatus: rm?.status ?? 'AVAILABLE',
+          customerName: i.customerName,
+          customerPhone: i.customerPhone,
+          estimatedMonthlyTotal: i.estimatedMonthlyTotal,
+          channel: i.channel,
+          leadStatus: i.leadStatus ?? 'NEW',
+          appointmentNote: i.appointmentNote,
+          createdAt: i.createdAt,
+        };
+      });
     return {
       items: decorateRooms(db, mine, user.userId),
       summary: {
@@ -745,6 +758,40 @@ export const staticApi = {
     return { deleted: true, summary: { totalRooms: mine.length, availableRooms: mine.filter((r) => r.status === 'AVAILABLE').length, bookedRooms: mine.filter((r) => r.status === 'BOOKED').length } };
   },
 
+  updateInquiryLead(inquiryId: number, leadStatus: LeadStatus, appointmentNote: string | undefined, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    const inq = db.inquiries.find((i) => i.inquiryId === inquiryId);
+    if (!inq) throw new Error('Không tìm thấy lịch hẹn.');
+    const room = db.rooms.find((r) => r.roomId === inq.roomId);
+    if (!room) throw new Error('Không tìm thấy phòng.');
+    if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) throw new Error('Không có quyền.');
+
+    inq.leadStatus = leadStatus;
+    if (appointmentNote?.trim()) inq.appointmentNote = appointmentNote.trim();
+
+    let autoBooked = false;
+    if (leadStatus === 'DEPOSITED' && room.status !== 'BOOKED') {
+      const oldStatus = room.status;
+      room.status = 'BOOKED';
+      room.updatedAt = new Date().toISOString();
+      db.logs.unshift({
+        logId: Math.max(0, ...db.logs.map((l) => l.logId)) + 1,
+        roomId: room.roomId,
+        roomCode: room.roomCode,
+        oldStatus,
+        newStatus: 'BOOKED',
+        changedAt: room.updatedAt,
+        note: 'Tự động chuyển Đã nhận cọc từ lịch hẹn Zalo',
+        actorName: user.fullName,
+      });
+      autoBooked = true;
+    }
+    saveDb(db);
+    return { inquiryId, leadStatus, autoBooked, roomCode: room.roomCode };
+  },
+
   adminOverview(token: string | null): AdminOverviewResponse {
     const db = loadDb();
     const user = currentStaticUser(db, token);
@@ -775,6 +822,19 @@ export const staticApi = {
       })),
       reports: db.reports,
       logs: db.logs,
+      landmarkStats: db.landmarks.map((lm) => {
+        const lmRooms = db.rooms.filter((r) => r.primaryLandmarkId === lm.landmarkId);
+        const lmRoomIds = new Set(lmRooms.map((r) => r.roomId));
+        return {
+          landmarkId: lm.landmarkId,
+          name: lm.name,
+          shortName: lm.shortName,
+          totalRooms: lmRooms.length,
+          availableRooms: lmRooms.filter((r) => r.approvalStatus === 'APPROVED' && r.status === 'AVAILABLE').length,
+          totalViews: lmRooms.reduce((acc, r) => acc + r.viewCount, 0),
+          totalInquiries: db.inquiries.filter((i) => lmRoomIds.has(i.roomId)).length,
+        };
+      }),
     };
   },
 
@@ -897,6 +957,18 @@ export const staticApi = {
     }
     saveDb(db);
     return { updated: true, message: 'Đã cập nhật mật khẩu mới thành công.' };
+  },
+
+  adminDeleteUser(userId: number, token: string | null) {
+    const db = loadDb();
+    const actor = currentStaticUser(db, token);
+    if (!actor || actor.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    if (actor.userId === userId) throw new Error('Không thể xóa tài khoản Admin đang đăng nhập.');
+    const owned = db.rooms.filter((r) => r.ownerUserId === userId).length;
+    if (owned > 0) throw new Error(`Tài khoản này đang sở hữu ${owned} phòng trọ. Vui lòng xóa phòng trước.`);
+    db.users = db.users.filter((u) => u.userId !== userId);
+    saveDb(db);
+    return { deleted: true };
   },
 
   resolveReport(reportId: number, reportStatus: 'OPEN' | 'RESOLVED', token: string | null) {

@@ -169,14 +169,19 @@ export interface UpsertRoomPayload {
   amenityIds: number[];
 }
 
+export type LeadStatus = 'NEW' | 'SCHEDULED' | 'DEPOSITED' | 'CANCELLED';
+
 export interface LandlordInquiry {
   inquiryId: number;
   roomId: number;
   roomCode: string;
+  roomStatus?: RoomStatus;
   customerName?: string | null;
   customerPhone?: string | null;
   estimatedMonthlyTotal?: number | null;
   channel: string;
+  leadStatus: LeadStatus;
+  appointmentNote?: string | null;
   createdAt: string;
 }
 
@@ -190,6 +195,8 @@ export interface CustomerInquiryItem {
   wardName: string;
   estimatedMonthlyTotal?: number | null;
   channel: string;
+  leadStatus: LeadStatus;
+  appointmentNote?: string | null;
   createdAt: string;
 }
 
@@ -237,5 +244,14 @@ export interface AdminOverviewResponse {
     changedAt: string;
     note?: string | null;
     actorName: string;
+  }[];
+  landmarkStats?: {
+    landmarkId: number;
+    name: string;
+    shortName: string;
+    totalRooms: number;
+    availableRooms: number;
+    totalViews: number;
+    totalInquiries: number;
   }[];
 }

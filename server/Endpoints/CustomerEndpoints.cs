@@ -67,7 +67,7 @@ public static class CustomerEndpoints
             var inquiries = (await db.QueryAsync("""
                 SELECT TOP 20
                     zi.InquiryId, zi.RoomId, r.RoomCode, r.Title, r.MonthlyPrice, r.Status,
-                    w.Name AS WardName, zi.EstimatedMonthlyTotal, zi.Channel, zi.CreatedAt
+                    w.Name AS WardName, zi.EstimatedMonthlyTotal, zi.Channel, zi.LeadStatus, zi.AppointmentNote, zi.CreatedAt
                 FROM dbo.ZaloInquiries zi
                 INNER JOIN dbo.Rooms r ON r.RoomId = zi.RoomId
                 INNER JOIN dbo.Wards w ON w.WardId = r.WardId

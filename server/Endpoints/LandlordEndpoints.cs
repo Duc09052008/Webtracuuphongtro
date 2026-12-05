@@ -24,9 +24,10 @@ public static class LandlordEndpoints
             var summary = await RoomQueries.GetOwnerSummaryStatsAsync(db, user.UserId);
 
             var recentInquiries = (await db.QueryAsync("""
-                SELECT TOP 15
-                    zi.InquiryId, zi.RoomId, r.RoomCode, zi.CustomerName, zi.CustomerPhone,
-                    zi.EstimatedMonthlyTotal, zi.Channel, zi.CreatedAt
+                SELECT TOP 20
+                    zi.InquiryId, zi.RoomId, r.RoomCode, r.Status AS RoomStatus,
+                    zi.CustomerName, zi.CustomerPhone,
+                    zi.EstimatedMonthlyTotal, zi.Channel, zi.LeadStatus, zi.AppointmentNote, zi.CreatedAt
                 FROM dbo.ZaloInquiries zi
                 INNER JOIN dbo.Rooms r ON r.RoomId = zi.RoomId
                 WHERE r.OwnerUserId = @OwnerId
@@ -334,6 +335,61 @@ public static class LandlordEndpoints
             await db.ExecuteAsync("DELETE FROM dbo.Rooms WHERE RoomId = @RoomId", new { RoomId = roomId });
             var summary = await RoomQueries.GetOwnerSummaryStatsAsync(db, existing.Value.OwnerUserId);
             return Results.Ok(new { deleted = true, summary });
+        });
+
+        // EPICS Idea #6: Update Zalo inquiry lead status; confirming DEPOSITED auto-books the room
+        group.MapPatch("/inquiries/{inquiryId:int}", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int inquiryId,
+            UpdateInquiryLeadRequest req) =>
+        {
+            var err = security.RequireRole(ctx, out var user, "LANDLORD", "ADMIN");
+            if (err is not null) return err;
+
+            var leadStatus = (req.LeadStatus ?? string.Empty).Trim().ToUpperInvariant();
+            if (leadStatus != "NEW" && leadStatus != "SCHEDULED" && leadStatus != "DEPOSITED" && leadStatus != "CANCELLED")
+            {
+                return Results.BadRequest(new { message = "Trạng thái lịch hẹn không hợp lệ." });
+            }
+
+            var info = await db.QuerySingleOrDefaultAsync<(int InquiryId, int RoomId, int OwnerUserId, string RoomCode, string RoomStatus)?>(
+                """
+                SELECT zi.InquiryId, zi.RoomId, r.OwnerUserId, r.RoomCode, r.Status AS RoomStatus
+                FROM dbo.ZaloInquiries zi
+                INNER JOIN dbo.Rooms r ON r.RoomId = zi.RoomId
+                WHERE zi.InquiryId = @InquiryId
+                """,
+                new { InquiryId = inquiryId });
+
+            if (info is null) return Results.NotFound(new { message = "Không tìm thấy yêu cầu tư vấn." });
+            if (user!.Role != "ADMIN" && info.Value.OwnerUserId != user.UserId)
+            {
+                return Results.Json(new { message = "Bạn không có quyền cập nhật lịch hẹn của phòng khác." }, statusCode: 403);
+            }
+
+            await db.ExecuteAsync("""
+                UPDATE dbo.ZaloInquiries
+                SET LeadStatus = @LeadStatus,
+                    AppointmentNote = COALESCE(@Note, AppointmentNote)
+                WHERE InquiryId = @InquiryId
+                """,
+                new { LeadStatus = leadStatus, Note = string.IsNullOrWhiteSpace(req.AppointmentNote) ? null : req.AppointmentNote.Trim(), InquiryId = inquiryId });
+
+            var autoBooked = false;
+            if (leadStatus == "DEPOSITED" && info.Value.RoomStatus != "BOOKED")
+            {
+                await db.ExecuteAsync(
+                    "UPDATE dbo.Rooms SET Status = N'BOOKED', UpdatedAt = SYSDATETIME() WHERE RoomId = @RoomId",
+                    new { info.Value.RoomId });
+                await db.ExecuteAsync(
+                    "INSERT INTO dbo.StatusChangeLogs (RoomId, ActorUserId, OldStatus, NewStatus, Note) VALUES (@RoomId, @ActorId, @OldStatus, N'BOOKED', N'Tự động chuyển Đã nhận cọc từ lịch hẹn Zalo')",
+                    new { info.Value.RoomId, ActorId = user.UserId, OldStatus = info.Value.RoomStatus });
+                autoBooked = true;
+            }
+
+            return Results.Ok(new { inquiryId, leadStatus, autoBooked, roomCode = info.Value.RoomCode });
         });
     }
 }

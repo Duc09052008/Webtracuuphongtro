@@ -185,4 +185,9 @@ public sealed record AdminResetPasswordRequest(
     string? NewQuickPin
 );
 
+public sealed record UpdateInquiryLeadRequest(
+    string LeadStatus,
+    string? AppointmentNote
+);
+
 public sealed record ReportStatusUpdateRequest(string ReportStatus);

@@ -52,7 +52,7 @@ public static class AdminEndpoints
                 """)).ToList();
 
             var logs = (await db.QueryAsync("""
-                SELECT TOP 20
+                SELECT TOP 25
                     l.LogId, l.RoomId, r.RoomCode, l.OldStatus, l.NewStatus, l.ChangedAt, l.Note,
                     ISNULL(u.FullName, N'Hệ thống') AS ActorName
                 FROM dbo.StatusChangeLogs l
@@ -61,7 +61,20 @@ public static class AdminEndpoints
                 ORDER BY l.ChangedAt DESC
                 """)).ToList();
 
-            return Results.Ok(new { stats, rooms = allRooms, users, reports, logs });
+            var landmarkStats = (await db.QueryAsync("""
+                SELECT
+                    l.LandmarkId, l.Name, l.ShortName,
+                    COUNT(r.RoomId) AS TotalRooms,
+                    ISNULL(SUM(CASE WHEN r.Status = N'AVAILABLE' AND r.ApprovalStatus = N'APPROVED' THEN 1 ELSE 0 END), 0) AS AvailableRooms,
+                    ISNULL(SUM(r.ViewCount), 0) AS TotalViews,
+                    (SELECT COUNT(*) FROM dbo.ZaloInquiries zi INNER JOIN dbo.Rooms r2 ON r2.RoomId = zi.RoomId WHERE r2.PrimaryLandmarkId = l.LandmarkId) AS TotalInquiries
+                FROM dbo.Landmarks l
+                LEFT JOIN dbo.Rooms r ON r.PrimaryLandmarkId = l.LandmarkId
+                GROUP BY l.LandmarkId, l.Name, l.ShortName, l.SortOrder
+                ORDER BY l.SortOrder
+                """)).ToList();
+
+            return Results.Ok(new { stats, rooms = allRooms, users, reports, logs, landmarkStats });
         });
 
         group.MapPatch("/rooms/{roomId:int}/approval", async (
@@ -263,6 +276,35 @@ public static class AdminEndpoints
 
             if (rows == 0) return Results.NotFound(new { message = "Không tìm thấy tài khoản." });
             return Results.Ok(new { updated = true, message = "Đã cập nhật mật khẩu mới thành công." });
+        });
+
+        group.MapDelete("/users/{userId:int}", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int userId) =>
+        {
+            var err = security.RequireRole(ctx, out var actor, "ADMIN");
+            if (err is not null) return err;
+
+            if (actor!.UserId == userId)
+            {
+                return Results.BadRequest(new { message = "Không thể xóa tài khoản Admin đang đăng nhập." });
+            }
+
+            var ownedRooms = await db.QuerySingleAsync<int>(
+                "SELECT COUNT(1) FROM dbo.Rooms WHERE OwnerUserId = @UserId", new { UserId = userId });
+            if (ownedRooms > 0)
+            {
+                return Results.Conflict(new { message = $"Tài khoản này đang sở hữu {ownedRooms} phòng trọ. Vui lòng xóa hoặc chuyển phòng trước." });
+            }
+
+            await db.ExecuteAsync("UPDATE dbo.ZaloInquiries SET CustomerUserId = NULL WHERE CustomerUserId = @UserId", new { UserId = userId });
+            await db.ExecuteAsync("UPDATE dbo.RoomReports SET ReporterUserId = NULL WHERE ReporterUserId = @UserId", new { UserId = userId });
+            await db.ExecuteAsync("UPDATE dbo.StatusChangeLogs SET ActorUserId = NULL WHERE ActorUserId = @UserId", new { UserId = userId });
+            var rows = await db.ExecuteAsync("DELETE FROM dbo.Users WHERE UserId = @UserId", new { UserId = userId });
+            if (rows == 0) return Results.NotFound(new { message = "Không tìm thấy tài khoản." });
+            return Results.Ok(new { deleted = true });
         });
 
         group.MapPatch("/reports/{reportId:int}", async (

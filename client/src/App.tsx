@@ -51,6 +51,18 @@ const DEFAULT_FILTERS: DirectoryFilters = {
   sort: 'updated_desc',
 };
 
+const FILTERS_STORAGE_KEY = 'nexus_directory_filters_v1';
+
+function loadSavedFilters(): DirectoryFilters {
+  try {
+    const raw = sessionStorage.getItem(FILTERS_STORAGE_KEY);
+    if (raw) return { ...DEFAULT_FILTERS, ...JSON.parse(raw) };
+  } catch {
+    // ignore
+  }
+  return DEFAULT_FILTERS;
+}
+
 function parseRouteFromLocation(): RouteView {
   const hashPath = window.location.hash.replace(/^#/, '');
   const raw = hashPath || window.location.pathname;
@@ -76,7 +88,18 @@ export function App() {
   const [bootstrap, setBootstrap] = useState<BootstrapData | null>(null);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
 
-  const [filters, setFilters] = useState<DirectoryFilters>(DEFAULT_FILTERS);
+  const [filters, setFiltersState] = useState<DirectoryFilters>(loadSavedFilters);
+  const setFilters = useCallback((next: DirectoryFilters | ((prev: DirectoryFilters) => DirectoryFilters)) => {
+    setFiltersState((prev) => {
+      const resolved = typeof next === 'function' ? next(prev) : next;
+      try {
+        sessionStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify(resolved));
+      } catch {
+        // ignore
+      }
+      return resolved;
+    });
+  }, []);
   const [directoryRooms, setDirectoryRooms] = useState<Room[]>([]);
   const [directoryTotal, setDirectoryTotal] = useState(0);
   const [directoryLoading, setDirectoryLoading] = useState(false);
@@ -347,6 +370,9 @@ export function App() {
     return (
       <AdminSystemPage
         currentUser={currentUser}
+        wards={bootstrap.wards}
+        landmarks={bootstrap.landmarks}
+        amenities={bootstrap.amenities}
         onDataChanged={loadBootstrap}
         onNavigateHome={() => navigate({ name: 'landing' }, '/')}
         onViewRoom={handleOpenDetail}
@@ -470,20 +496,51 @@ export function App() {
                 </div>
               </div>
             ) : detailError || !detailData ? (
-              <div className="max-w-[1200px] mx-auto px-4 lg:px-6 py-16 text-center">
-                <div className="max-w-md mx-auto bg-white rounded-2xl border border-[#E2E8F0] p-8">
-                  <h1 className="text-xl font-extrabold text-[#0F172A]">Không tìm thấy phòng trọ</h1>
+              <div className="max-w-[1200px] mx-auto px-4 lg:px-6 py-12 space-y-8">
+                <div className="max-w-lg mx-auto bg-white rounded-2xl border border-[#FECACA] p-8 text-center shadow-xs">
+                  <h1 className="text-xl font-extrabold text-[#0F172A]">
+                    Phòng này vừa thay đổi hoặc đã được gỡ bỏ
+                  </h1>
                   <p className="mt-2 text-sm text-[#64748B]">
-                    {detailError ?? 'Mã phòng bạn tìm không tồn tại hoặc đã được gỡ bỏ.'}
+                    {detailError ?? 'Thông tin phòng trọ có thể đã được chủ trọ cập nhật hoặc tạm ẩn.'} Vui lòng chọn phòng còn trống mới cập nhật bên dưới.
                   </p>
                   <button
                     type="button"
                     onClick={() => navigate({ name: 'directory' }, '/phong-tro')}
                     className="mt-5 h-10 px-5 rounded-lg bg-[#0F766E] text-white text-sm font-bold cursor-pointer"
                   >
-                    Xem danh sách phòng Biên Hòa – Vĩnh Cửu
+                    Xem toàn bộ danh sách phòng
                   </button>
                 </div>
+
+                {bootstrap.recentAvailableRooms.length > 0 && (
+                  <section>
+                    <h2 className="text-lg font-extrabold text-[#0F172A] mb-4">
+                      Phòng còn trống mới cập nhật gần đây
+                    </h2>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                      {bootstrap.recentAvailableRooms.slice(0, 3).map((sim) => (
+                        <div key={sim.roomId} className="bg-white rounded-xl border border-[#E2E8F0] p-4 flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-center justify-between text-xs font-bold mb-2">
+                              <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D]">Còn trống</span>
+                              <span className="text-[#0F172A]">{sim.roomCode}</span>
+                            </div>
+                            <h3 className="text-sm font-bold text-[#0F172A] line-clamp-2">{sim.title}</h3>
+                            <p className="mt-1 text-xs text-[#64748B]">{sim.wardName}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDetail(sim)}
+                            className="mt-3 h-9 w-full rounded-lg bg-[#0F766E] text-white text-xs font-bold cursor-pointer"
+                          >
+                            Xem phòng {sim.roomCode}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
               </div>
             ) : (
               <RoomDetailPage

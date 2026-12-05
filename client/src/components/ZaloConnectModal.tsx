@@ -27,6 +27,7 @@ export function ZaloConnectModal({
   onOpenDetail,
 }: ZaloConnectModalProps) {
   const [copied, setCopied] = useState(false);
+  const [triedOpen, setTriedOpen] = useState(false);
 
   if (!room) return null;
 
@@ -35,10 +36,11 @@ export function ZaloConnectModal({
   const prefilledMsg = buildZaloInquiryMessage(room, estTotal);
 
   const handleTrackAndCopy = async (channel: string) => {
+    setTriedOpen(true);
     try {
       await navigator.clipboard.writeText(prefilledMsg);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2400);
+      setTimeout(() => setCopied(false), 3000);
     } catch {
       // ignore clipboard errors
     }
@@ -104,9 +106,15 @@ export function ZaloConnectModal({
               className="w-full h-11 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors"
             >
               <ZaloBadgeIcon className="w-4 h-4" />
-              <span>Mở Zalo tư vấn phòng {room.roomCode}</span>
+              <span>{triedOpen ? `Thử mở lại Zalo ${room.roomCode}` : `Mở Zalo tư vấn phòng ${room.roomCode}`}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
+
+            {triedOpen && (
+              <div className="p-2.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[11px] text-[#15803D] font-medium">
+                ✓ Đã lưu sẵn mã <strong>{room.roomCode}</strong> vào bộ nhớ tạm. Nếu mở từ Facebook/Zalo chưa tự điền, hãy bấm <strong>Dán</strong> vào khung chat.
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-2">
               <button

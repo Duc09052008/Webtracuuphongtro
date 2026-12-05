@@ -155,7 +155,7 @@ CREATE TABLE dbo.SavedRooms (
 );
 GO
 
--- 10. ZaloInquiries (Theo doi luot khach ket noi Zalo kem ma phong)
+-- 10. ZaloInquiries (Theo doi luot khach ket noi Zalo & lich hen xem phong)
 CREATE TABLE dbo.ZaloInquiries (
     InquiryId INT IDENTITY(1,1) PRIMARY KEY,
     RoomId INT NOT NULL FOREIGN KEY REFERENCES dbo.Rooms(RoomId) ON DELETE CASCADE,
@@ -164,6 +164,8 @@ CREATE TABLE dbo.ZaloInquiries (
     CustomerPhone NVARCHAR(20) NULL,
     EstimatedMonthlyTotal INT NULL,
     Channel NVARCHAR(30) NOT NULL DEFAULT N'ZALO_WEB',
+    LeadStatus NVARCHAR(20) NOT NULL DEFAULT N'NEW' CHECK (LeadStatus IN (N'NEW', N'SCHEDULED', N'DEPOSITED', N'CANCELLED')),
+    AppointmentNote NVARCHAR(250) NULL,
     CreatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
 );
 GO
@@ -528,12 +530,15 @@ INSERT INTO dbo.SavedRooms (CustomerUserId, RoomId)
 SELECT 1, RoomId FROM dbo.Rooms WHERE RoomCode IN (N'#P101', N'#P102', N'#P106');
 GO
 
--- Seed ZaloInquiries (real inquiry tracking history)
-INSERT INTO dbo.ZaloInquiries (RoomId, CustomerUserId, CustomerName, CustomerPhone, EstimatedMonthlyTotal, Channel, CreatedAt)
-SELECT r.RoomId, 1, N'Nguyễn Văn An', N'0911223344', r.MonthlyPrice + 350000, N'ZALO_WEB', DATEADD(HOUR, -2, SYSDATETIME())
-FROM dbo.Rooms r WHERE r.RoomCode IN (N'#P102', N'#P101');
-INSERT INTO dbo.ZaloInquiries (RoomId, CustomerUserId, CustomerName, CustomerPhone, EstimatedMonthlyTotal, Channel, CreatedAt)
-SELECT r.RoomId, NULL, N'Khách vãng lai', NULL, r.MonthlyPrice + 320000, N'ZALO_QR', DATEADD(HOUR, -5, SYSDATETIME())
+-- Seed ZaloInquiries (real inquiry & appointment tracking history)
+INSERT INTO dbo.ZaloInquiries (RoomId, CustomerUserId, CustomerName, CustomerPhone, EstimatedMonthlyTotal, Channel, LeadStatus, AppointmentNote, CreatedAt)
+SELECT r.RoomId, 1, N'Nguyễn Văn An', N'0911223344', r.MonthlyPrice + 350000, N'ZALO_WEB', N'SCHEDULED', N'Hẹn xem phòng lúc 17h30 chiều nay', DATEADD(HOUR, -2, SYSDATETIME())
+FROM dbo.Rooms r WHERE r.RoomCode IN (N'#P102');
+INSERT INTO dbo.ZaloInquiries (RoomId, CustomerUserId, CustomerName, CustomerPhone, EstimatedMonthlyTotal, Channel, LeadStatus, AppointmentNote, CreatedAt)
+SELECT r.RoomId, 1, N'Nguyễn Văn An', N'0911223344', r.MonthlyPrice + 350000, N'ZALO_WEB', N'NEW', N'Khách hỏi chi phí điện nước và chỗ để xe', DATEADD(HOUR, -3, SYSDATETIME())
+FROM dbo.Rooms r WHERE r.RoomCode IN (N'#P101');
+INSERT INTO dbo.ZaloInquiries (RoomId, CustomerUserId, CustomerName, CustomerPhone, EstimatedMonthlyTotal, Channel, LeadStatus, AppointmentNote, CreatedAt)
+SELECT r.RoomId, NULL, N'Khách vãng lai', NULL, r.MonthlyPrice + 320000, N'ZALO_QR', N'NEW', N'Quét mã QR từ trang chi tiết', DATEADD(HOUR, -5, SYSDATETIME())
 FROM dbo.Rooms r WHERE r.RoomCode IN (N'#P105', N'#P106', N'#P108');
 GO
 

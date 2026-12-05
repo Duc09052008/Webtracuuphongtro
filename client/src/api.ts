@@ -8,6 +8,7 @@ import type {
   CustomerInquiryItem,
   DirectoryFilters,
   LandlordInquiry,
+  LeadStatus,
   Room,
   RoomDetailResponse,
   RoomsListResponse,
@@ -311,6 +312,18 @@ export function deleteLandlordRoom(
   );
 }
 
+export function updateInquiryLead(
+  inquiryId: number,
+  leadStatus: LeadStatus,
+  appointmentNote?: string
+): Promise<{ inquiryId: number; leadStatus: LeadStatus; autoBooked: boolean; roomCode: string }> {
+  return requestJson(
+    `/api/landlord/inquiries/${inquiryId}`,
+    { method: 'PATCH', body: JSON.stringify({ leadStatus, appointmentNote }) },
+    () => staticApi.updateInquiryLead(inquiryId, leadStatus, appointmentNote, getStoredToken())
+  );
+}
+
 export async function fetchAdminOverview(): Promise<AdminOverviewResponse> {
   const res = await requestJson<AdminOverviewResponse>(
     '/api/admin/overview',
@@ -387,6 +400,14 @@ export function adminResetPassword(
     `/api/admin/users/${userId}/password`,
     { method: 'PATCH', body: JSON.stringify(payload) },
     () => staticApi.adminResetPassword(userId, payload, getStoredToken())
+  );
+}
+
+export function adminDeleteUser(userId: number): Promise<{ deleted: boolean }> {
+  return requestJson(
+    `/api/admin/users/${userId}`,
+    { method: 'DELETE' },
+    () => staticApi.adminDeleteUser(userId, getStoredToken())
   );
 }
 

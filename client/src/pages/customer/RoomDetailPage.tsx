@@ -428,9 +428,9 @@ export function RoomDetailPage({
                 </a>
 
                 {copiedMsg && (
-                  <p className="text-[11px] font-semibold text-[#16A34A] text-center">
-                    ✓ Đã tự sao chép mã {room.roomCode} + mức tổng phí dự toán để dán vào Zalo!
-                  </p>
+                  <div className="p-2.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[11px] font-semibold text-[#15803D] text-center leading-relaxed">
+                    ✓ Đã tự động sao chép mã {room.roomCode} &amp; dự toán chi phí. Nếu mở từ trình duyệt Facebook/Zalo bị chặn tự điền, hãy chạm giữ ô chat → Dán.
+                  </div>
                 )}
 
                 <button
