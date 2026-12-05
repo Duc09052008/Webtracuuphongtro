@@ -32,6 +32,70 @@ public static class RoomQueries
         return trimmed.StartsWith('#') ? trimmed : "#" + trimmed;
     }
 
+    public static bool IsValidVnPhone(string? phone)
+    {
+        if (string.IsNullOrWhiteSpace(phone)) return false;
+        var p = phone.Trim();
+        return p.Length == 10 && p.StartsWith('0') && p.All(char.IsDigit);
+    }
+
+    public static string? ValidateRoomPayload(UpsertRoomRequest req)
+    {
+        var code = NormalizeRoomCode(req.RoomCode);
+        if (code.Length < 3 || code.Length > 16 || !code.Skip(1).All(char.IsLetterOrDigit))
+            return "Mã phòng phải từ 2–15 ký tự chữ hoặc số (VD: #P102).";
+
+        if (string.IsNullOrWhiteSpace(req.Title) || req.Title.Trim().Length < 8)
+            return "Tiêu đề phòng phải có ít nhất 8 ký tự mô tả rõ ràng.";
+
+        if (req.DistanceMeters < 50 || req.DistanceMeters > 15000)
+            return "Khoảng cách tới điểm mốc phải nằm trong khoảng 50m đến 15.000m (15km).";
+
+        if (req.MonthlyPrice < 800000 || req.MonthlyPrice > 15000000)
+            return "Giá thuê cơ bản phải từ 800.000đ đến 15.000.000đ/tháng.";
+
+        if (req.AreaSqm < 10 || req.AreaSqm > 80)
+            return "Diện tích phòng thực tế phải từ 10m² đến 80m².";
+
+        if (req.DepositAmount < 0 || req.DepositAmount > req.MonthlyPrice * 2)
+            return $"Tiền cọc không được âm và không vượt quá 2 tháng tiền thuê ({(req.MonthlyPrice * 2):N0}đ).";
+
+        if (req.DepositAmount > 0 && req.DepositAmount < 300000)
+            return "Tiền cọc nếu thu thì tối thiểu 300.000đ (hoặc chọn 0đ nếu miễn cọc).";
+
+        if (req.NoticeDays < 0 || req.NoticeDays > 60)
+            return "Số ngày báo trước trả cọc phải từ 0 đến 60 ngày.";
+
+        if (req.ElectricityPrice != 0 && (req.ElectricityPrice < 1500 || req.ElectricityPrice > 6000))
+            return "Đơn giá điện phải là 0đ (bao điện) hoặc từ 1.500đ đến 6.000đ/kWh.";
+
+        var waterType = (req.WaterBillingType ?? "PER_CUBIC").Trim().ToUpperInvariant();
+        if (waterType == "PER_PERSON")
+        {
+            if (req.WaterPrice != 0 && (req.WaterPrice < 30000 || req.WaterPrice > 250000))
+                return "Nước khoán theo người phải là 0đ hoặc từ 30.000đ đến 250.000đ/người.";
+        }
+        else
+        {
+            if (req.WaterPrice != 0 && (req.WaterPrice < 5000 || req.WaterPrice > 45000))
+                return "Đơn giá nước theo đồng hồ m³ phải là 0đ hoặc từ 5.000đ đến 45.000đ/m³.";
+        }
+
+        if (req.WifiFee < 0 || req.WifiFee > 300000)
+            return "Phí Wi-Fi không hợp lệ (tối đa 300.000đ/tháng).";
+
+        if (req.GarbageFee < 0 || req.GarbageFee > 150000)
+            return "Phí rác & vệ sinh không hợp lệ (tối đa 150.000đ/tháng).";
+
+        if (req.ParkingFee < 0 || req.ParkingFee > 300000)
+            return "Phí gửi xe không hợp lệ (tối đa 300.000đ/tháng).";
+
+        if (!IsValidVnPhone(req.ZaloPhone))
+            return "Số Zalo nhận tin phải gồm đúng 10 chữ số và bắt đầu bằng số 0 (VD: 0901002026).";
+
+        return null;
+    }
+
     public static async Task<RoomSummaryStats> GetApprovedSummaryStatsAsync(IDbConnection db)
     {
         const string sql = """

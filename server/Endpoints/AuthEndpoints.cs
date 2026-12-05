@@ -66,9 +66,9 @@ public static class AuthEndpoints
             var phone = (req.Phone ?? string.Empty).Trim();
             var role = (req.Role ?? "CUSTOMER").Trim().ToUpperInvariant();
 
-            if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(phone) || (req.Password?.Length ?? 0) < 6)
+            if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(email) || !NexusServer.Data.RoomQueries.IsValidVnPhone(phone) || (req.Password?.Length ?? 0) < 6)
             {
-                return Results.BadRequest(new { message = "Vui lòng nhập đầy đủ họ tên, email, SĐT và mật khẩu tối thiểu 6 ký tự." });
+                return Results.BadRequest(new { message = "Vui lòng nhập họ tên, email, SĐT đúng 10 số bắt đầu bằng 0 và mật khẩu ≥ 6 ký tự." });
             }
 
             // Security: Never allow self-registration as ADMIN
@@ -186,6 +186,10 @@ public static class AuthEndpoints
 
             var fullName = string.IsNullOrWhiteSpace(req.FullName) ? null : req.FullName.Trim();
             var zaloPhone = string.IsNullOrWhiteSpace(req.ZaloPhone) ? null : req.ZaloPhone.Trim();
+            if (zaloPhone is not null && !NexusServer.Data.RoomQueries.IsValidVnPhone(zaloPhone))
+            {
+                return Results.BadRequest(new { message = "Số Zalo phải gồm đúng 10 chữ số bắt đầu bằng 0." });
+            }
 
             await db.ExecuteAsync("""
                 UPDATE dbo.Users

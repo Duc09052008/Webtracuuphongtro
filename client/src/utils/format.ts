@@ -1,4 +1,4 @@
-import type { Room } from '../types';
+import type { Room, UpsertRoomPayload } from '../types';
 
 export function formatPriceVnd(price: number): string {
   return `${price.toLocaleString('vi-VN')}đ/tháng`;
@@ -92,4 +92,62 @@ export function buildRoomShareUrl(room: Room): string {
   const cleanCode = normalizeCodeParam(room.roomCode);
   if (typeof window === 'undefined') return `#/phong/${cleanCode}`;
   return `${window.location.origin}${window.location.pathname}#/phong/${cleanCode}`;
+}
+
+export function isValidVnPhone(phone: string | undefined | null): boolean {
+  if (!phone) return false;
+  return /^0\d{9}$/.test(phone.trim());
+}
+
+export function validateRoomPayload(payload: UpsertRoomPayload): string | null {
+  const cleanCode = normalizeCodeParam(payload.roomCode);
+  if (cleanCode.length < 2 || cleanCode.length > 15 || !/^[A-Z0-9]+$/.test(cleanCode)) {
+    return 'Mã phòng phải từ 2–15 ký tự chữ hoặc số (VD: #P102).';
+  }
+  if (!payload.title || payload.title.trim().length < 8) {
+    return 'Tiêu đề phòng phải có ít nhất 8 ký tự mô tả rõ ràng.';
+  }
+  if (!Number.isFinite(payload.distanceMeters) || payload.distanceMeters < 50 || payload.distanceMeters > 15000) {
+    return 'Khoảng cách tới điểm mốc phải từ 50m đến 15.000m (15km).';
+  }
+  if (!Number.isFinite(payload.monthlyPrice) || payload.monthlyPrice < 800000 || payload.monthlyPrice > 15000000) {
+    return 'Giá thuê cơ bản phải từ 800.000đ đến 15.000.000đ/tháng.';
+  }
+  if (!Number.isFinite(payload.areaSqm) || payload.areaSqm < 10 || payload.areaSqm > 80) {
+    return 'Diện tích phòng thực tế phải từ 10m² đến 80m².';
+  }
+  if (!Number.isFinite(payload.depositAmount) || payload.depositAmount < 0 || payload.depositAmount > payload.monthlyPrice * 2) {
+    return `Tiền cọc không được âm và không vượt quá 2 tháng tiền thuê (${formatMoney(payload.monthlyPrice * 2)}).`;
+  }
+  if (payload.depositAmount > 0 && payload.depositAmount < 300000) {
+    return 'Tiền cọc nếu thu thì tối thiểu 300.000đ (hoặc chọn 0đ nếu không cọc).';
+  }
+  if (!Number.isFinite(payload.noticeDays) || payload.noticeDays < 0 || payload.noticeDays > 60) {
+    return 'Số ngày báo trước trả cọc phải từ 0 đến 60 ngày.';
+  }
+  if (!Number.isFinite(payload.electricityPrice) || (payload.electricityPrice !== 0 && (payload.electricityPrice < 1500 || payload.electricityPrice > 6000))) {
+    return 'Đơn giá điện phải là 0đ (bao điện) hoặc từ 1.500đ đến 6.000đ/kWh.';
+  }
+  if (payload.waterBillingType === 'PER_PERSON') {
+    if (!Number.isFinite(payload.waterPrice) || (payload.waterPrice !== 0 && (payload.waterPrice < 30000 || payload.waterPrice > 250000))) {
+      return 'Nước khoán theo người phải là 0đ hoặc từ 30.000đ đến 250.000đ/người.';
+    }
+  } else {
+    if (!Number.isFinite(payload.waterPrice) || (payload.waterPrice !== 0 && (payload.waterPrice < 5000 || payload.waterPrice > 45000))) {
+      return 'Đơn giá nước theo đồng hồ m³ phải là 0đ hoặc từ 5.000đ đến 45.000đ/m³.';
+    }
+  }
+  if (!Number.isFinite(payload.wifiFee) || payload.wifiFee < 0 || payload.wifiFee > 300000) {
+    return 'Phí Wi-Fi không hợp lệ (0đ – 300.000đ/tháng).';
+  }
+  if (!Number.isFinite(payload.garbageFee) || payload.garbageFee < 0 || payload.garbageFee > 150000) {
+    return 'Phí rác & vệ sinh không hợp lệ (0đ – 150.000đ/tháng).';
+  }
+  if (!Number.isFinite(payload.parkingFee) || payload.parkingFee < 0 || payload.parkingFee > 300000) {
+    return 'Phí gửi xe không hợp lệ (0đ – 300.000đ/tháng).';
+  }
+  if (!isValidVnPhone(payload.zaloPhone)) {
+    return 'Số Zalo nhận tin phải gồm đúng 10 chữ số bắt đầu bằng số 0 (VD: 0901002026).';
+  }
+  return null;
 }

@@ -147,9 +147,22 @@ public static class AdminEndpoints
             var role = (req.Role ?? "CUSTOMER").Trim().ToUpperInvariant();
             if (role != "CUSTOMER" && role != "LANDLORD" && role != "ADMIN") role = "CUSTOMER";
 
-            if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(phone) || (req.Password?.Length ?? 0) < 6)
+            if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(email) || !RoomQueries.IsValidVnPhone(phone) || (req.Password?.Length ?? 0) < 6)
             {
-                return Results.BadRequest(new { message = "Vui lòng nhập đầy đủ họ tên, email, SĐT và mật khẩu tối thiểu 6 ký tự." });
+                return Results.BadRequest(new { message = "Vui lòng nhập họ tên, email hợp lệ, SĐT đúng 10 số bắt đầu bằng 0 và mật khẩu ≥ 6 ký tự." });
+            }
+
+            var zaloPhoneVal = string.IsNullOrWhiteSpace(req.ZaloPhone) ? phone : req.ZaloPhone.Trim();
+            if (!RoomQueries.IsValidVnPhone(zaloPhoneVal))
+            {
+                return Results.BadRequest(new { message = "Số Zalo phải gồm đúng 10 chữ số bắt đầu bằng 0." });
+            }
+
+            if ((role == "LANDLORD" || role == "ADMIN") && !string.IsNullOrWhiteSpace(req.QuickPin))
+            {
+                var p = req.QuickPin.Trim();
+                if (p.Length != 4 || !p.All(char.IsDigit))
+                    return Results.BadRequest(new { message = "Mã PIN nhanh phải gồm đúng 4 chữ số." });
             }
 
             var dup = await db.QuerySingleAsync<int>(
@@ -204,6 +217,31 @@ public static class AdminEndpoints
             if (actor!.UserId == userId && (!req.IsActive || role != "ADMIN"))
             {
                 return Results.BadRequest(new { message = "Không thể tự khóa hoặc hạ quyền Admin đang đăng nhập." });
+            }
+
+            if (!RoomQueries.IsValidVnPhone(phone))
+            {
+                return Results.BadRequest(new { message = "Số điện thoại phải gồm đúng 10 chữ số bắt đầu bằng 0." });
+            }
+
+            var zaloPhoneVal = string.IsNullOrWhiteSpace(req.ZaloPhone) ? phone : req.ZaloPhone.Trim();
+            if (!RoomQueries.IsValidVnPhone(zaloPhoneVal))
+            {
+                return Results.BadRequest(new { message = "Số Zalo phải gồm đúng 10 chữ số bắt đầu bằng 0." });
+            }
+
+            if (role == "CUSTOMER")
+            {
+                var ownedRooms = await db.QuerySingleAsync<int>("SELECT COUNT(1) FROM dbo.Rooms WHERE OwnerUserId = @UserId", new { UserId = userId });
+                if (ownedRooms > 0)
+                {
+                    return Results.Conflict(new { message = $"Tài khoản này đang sở hữu {ownedRooms} phòng trọ, không thể chuyển về Khách thuê." });
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(req.QuickPin) && (req.QuickPin.Trim().Length != 4 || !req.QuickPin.Trim().All(char.IsDigit)))
+            {
+                return Results.BadRequest(new { message = "Mã PIN nhanh phải gồm đúng 4 chữ số." });
             }
 
             var dup = await db.QuerySingleAsync<int>(

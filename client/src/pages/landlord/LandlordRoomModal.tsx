@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import type { Amenity, Landmark, Room, UpsertRoomPayload, Ward } from '../../types';
+import { formatMoney, validateRoomPayload } from '../../utils/format';
 
 interface OwnerOption {
   userId: number;
@@ -101,9 +102,79 @@ export function LandlordRoomModal({
     }));
   };
 
+  const selectedWard = wards.find((w) => w.wardId === formState.wardId);
+  const selectedLandmark = landmarks.find((l) => l.landmarkId === formState.primaryLandmarkId);
+  const selectedLandmarkWard = wards.find((w) => w.wardId === selectedLandmark?.wardId);
+
+  const groupedLandmarks = useMemo(() => {
+    const sameArea = landmarks.filter((lm) => {
+      const lmWard = wards.find((w) => w.wardId === lm.wardId);
+      return lm.wardId === formState.wardId || (selectedWard && lmWard?.district === selectedWard.district);
+    });
+    const sameIds = new Set(sameArea.map((l) => l.landmarkId));
+    const others = landmarks.filter((lm) => !sameIds.has(lm.landmarkId));
+    return { sameArea, others };
+  }, [landmarks, wards, formState.wardId, selectedWard]);
+
+  const districtMismatchWarning =
+    selectedWard &&
+    selectedLandmarkWard &&
+    selectedWard.district !== selectedLandmarkWard.district &&
+    formState.distanceMeters < 3000
+      ? `Lưu ý: "${selectedWard.name} (${selectedWard.district})" khác khu vực với "${selectedLandmark?.shortName} (${selectedLandmarkWard.district})". Hãy kiểm tra lại khu vực/khoảng cách cho khớp thực tế.`
+      : null;
+
+  const depositExceedsWarning =
+    formState.depositAmount > formState.monthlyPrice * 2
+      ? `Tiền cọc đang vượt quá 2 tháng tiền thuê (${formatMoney(formState.monthlyPrice * 2)}).`
+      : formState.depositAmount > 0 && formState.depositAmount < 300000
+      ? 'Tiền cọc tối thiểu 300.000đ (hoặc chọn 0đ nếu miễn cọc).'
+      : null;
+
+  const handleWardChange = (nextWardId: number) => {
+    const wardObj = wards.find((w) => w.wardId === nextWardId);
+    const matchingLm =
+      landmarks.find((l) => l.wardId === nextWardId) ||
+      landmarks.find((l) => {
+        const lw = wards.find((w) => w.wardId === l.wardId);
+        return wardObj && lw?.district === wardObj.district;
+      });
+    setFormState((prev) => ({
+      ...prev,
+      wardId: nextWardId,
+      primaryLandmarkId: matchingLm ? matchingLm.landmarkId : prev.primaryLandmarkId,
+    }));
+  };
+
+  const handleLandmarkChange = (nextLandmarkId: number) => {
+    const lm = landmarks.find((l) => l.landmarkId === nextLandmarkId);
+    setFormState((prev) => ({
+      ...prev,
+      primaryLandmarkId: nextLandmarkId,
+      wardId: lm ? lm.wardId : prev.wardId,
+    }));
+  };
+
+  const handleWaterBillingTypeChange = (nextType: 'PER_CUBIC' | 'PER_PERSON') => {
+    setFormState((prev) => {
+      let nextPrice = prev.waterPrice;
+      if (nextType === 'PER_PERSON' && prev.waterPrice > 0 && prev.waterPrice < 30000) {
+        nextPrice = 80000;
+      } else if (nextType === 'PER_CUBIC' && prev.waterPrice > 45000) {
+        nextPrice = 15000;
+      }
+      return { ...prev, waterBillingType: nextType, waterPrice: nextPrice };
+    });
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    const validationErr = validateRoomPayload(formState);
+    if (validationErr) {
+      setError(validationErr);
+      return;
+    }
     setSaving(true);
     try {
       await onSave(formState, editingRoom?.roomId);
@@ -181,8 +252,8 @@ export function LandlordRoomModal({
               <label className="block text-xs font-bold text-[#334155] mb-1">Khu vực / Phường</label>
               <select
                 value={formState.wardId}
-                onChange={(e) => setFormState({ ...formState, wardId: Number(e.target.value) })}
-                className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] outline-none text-sm bg-white"
+                onChange={(e) => handleWardChange(Number(e.target.value))}
+                className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] focus:border-[#0F766E] outline-none text-sm bg-white"
               >
                 {wards.map((w) => (
                   <option key={w.wardId} value={w.wardId}>
@@ -193,66 +264,88 @@ export function LandlordRoomModal({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#334155] mb-1">Điểm mốc gần nhất</label>
+              <label className="block text-xs font-bold text-[#334155] mb-1">
+                Điểm mốc gần nhất <span className="text-[10px] font-medium text-[#0F766E]">(tự khớp khu vực)</span>
+              </label>
               <select
                 value={formState.primaryLandmarkId}
-                onChange={(e) =>
-                  setFormState({ ...formState, primaryLandmarkId: Number(e.target.value) })
-                }
-                className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] outline-none text-sm bg-white"
+                onChange={(e) => handleLandmarkChange(Number(e.target.value))}
+                className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] focus:border-[#0F766E] outline-none text-sm bg-white"
               >
-                {landmarks.map((lm) => (
-                  <option key={lm.landmarkId} value={lm.landmarkId}>
-                    {lm.name}
-                  </option>
-                ))}
+                {groupedLandmarks.sameArea.length > 0 && (
+                  <optgroup label="Điểm mốc thuộc / gần khu vực đã chọn">
+                    {groupedLandmarks.sameArea.map((lm) => (
+                      <option key={lm.landmarkId} value={lm.landmarkId}>
+                        {lm.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {groupedLandmarks.others.length > 0 && (
+                  <optgroup label="Điểm mốc khu vực khác">
+                    {groupedLandmarks.others.map((lm) => (
+                      <option key={lm.landmarkId} value={lm.landmarkId}>
+                        {lm.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#334155] mb-1">Khoảng cách (mét)</label>
+              <label className="block text-xs font-bold text-[#334155] mb-1">Khoảng cách (50 – 15.000m)</label>
               <input
                 type="number"
                 min={50}
+                max={15000}
                 step={50}
                 required
                 value={formState.distanceMeters}
                 onChange={(e) =>
                   setFormState({ ...formState, distanceMeters: Number(e.target.value) })
                 }
-                className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] outline-none text-sm"
+                className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] focus:border-[#0F766E] outline-none text-sm"
               />
             </div>
           </div>
 
+          {districtMismatchWarning && (
+            <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
+              ⚠ {districtMismatchWarning}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-bold text-[#334155] mb-1">
-                Giá thuê cơ bản (VNĐ/tháng)
+                Giá thuê (800k – 15tr/tháng)
               </label>
               <input
                 type="number"
-                min={500000}
+                min={800000}
+                max={15000000}
                 step={50000}
                 required
                 value={formState.monthlyPrice}
                 onChange={(e) =>
                   setFormState({ ...formState, monthlyPrice: Number(e.target.value) })
                 }
-                className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] outline-none text-sm font-semibold"
+                className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] focus:border-[#0F766E] outline-none text-sm font-semibold"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[#334155] mb-1">Diện tích (m²)</label>
+              <label className="block text-xs font-bold text-[#334155] mb-1">Diện tích (10 – 80 m²)</label>
               <input
                 type="number"
-                min={8}
+                min={10}
+                max={80}
                 step={0.5}
                 required
                 value={formState.areaSqm}
                 onChange={(e) => setFormState({ ...formState, areaSqm: Number(e.target.value) })}
-                className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] outline-none text-sm"
+                className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] focus:border-[#0F766E] outline-none text-sm"
               />
             </div>
 
@@ -296,11 +389,13 @@ export function LandlordRoomModal({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] mb-1">
-                  Điện · đ/kWh
+                  Điện · 1.5k–6k/kWh
                 </label>
                 <input
                   type="number"
                   min={0}
+                  max={6000}
+                  step={100}
                   value={formState.electricityPrice}
                   onChange={(e) =>
                     setFormState({ ...formState, electricityPrice: Number(e.target.value) })
@@ -311,11 +406,13 @@ export function LandlordRoomModal({
 
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] mb-1">
-                  Nước · {formState.waterBillingType === 'PER_PERSON' ? 'đ/người' : 'đ/m³'}
+                  Nước · {formState.waterBillingType === 'PER_PERSON' ? '30k–250k/ng' : '5k–45k/m³'}
                 </label>
                 <input
                   type="number"
                   min={0}
+                  max={formState.waterBillingType === 'PER_PERSON' ? 250000 : 45000}
+                  step={1000}
                   value={formState.waterPrice}
                   onChange={(e) =>
                     setFormState({ ...formState, waterPrice: Number(e.target.value) })
@@ -331,10 +428,7 @@ export function LandlordRoomModal({
                 <select
                   value={formState.waterBillingType}
                   onChange={(e) =>
-                    setFormState({
-                      ...formState,
-                      waterBillingType: e.target.value as 'PER_CUBIC' | 'PER_PERSON',
-                    })
+                    handleWaterBillingTypeChange(e.target.value as 'PER_CUBIC' | 'PER_PERSON')
                   }
                   className="w-full h-9 px-2 rounded-lg border border-[#CBD5E1] bg-white text-xs font-semibold"
                 >
@@ -344,10 +438,12 @@ export function LandlordRoomModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#475569] mb-1">Wifi · đ/tháng</label>
+                <label className="block text-[11px] font-bold text-[#475569] mb-1">Wifi · tối đa 300k</label>
                 <input
                   type="number"
                   min={0}
+                  max={300000}
+                  step={10000}
                   value={formState.wifiFee}
                   onChange={(e) => setFormState({ ...formState, wifiFee: Number(e.target.value) })}
                   className="w-full h-9 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-sm"
@@ -355,10 +451,12 @@ export function LandlordRoomModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#475569] mb-1">Rác · đ/tháng</label>
+                <label className="block text-[11px] font-bold text-[#475569] mb-1">Rác · tối đa 150k</label>
                 <input
                   type="number"
                   min={0}
+                  max={150000}
+                  step={5000}
                   value={formState.garbageFee}
                   onChange={(e) =>
                     setFormState({ ...formState, garbageFee: Number(e.target.value) })
@@ -369,11 +467,13 @@ export function LandlordRoomModal({
 
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] mb-1">
-                  Gửi xe · đ/tháng
+                  Gửi xe · tối đa 300k
                 </label>
                 <input
                   type="number"
                   min={0}
+                  max={300000}
+                  step={10000}
                   value={formState.parkingFee}
                   onChange={(e) =>
                     setFormState({ ...formState, parkingFee: Number(e.target.value) })
@@ -384,27 +484,31 @@ export function LandlordRoomModal({
 
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] mb-1">
-                  Tiền cọc · VNĐ
+                  Tiền cọc · tối đa 2 tháng
                 </label>
                 <input
                   type="number"
                   min={0}
+                  max={formState.monthlyPrice * 2}
                   step={100000}
                   value={formState.depositAmount}
                   onChange={(e) =>
                     setFormState({ ...formState, depositAmount: Number(e.target.value) })
                   }
-                  className="w-full h-9 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-sm"
+                  className={`w-full h-9 px-2.5 rounded-lg border bg-white text-sm ${
+                    depositExceedsWarning ? 'border-[#DC2626] text-[#DC2626] font-bold' : 'border-[#CBD5E1]'
+                  }`}
                 />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-[#475569] mb-1">
-                  Báo trước trả cọc · ngày
+                  Báo trước · 0–60 ngày
                 </label>
                 <input
                   type="number"
                   min={0}
+                  max={60}
                   value={formState.noticeDays}
                   onChange={(e) =>
                     setFormState({ ...formState, noticeDays: Number(e.target.value) })
@@ -412,6 +516,40 @@ export function LandlordRoomModal({
                   className="w-full h-9 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-sm"
                 />
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="text-[#64748B] font-medium">Chọn nhanh tiền cọc:</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormState((p) => ({ ...p, depositAmount: p.monthlyPrice, noticeDays: Math.max(15, p.noticeDays || 30) }))
+                  }
+                  className="px-2 py-0.5 rounded bg-white border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
+                >
+                  = 1 tháng ({formatMoney(formState.monthlyPrice)})
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormState((p) => ({ ...p, depositAmount: Math.round(p.monthlyPrice / 2), noticeDays: 15 }))
+                  }
+                  className="px-2 py-0.5 rounded bg-white border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
+                >
+                  = 50% ({formatMoney(Math.round(formState.monthlyPrice / 2))})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormState((p) => ({ ...p, depositAmount: 0, noticeDays: 0 }))}
+                  className="px-2 py-0.5 rounded bg-white border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
+                >
+                  Không cọc (0đ)
+                </button>
+              </div>
+              {depositExceedsWarning && (
+                <span className="text-[11px] font-bold text-[#DC2626]">{depositExceedsWarning}</span>
+              )}
             </div>
           </div>
 

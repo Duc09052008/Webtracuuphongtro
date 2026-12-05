@@ -48,7 +48,7 @@ import type {
   UserRole,
   Ward,
 } from '../../types';
-import { formatPriceVnd, formatRelativeTime } from '../../utils/format';
+import { formatPriceVnd, formatRelativeTime, isValidVnPhone } from '../../utils/format';
 import { LandlordRoomModal } from '../landlord/LandlordRoomModal';
 
 interface AdminSystemPageProps {
@@ -76,9 +76,17 @@ export function AdminSystemPage({
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<AdminTab>('rooms');
   const [approvalFilter, setApprovalFilter] = useState<'ALL' | ApprovalStatus>('ALL');
+  const [adminWardFilter, setAdminWardFilter] = useState<number | 'ALL'>('ALL');
+  const [adminOwnerFilter, setAdminOwnerFilter] = useState<number | 'ALL'>('ALL');
+  const [adminStatusFilter, setAdminStatusFilter] = useState<'ALL' | 'AVAILABLE' | 'BOOKED'>('ALL');
   const [roomSearch, setRoomSearch] = useState('');
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState<'ALL' | UserRole>('ALL');
+  const [userVerifiedFilter, setUserVerifiedFilter] = useState<'ALL' | 'VERIFIED' | 'UNVERIFIED'>('ALL');
+  const [userActiveFilter, setUserActiveFilter] = useState<'ALL' | 'ACTIVE' | 'LOCKED'>('ALL');
+  const [reportFilter, setReportFilter] = useState<'ALL' | 'OPEN' | 'RESOLVED'>('ALL');
+  const [reportSearch, setReportSearch] = useState('');
+  const [logSearch, setLogSearch] = useState('');
   const [toast, setToast] = useState<string | null>(null);
 
   // Room Create/Edit Modal (reused cleanly for Admin full control)
@@ -146,23 +154,31 @@ export function AdminSystemPage({
     if (!data) return [];
     return data.rooms.filter((r) => {
       if (approvalFilter !== 'ALL' && r.approvalStatus !== approvalFilter) return false;
+      if (adminWardFilter !== 'ALL' && r.wardId !== adminWardFilter) return false;
+      if (adminOwnerFilter !== 'ALL' && r.ownerUserId !== adminOwnerFilter) return false;
+      if (adminStatusFilter !== 'ALL' && r.status !== adminStatusFilter) return false;
       if (roomSearch.trim()) {
         const q = roomSearch.trim().toLowerCase();
         return (
           r.roomCode.toLowerCase().includes(q) ||
           r.title.toLowerCase().includes(q) ||
           r.ownerName.toLowerCase().includes(q) ||
-          r.wardName.toLowerCase().includes(q)
+          r.wardName.toLowerCase().includes(q) ||
+          r.landmarkShortName.toLowerCase().includes(q)
         );
       }
       return true;
     });
-  }, [data, approvalFilter, roomSearch]);
+  }, [data, approvalFilter, adminWardFilter, adminOwnerFilter, adminStatusFilter, roomSearch]);
 
   const visibleUsers = useMemo(() => {
     if (!data) return [];
     return data.users.filter((u) => {
       if (userRoleFilter !== 'ALL' && u.role !== userRoleFilter) return false;
+      if (userVerifiedFilter === 'VERIFIED' && !u.isVerified) return false;
+      if (userVerifiedFilter === 'UNVERIFIED' && u.isVerified) return false;
+      if (userActiveFilter === 'ACTIVE' && !u.isActive) return false;
+      if (userActiveFilter === 'LOCKED' && u.isActive) return false;
       if (userSearch.trim()) {
         const q = userSearch.trim().toLowerCase();
         return (
@@ -173,7 +189,37 @@ export function AdminSystemPage({
       }
       return true;
     });
-  }, [data, userRoleFilter, userSearch]);
+  }, [data, userRoleFilter, userVerifiedFilter, userActiveFilter, userSearch]);
+
+  const visibleReports = useMemo(() => {
+    if (!data) return [];
+    return data.reports.filter((rep) => {
+      if (reportFilter !== 'ALL' && rep.reportStatus !== reportFilter) return false;
+      if (reportSearch.trim()) {
+        const q = reportSearch.trim().toLowerCase();
+        return (
+          rep.roomCode.toLowerCase().includes(q) ||
+          rep.reason.toLowerCase().includes(q) ||
+          (rep.details || '').toLowerCase().includes(q) ||
+          rep.reporterName.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [data, reportFilter, reportSearch]);
+
+  const visibleLogs = useMemo(() => {
+    if (!data) return [];
+    return data.logs.filter((log) => {
+      if (!logSearch.trim()) return true;
+      const q = logSearch.trim().toLowerCase();
+      return (
+        log.roomCode.toLowerCase().includes(q) ||
+        (log.note || '').toLowerCase().includes(q) ||
+        log.actorName.toLowerCase().includes(q)
+      );
+    });
+  }, [data, logSearch]);
 
   const handleApproval = async (roomId: number, status: ApprovalStatus) => {
     await updateRoomApproval(roomId, status);
@@ -313,6 +359,19 @@ export function AdminSystemPage({
   const handleSaveUser = async (e: FormEvent) => {
     e.preventDefault();
     setUserFormError(null);
+    if (!isValidVnPhone(userForm.phone)) {
+      setUserFormError('Số điện thoại phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
+      return;
+    }
+    const checkZalo = userForm.zaloPhone.trim() || userForm.phone;
+    if (!isValidVnPhone(checkZalo)) {
+      setUserFormError('Số Zalo phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
+      return;
+    }
+    if (userForm.role !== 'CUSTOMER' && userForm.quickPin.trim() && !/^\d{4}$/.test(userForm.quickPin.trim())) {
+      setUserFormError('Mã PIN nhanh phải gồm đúng 4 chữ số.');
+      return;
+    }
     setSavingUser(true);
     try {
       if (editingUser) {
@@ -478,53 +537,120 @@ export function AdminSystemPage({
         {/* TAB 1: ROOM APPROVAL & FULL ADMIN ROOM CRUD */}
         {tab === 'rooms' && (
           <section className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
-            <div className="p-4 border-b border-[#E2E8F0] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-2">
-                {(
-                  [
-                    { k: 'ALL', label: `Tất cả · ${data.rooms.length}` },
-                    { k: 'PENDING', label: `Chờ duyệt · ${data.stats.pendingRooms}` },
-                    { k: 'APPROVED', label: 'Đã duyệt' },
-                    { k: 'REJECTED', label: 'Đã từ chối' },
-                  ] as const
-                ).map((f) => (
+            <div className="p-4 border-b border-[#E2E8F0] space-y-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      { k: 'ALL', label: `Tất cả · ${data.rooms.length}` },
+                      { k: 'PENDING', label: `Chờ duyệt · ${data.stats.pendingRooms}` },
+                      { k: 'APPROVED', label: 'Đã duyệt' },
+                      { k: 'REJECTED', label: 'Đã từ chối' },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.k}
+                      type="button"
+                      onClick={() => setApprovalFilter(f.k)}
+                      className={`h-9 px-3 rounded-lg text-xs font-bold cursor-pointer ${
+                        approvalFilter === f.k
+                          ? 'bg-[#0F172A] text-white'
+                          : 'bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0]'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative w-full sm:w-64">
+                    <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={roomSearch}
+                      onChange={(e) => setRoomSearch(e.target.value)}
+                      placeholder="Tìm mã phòng, chủ trọ, phường..."
+                      className="w-full h-9 pl-9 pr-7 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs sm:text-sm outline-none focus:border-[#0F766E]"
+                    />
+                    {roomSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setRoomSearch('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#334155] cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                   <button
-                    key={f.k}
                     type="button"
-                    onClick={() => setApprovalFilter(f.k)}
-                    className={`h-9 px-3 rounded-lg text-xs font-bold cursor-pointer ${
-                      approvalFilter === f.k
-                        ? 'bg-[#0F172A] text-white'
-                        : 'bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0]'
-                    }`}
+                    onClick={() => {
+                      setEditingRoom(null);
+                      setRoomModalOpen(true);
+                    }}
+                    className="h-9 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                   >
-                    {f.label}
+                    <Plus className="w-4 h-4" />
+                    <span>Thêm phòng</span>
                   </button>
-                ))}
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative w-full sm:w-64">
-                  <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={roomSearch}
-                    onChange={(e) => setRoomSearch(e.target.value)}
-                    placeholder="Tìm mã phòng, chủ trọ, phường..."
-                    className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs sm:text-sm outline-none focus:border-[#0F766E]"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingRoom(null);
-                    setRoomModalOpen(true);
-                  }}
-                  className="h-9 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F1F5F9]">
+                <select
+                  value={adminWardFilter}
+                  onChange={(e) => setAdminWardFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
+                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
                 >
-                  <Plus className="w-4 h-4" />
-                  <span>Thêm phòng</span>
-                </button>
+                  <option value="ALL">Tất cả khu vực / phường</option>
+                  {wards.map((w) => (
+                    <option key={w.wardId} value={w.wardId}>
+                      {w.name} ({w.district})
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={adminOwnerFilter}
+                  onChange={(e) => setAdminOwnerFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
+                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
+                >
+                  <option value="ALL">Tất cả chủ trọ</option>
+                  {data.users
+                    .filter((u) => u.role === 'LANDLORD' || u.role === 'ADMIN')
+                    .map((u) => (
+                      <option key={u.userId} value={u.userId}>
+                        {u.fullName}
+                      </option>
+                    ))}
+                </select>
+
+                <select
+                  value={adminStatusFilter}
+                  onChange={(e) => setAdminStatusFilter(e.target.value as 'ALL' | 'AVAILABLE' | 'BOOKED')}
+                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
+                >
+                  <option value="ALL">Mọi trạng thái phòng</option>
+                  <option value="AVAILABLE">Còn trống</option>
+                  <option value="BOOKED">Đã nhận cọc</option>
+                </select>
+
+                {(approvalFilter !== 'ALL' || adminWardFilter !== 'ALL' || adminOwnerFilter !== 'ALL' || adminStatusFilter !== 'ALL' || roomSearch) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setApprovalFilter('ALL');
+                      setAdminWardFilter('ALL');
+                      setAdminOwnerFilter('ALL');
+                      setAdminStatusFilter('ALL');
+                      setRoomSearch('');
+                    }}
+                    className="h-9 px-3 rounded-lg text-xs font-bold text-[#0F766E] hover:bg-[#F0FDFA] cursor-pointer"
+                  >
+                    Xóa lọc ({visibleRooms.length} kết quả)
+                  </button>
+                )}
               </div>
             </div>
 
@@ -644,50 +770,96 @@ export function AdminSystemPage({
         {/* TAB 2: USERS, ACCOUNTS & PASSWORDS */}
         {tab === 'users' && (
           <section className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
-            <div className="p-4 border-b border-[#E2E8F0] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                {(
-                  [
-                    { r: 'ALL', label: 'Tất cả vai trò' },
-                    { r: 'LANDLORD', label: 'Chủ trọ' },
-                    { r: 'CUSTOMER', label: 'Khách thuê' },
-                    { r: 'ADMIN', label: 'Admin' },
-                  ] as const
-                ).map((item) => (
+            <div className="p-4 border-b border-[#E2E8F0] space-y-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {(
+                    [
+                      { r: 'ALL', label: 'Tất cả vai trò' },
+                      { r: 'LANDLORD', label: 'Chủ trọ' },
+                      { r: 'CUSTOMER', label: 'Khách thuê' },
+                      { r: 'ADMIN', label: 'Admin' },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.r}
+                      type="button"
+                      onClick={() => setUserRoleFilter(item.r)}
+                      className={`h-9 px-3 rounded-lg text-xs font-bold cursor-pointer ${
+                        userRoleFilter === item.r
+                          ? 'bg-[#0F172A] text-white'
+                          : 'bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0]'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative w-full sm:w-64">
+                    <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      placeholder="Tìm tên, email hoặc SĐT..."
+                      className="w-full h-9 pl-9 pr-7 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs sm:text-sm outline-none focus:border-[#0F766E]"
+                    />
+                    {userSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setUserSearch('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#334155] cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                   <button
-                    key={item.r}
                     type="button"
-                    onClick={() => setUserRoleFilter(item.r)}
-                    className={`h-9 px-3 rounded-lg text-xs font-bold cursor-pointer ${
-                      userRoleFilter === item.r
-                        ? 'bg-[#0F172A] text-white'
-                        : 'bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0]'
-                    }`}
+                    onClick={openCreateUserModal}
+                    className="h-9 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    {item.label}
+                    <UserPlus className="w-4 h-4" />
+                    <span>Tạo tài khoản mới</span>
                   </button>
-                ))}
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative w-full sm:w-64">
-                  <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={userSearch}
-                    onChange={(e) => setUserSearch(e.target.value)}
-                    placeholder="Tìm tên, email hoặc SĐT..."
-                    className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs sm:text-sm outline-none focus:border-[#0F766E]"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={openCreateUserModal}
-                  className="h-9 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F1F5F9]">
+                <select
+                  value={userVerifiedFilter}
+                  onChange={(e) => setUserVerifiedFilter(e.target.value as 'ALL' | 'VERIFIED' | 'UNVERIFIED')}
+                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
                 >
-                  <UserPlus className="w-4 h-4" />
-                  <span>Tạo tài khoản mới</span>
-                </button>
+                  <option value="ALL">Mọi trạng thái xác thực</option>
+                  <option value="VERIFIED">Đã xác thực uy tín</option>
+                  <option value="UNVERIFIED">Chưa xác thực</option>
+                </select>
+                <select
+                  value={userActiveFilter}
+                  onChange={(e) => setUserActiveFilter(e.target.value as 'ALL' | 'ACTIVE' | 'LOCKED')}
+                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
+                >
+                  <option value="ALL">Mọi trạng thái hoạt động</option>
+                  <option value="ACTIVE">Đang hoạt động</option>
+                  <option value="LOCKED">Đã khóa</option>
+                </select>
+                {(userRoleFilter !== 'ALL' || userVerifiedFilter !== 'ALL' || userActiveFilter !== 'ALL' || userSearch) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserRoleFilter('ALL');
+                      setUserVerifiedFilter('ALL');
+                      setUserActiveFilter('ALL');
+                      setUserSearch('');
+                    }}
+                    className="h-9 px-3 rounded-lg text-xs font-bold text-[#0F766E] hover:bg-[#F0FDFA] cursor-pointer"
+                  >
+                    Xóa lọc ({visibleUsers.length})
+                  </button>
+                )}
               </div>
             </div>
 
@@ -799,11 +971,46 @@ export function AdminSystemPage({
 
         {/* TAB 3: REPORTS */}
         {tab === 'reports' && (
-          <section className="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-3">
-            {data.reports.length === 0 ? (
-              <p className="text-sm text-[#64748B]">Không có báo cáo nào từ người dùng.</p>
+          <section className="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#F1F5F9]">
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { k: 'ALL', l: `Tất cả · ${data.reports.length}` },
+                    { k: 'OPEN', l: `Chờ xử lý · ${data.stats.openReports}` },
+                    { k: 'RESOLVED', l: 'Đã xử lý' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.k}
+                    type="button"
+                    onClick={() => setReportFilter(item.k)}
+                    className={`h-8 px-3 rounded-lg text-xs font-bold cursor-pointer ${
+                      reportFilter === item.k
+                        ? 'bg-[#0F172A] text-white'
+                        : 'bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569]'
+                    }`}
+                  >
+                    {item.l}
+                  </button>
+                ))}
+              </div>
+              <div className="relative w-full sm:w-64">
+                <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={reportSearch}
+                  onChange={(e) => setReportSearch(e.target.value)}
+                  placeholder="Tìm mã phòng, lý do, người báo..."
+                  className="w-full h-8 pl-9 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs outline-none focus:border-[#0F766E]"
+                />
+              </div>
+            </div>
+
+            {visibleReports.length === 0 ? (
+              <p className="text-sm text-[#64748B]">Không có báo cáo nào phù hợp.</p>
             ) : (
-              data.reports.map((rep) => {
+              visibleReports.map((rep) => {
                 const targetRoom = data.rooms.find((r) => r.roomId === rep.roomId);
                 return (
                   <div
@@ -935,13 +1142,25 @@ export function AdminSystemPage({
             )}
 
             <section className="bg-white rounded-xl border border-[#E2E8F0] p-5 divide-y divide-[#F1F5F9]">
-              <div className="pb-3 flex items-center gap-2">
-                <ClipboardList className="w-4 h-4 text-[#0F766E]" />
-                <h2 className="text-sm font-extrabold text-[#0F172A]">
-                  Nhật ký cập nhật trạng thái gần nhất
-                </h2>
+              <div className="pb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <ClipboardList className="w-4 h-4 text-[#0F766E]" />
+                  <h2 className="text-sm font-extrabold text-[#0F172A]">
+                    Nhật ký cập nhật trạng thái gần nhất · {visibleLogs.length}
+                  </h2>
+                </div>
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={logSearch}
+                    onChange={(e) => setLogSearch(e.target.value)}
+                    placeholder="Lọc nhật ký theo mã phòng, tên..."
+                    className="w-full h-8 pl-9 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs outline-none focus:border-[#0F766E]"
+                  />
+                </div>
               </div>
-              {data.logs.map((log) => (
+              {visibleLogs.map((log) => (
                 <div
                   key={log.logId}
                   className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm"

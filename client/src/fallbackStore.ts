@@ -1,3 +1,4 @@
+import { isValidVnPhone, validateRoomPayload } from './utils/format';
 import type {
   AdminOverviewResponse,
   ApprovalStatus,
@@ -332,6 +333,9 @@ export const staticApi = {
     const db = loadDb();
     const email = payload.email.trim().toLowerCase();
     const phone = payload.phone.trim();
+    if (!isValidVnPhone(phone)) {
+      throw new Error('Số điện thoại phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
+    }
     if (db.users.some((u) => u.email.toLowerCase() === email || u.phone === phone)) {
       throw new Error('Email hoặc số điện thoại này đã được đăng ký.');
     }
@@ -695,6 +699,8 @@ export const staticApi = {
     const db = loadDb();
     const user = currentStaticUser(db, token);
     if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    const validationErr = validateRoomPayload(payload);
+    if (validationErr) throw new Error(validationErr);
     const cleanCode = payload.roomCode.trim().toUpperCase().startsWith('#')
       ? payload.roomCode.trim().toUpperCase()
       : `#${payload.roomCode.trim().toUpperCase()}`;
@@ -968,6 +974,12 @@ export const staticApi = {
     if (!actor || actor.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
     const email = payload.email.trim().toLowerCase();
     const phone = payload.phone.trim();
+    if (!isValidVnPhone(phone)) throw new Error('Số điện thoại phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
+    const zalo = payload.zaloPhone?.trim() || phone;
+    if (!isValidVnPhone(zalo)) throw new Error('Số Zalo phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
+    if (payload.role !== 'CUSTOMER' && payload.quickPin?.trim() && !/^\d{4}$/.test(payload.quickPin.trim())) {
+      throw new Error('Mã PIN nhanh phải gồm đúng 4 chữ số.');
+    }
     if (db.users.some((u) => u.email.toLowerCase() === email || u.phone === phone)) {
       throw new Error('Email hoặc số điện thoại này đã tồn tại.');
     }
@@ -1010,6 +1022,15 @@ export const staticApi = {
     if (!target) throw new Error('Không tìm thấy tài khoản.');
     const email = payload.email.trim().toLowerCase();
     const phone = payload.phone.trim();
+    if (!isValidVnPhone(phone)) throw new Error('Số điện thoại phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
+    const zalo = payload.zaloPhone?.trim() || phone;
+    if (!isValidVnPhone(zalo)) throw new Error('Số Zalo phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
+    if (payload.role === 'CUSTOMER' && db.rooms.some((r) => r.ownerUserId === userId)) {
+      throw new Error('Tài khoản này đang sở hữu phòng trọ, không thể chuyển về Khách thuê.');
+    }
+    if (payload.quickPin?.trim() && !/^\d{4}$/.test(payload.quickPin.trim())) {
+      throw new Error('Mã PIN nhanh phải gồm đúng 4 chữ số.');
+    }
     if (db.users.some((u) => (u.email.toLowerCase() === email || u.phone === phone) && u.userId !== userId)) {
       throw new Error('Email hoặc SĐT đã thuộc về tài khoản khác.');
     }

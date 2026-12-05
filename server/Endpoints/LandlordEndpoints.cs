@@ -100,12 +100,13 @@ public static class LandlordEndpoints
             var err = security.RequireRole(ctx, out var user, "LANDLORD", "ADMIN");
             if (err is not null) return err;
 
-            var code = RoomQueries.NormalizeRoomCode(req.RoomCode);
-            if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(req.Title))
+            var validationError = RoomQueries.ValidateRoomPayload(req);
+            if (validationError is not null)
             {
-                return Results.BadRequest(new { message = "Vui lòng nhập đầy đủ mã phòng và tiêu đề." });
+                return Results.BadRequest(new { message = validationError });
             }
 
+            var code = RoomQueries.NormalizeRoomCode(req.RoomCode);
             var exists = await db.QuerySingleAsync<int>(
                 "SELECT COUNT(1) FROM dbo.Rooms WHERE UPPER(RoomCode) = @Code", new { Code = code });
             if (exists > 0)
@@ -234,6 +235,12 @@ public static class LandlordEndpoints
             if (user!.Role != "ADMIN" && existing.Value.OwnerUserId != user.UserId)
             {
                 return Results.Json(new { message = "Bạn không có quyền chỉnh sửa phòng của chủ trọ khác." }, statusCode: 403);
+            }
+
+            var validationError = RoomQueries.ValidateRoomPayload(req);
+            if (validationError is not null)
+            {
+                return Results.BadRequest(new { message = validationError });
             }
 
             var code = RoomQueries.NormalizeRoomCode(req.RoomCode);

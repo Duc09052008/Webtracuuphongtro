@@ -45,7 +45,7 @@ import type {
   UpsertRoomPayload,
   Ward,
 } from '../../types';
-import { formatDistance, formatMoney, formatPriceVnd, formatRelativeTime } from '../../utils/format';
+import { formatDistance, formatMoney, formatPriceVnd, formatRelativeTime, isValidVnPhone } from '../../utils/format';
 import { LandlordRoomModal } from './LandlordRoomModal';
 
 interface LandlordDashboardPageProps {
@@ -83,6 +83,10 @@ export function LandlordDashboardPage({
   const [statusTab, setStatusTab] = useState<'ALL' | RoomStatus>('ALL');
   const [approvalTab, setApprovalTab] = useState<'ALL' | ApprovalStatus>('ALL');
   const [wardFilter, setWardFilter] = useState<number | 'ALL'>('ALL');
+  const [landmarkFilter, setLandmarkFilter] = useState<number | 'ALL'>('ALL');
+  const [roomSort, setRoomSort] = useState<'updated_desc' | 'price_asc' | 'price_desc' | 'inquiries_desc'>('updated_desc');
+  const [leadSearch, setLeadSearch] = useState('');
+  const [leadStatusFilter, setLeadStatusFilter] = useState<'ALL' | LeadStatus>('ALL');
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [toast, setToast] = useState<{ msg: string; undoRoom?: Room } | null>(null);
 
@@ -137,21 +141,43 @@ export function LandlordDashboardPage({
   }, []);
 
   const filteredRooms = useMemo(() => {
-    return rooms.filter((r) => {
+    const list = rooms.filter((r) => {
       if (statusTab !== 'ALL' && r.status !== statusTab) return false;
       if (approvalTab !== 'ALL' && r.approvalStatus !== approvalTab) return false;
       if (wardFilter !== 'ALL' && r.wardId !== wardFilter) return false;
+      if (landmarkFilter !== 'ALL' && r.primaryLandmarkId !== landmarkFilter) return false;
       if (searchTerm.trim()) {
         const q = searchTerm.trim().toLowerCase();
         return (
           r.roomCode.toLowerCase().includes(q) ||
           r.title.toLowerCase().includes(q) ||
-          r.wardName.toLowerCase().includes(q)
+          r.wardName.toLowerCase().includes(q) ||
+          r.landmarkShortName.toLowerCase().includes(q)
         );
       }
       return true;
     });
-  }, [rooms, statusTab, approvalTab, wardFilter, searchTerm]);
+    if (roomSort === 'price_asc') return [...list].sort((a, b) => a.monthlyPrice - b.monthlyPrice);
+    if (roomSort === 'price_desc') return [...list].sort((a, b) => b.monthlyPrice - a.monthlyPrice);
+    if (roomSort === 'inquiries_desc') return [...list].sort((a, b) => b.inquiryCount - a.inquiryCount);
+    return list;
+  }, [rooms, statusTab, approvalTab, wardFilter, landmarkFilter, searchTerm, roomSort]);
+
+  const filteredInquiries = useMemo(() => {
+    return inquiries.filter((i) => {
+      if (leadStatusFilter !== 'ALL' && i.leadStatus !== leadStatusFilter) return false;
+      if (leadSearch.trim()) {
+        const q = leadSearch.trim().toLowerCase();
+        return (
+          i.roomCode.toLowerCase().includes(q) ||
+          (i.customerName || '').toLowerCase().includes(q) ||
+          (i.customerPhone || '').toLowerCase().includes(q) ||
+          (i.appointmentNote || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [inquiries, leadStatusFilter, leadSearch]);
 
   const suggestedRoomCode = useMemo(() => {
     const maxCodeNum = rooms.reduce((max, r) => {
@@ -269,6 +295,14 @@ export function LandlordDashboardPage({
 
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isValidVnPhone(profileZalo)) {
+      showToast('Số Zalo phải gồm đúng 10 chữ số bắt đầu bằng số 0');
+      return;
+    }
+    if (profilePin.trim() && !/^\d{4}$/.test(profilePin.trim())) {
+      showToast('Mã PIN nhanh phải gồm đúng 4 chữ số');
+      return;
+    }
     setSavingProfile(true);
     try {
       const res = await updateProfile({
@@ -519,29 +553,54 @@ export function LandlordDashboardPage({
           {activeTab === 'rooms' ? (
             <>
               {/* Filter Toolbar */}
-              <section className="bg-white rounded-xl border border-[#E2E8F0] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  {(
-                    [
-                      { key: 'ALL', label: `Tất cả · ${summary.totalRooms}` },
-                      { key: 'AVAILABLE', label: `Còn trống · ${summary.availableRooms}` },
-                      { key: 'BOOKED', label: `Đã nhận cọc · ${summary.bookedRooms}` },
-                    ] as const
-                  ).map((tab) => (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setStatusTab(tab.key)}
-                      className={`h-9 px-3.5 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
-                        statusTab === tab.key
-                          ? 'bg-[#0F766E] text-white'
-                          : 'bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9] border border-[#E2E8F0]'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
+              <section className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(
+                      [
+                        { key: 'ALL', label: `Tất cả · ${summary.totalRooms}` },
+                        { key: 'AVAILABLE', label: `Còn trống · ${summary.availableRooms}` },
+                        { key: 'BOOKED', label: `Đã nhận cọc · ${summary.bookedRooms}` },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => setStatusTab(tab.key)}
+                        className={`h-9 px-3.5 rounded-lg text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                          statusTab === tab.key
+                            ? 'bg-[#0F766E] text-white'
+                            : 'bg-[#F8FAFC] text-[#475569] hover:bg-[#F1F5F9] border border-[#E2E8F0]'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
 
+                  <div className="relative w-full lg:w-72">
+                    <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      placeholder="Tìm mã #P102, tiêu đề, khu vực..."
+                      className="w-full h-9 pl-9 pr-8 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#0F766E] outline-none text-sm"
+                    />
+                    {searchTerm && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchTerm('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#94A3B8] hover:text-[#334155] cursor-pointer"
+                        aria-label="Xóa từ khóa"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F1F5F9]">
                   <select
                     value={approvalTab}
                     onChange={(e) => setApprovalTab(e.target.value as 'ALL' | ApprovalStatus)}
@@ -567,17 +626,48 @@ export function LandlordDashboardPage({
                       </option>
                     ))}
                   </select>
-                </div>
 
-                <div className="relative w-full lg:w-72">
-                  <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Tìm mã phòng #P102 hoặc khu vực..."
-                    className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#0F766E] outline-none text-sm"
-                  />
+                  <select
+                    value={landmarkFilter}
+                    onChange={(e) =>
+                      setLandmarkFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))
+                    }
+                    className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
+                  >
+                    <option value="ALL">Tất cả điểm mốc ĐH/KCN</option>
+                    {landmarks.map((lm) => (
+                      <option key={lm.landmarkId} value={lm.landmarkId}>
+                        {lm.shortName}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={roomSort}
+                    onChange={(e) => setRoomSort(e.target.value as typeof roomSort)}
+                    className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
+                  >
+                    <option value="updated_desc">Mới cập nhật</option>
+                    <option value="price_asc">Giá tăng dần</option>
+                    <option value="price_desc">Giá giảm dần</option>
+                    <option value="inquiries_desc">Nhiều lượt hỏi Zalo</option>
+                  </select>
+
+                  {(statusTab !== 'ALL' || approvalTab !== 'ALL' || wardFilter !== 'ALL' || landmarkFilter !== 'ALL' || searchTerm) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatusTab('ALL');
+                        setApprovalTab('ALL');
+                        setWardFilter('ALL');
+                        setLandmarkFilter('ALL');
+                        setSearchTerm('');
+                      }}
+                      className="h-9 px-3 rounded-lg text-xs font-bold text-[#0F766E] hover:bg-[#F0FDFA] cursor-pointer"
+                    >
+                      Xóa lọc
+                    </button>
+                  )}
                 </div>
               </section>
 
@@ -840,13 +930,59 @@ export function LandlordDashboardPage({
                 </button>
               </div>
 
-              {inquiries.length === 0 ? (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#F1F5F9]">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { k: 'ALL', l: `Tất cả · ${inquiries.length}` },
+                      { k: 'NEW', l: 'Mới nhắn' },
+                      { k: 'SCHEDULED', l: 'Đã hẹn xem' },
+                      { k: 'DEPOSITED', l: 'Đã cọc' },
+                      { k: 'CANCELLED', l: 'Đã hủy' },
+                    ] as const
+                  ).map((s) => (
+                    <button
+                      key={s.k}
+                      type="button"
+                      onClick={() => setLeadStatusFilter(s.k)}
+                      className={`h-8 px-3 rounded-lg text-xs font-bold cursor-pointer ${
+                        leadStatusFilter === s.k
+                          ? 'bg-[#0068FF] text-white'
+                          : 'bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569]'
+                      }`}
+                    >
+                      {s.l}
+                    </button>
+                  ))}
+                </div>
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={leadSearch}
+                    onChange={(e) => setLeadSearch(e.target.value)}
+                    placeholder="Tìm tên khách, SĐT, mã phòng..."
+                    className="w-full h-8 pl-9 pr-7 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs outline-none focus:border-[#0068FF]"
+                  />
+                  {leadSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setLeadSearch('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#334155] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {filteredInquiries.length === 0 ? (
                 <p className="text-sm text-[#64748B] py-6 text-center">
-                  Chưa có lượt khách bấm Zalo nào gần đây.
+                  Không có lịch hẹn nào khớp bộ lọc hiện tại.
                 </p>
               ) : (
                 <div className="divide-y divide-[#F1F5F9]">
-                  {inquiries.map((inq) => (
+                  {filteredInquiries.map((inq) => (
                     <div
                       key={inq.inquiryId}
                       className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
