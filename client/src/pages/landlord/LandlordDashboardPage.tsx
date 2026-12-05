@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Search,
   Settings,
+  SlidersHorizontal,
   Trash2,
   X,
   XCircle,
@@ -85,6 +86,7 @@ export function LandlordDashboardPage({
   const [wardFilter, setWardFilter] = useState<number | 'ALL'>('ALL');
   const [landmarkFilter, setLandmarkFilter] = useState<number | 'ALL'>('ALL');
   const [roomSort, setRoomSort] = useState<'updated_desc' | 'price_asc' | 'price_desc' | 'inquiries_desc'>('updated_desc');
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [leadSearch, setLeadSearch] = useState('');
   const [leadStatusFilter, setLeadStatusFilter] = useState<'ALL' | LeadStatus>('ALL');
   const [togglingId, setTogglingId] = useState<number | null>(null);
@@ -578,97 +580,114 @@ export function LandlordDashboardPage({
                     ))}
                   </div>
 
-                  <div className="relative w-full lg:w-72">
-                    <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      placeholder="Tìm mã #P102, tiêu đề, khu vực..."
-                      className="w-full h-9 pl-9 pr-8 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#0F766E] outline-none text-sm"
-                    />
-                    {searchTerm && (
-                      <button
-                        type="button"
-                        onClick={() => setSearchTerm('')}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#94A3B8] hover:text-[#334155] cursor-pointer"
-                        aria-label="Xóa từ khóa"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative w-full sm:w-64">
+                      <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        placeholder="Tìm mã #P102, khu vực..."
+                        className="w-full h-9 pl-9 pr-8 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#0F766E] outline-none text-sm"
+                      />
+                      {searchTerm && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchTerm('')}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#94A3B8] hover:text-[#334155] cursor-pointer"
+                          aria-label="Xóa từ khóa"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowMoreFilters((p) => !p)}
+                      className={`h-9 px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                        showMoreFilters || approvalTab !== 'ALL' || wardFilter !== 'ALL' || landmarkFilter !== 'ALL' || roomSort !== 'updated_desc'
+                          ? 'bg-[#F0FDFA] border-[#0F766E] text-[#0F766E]'
+                          : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#475569] hover:border-[#0F766E]/40'
+                      }`}
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <span>Bộ lọc</span>
+                    </button>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F1F5F9]">
-                  <select
-                    value={approvalTab}
-                    onChange={(e) => setApprovalTab(e.target.value as 'ALL' | ApprovalStatus)}
-                    className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
-                  >
-                    <option value="ALL">Mọi kiểm duyệt</option>
-                    <option value="APPROVED">Đã duyệt</option>
-                    <option value="PENDING">Chờ Admin duyệt</option>
-                    <option value="REJECTED">Bị từ chối</option>
-                  </select>
-
-                  <select
-                    value={wardFilter}
-                    onChange={(e) =>
-                      setWardFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))
-                    }
-                    className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
-                  >
-                    <option value="ALL">Tất cả khu vực</option>
-                    {wards.map((w) => (
-                      <option key={w.wardId} value={w.wardId}>
-                        {w.name}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    value={landmarkFilter}
-                    onChange={(e) =>
-                      setLandmarkFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))
-                    }
-                    className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
-                  >
-                    <option value="ALL">Tất cả điểm mốc ĐH/KCN</option>
-                    {landmarks.map((lm) => (
-                      <option key={lm.landmarkId} value={lm.landmarkId}>
-                        {lm.shortName}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    value={roomSort}
-                    onChange={(e) => setRoomSort(e.target.value as typeof roomSort)}
-                    className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
-                  >
-                    <option value="updated_desc">Mới cập nhật</option>
-                    <option value="price_asc">Giá tăng dần</option>
-                    <option value="price_desc">Giá giảm dần</option>
-                    <option value="inquiries_desc">Nhiều lượt hỏi Zalo</option>
-                  </select>
-
-                  {(statusTab !== 'ALL' || approvalTab !== 'ALL' || wardFilter !== 'ALL' || landmarkFilter !== 'ALL' || searchTerm) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStatusTab('ALL');
-                        setApprovalTab('ALL');
-                        setWardFilter('ALL');
-                        setLandmarkFilter('ALL');
-                        setSearchTerm('');
-                      }}
-                      className="h-9 px-3 rounded-lg text-xs font-bold text-[#0F766E] hover:bg-[#F0FDFA] cursor-pointer"
+                {showMoreFilters && (
+                  <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-[#F1F5F9]">
+                    <select
+                      value={approvalTab}
+                      onChange={(e) => setApprovalTab(e.target.value as 'ALL' | ApprovalStatus)}
+                      className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
                     >
-                      Xóa lọc
-                    </button>
-                  )}
-                </div>
+                      <option value="ALL">Mọi kiểm duyệt</option>
+                      <option value="APPROVED">Đã duyệt</option>
+                      <option value="PENDING">Chờ Admin duyệt</option>
+                      <option value="REJECTED">Bị từ chối</option>
+                    </select>
+
+                    <select
+                      value={wardFilter}
+                      onChange={(e) =>
+                        setWardFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))
+                      }
+                      className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
+                    >
+                      <option value="ALL">Tất cả khu vực</option>
+                      {wards.map((w) => (
+                        <option key={w.wardId} value={w.wardId}>
+                          {w.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={landmarkFilter}
+                      onChange={(e) =>
+                        setLandmarkFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))
+                      }
+                      className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
+                    >
+                      <option value="ALL">Tất cả điểm mốc ĐH/KCN</option>
+                      {landmarks.map((lm) => (
+                        <option key={lm.landmarkId} value={lm.landmarkId}>
+                          {lm.shortName}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={roomSort}
+                      onChange={(e) => setRoomSort(e.target.value as typeof roomSort)}
+                      className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
+                    >
+                      <option value="updated_desc">Mới cập nhật</option>
+                      <option value="price_asc">Giá tăng dần</option>
+                      <option value="price_desc">Giá giảm dần</option>
+                      <option value="inquiries_desc">Nhiều lượt hỏi Zalo</option>
+                    </select>
+
+                    {(statusTab !== 'ALL' || approvalTab !== 'ALL' || wardFilter !== 'ALL' || landmarkFilter !== 'ALL' || searchTerm) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStatusTab('ALL');
+                          setApprovalTab('ALL');
+                          setWardFilter('ALL');
+                          setLandmarkFilter('ALL');
+                          setRoomSort('updated_desc');
+                          setSearchTerm('');
+                        }}
+                        className="h-9 px-3 rounded-lg text-xs font-bold text-[#0F766E] hover:bg-[#F0FDFA] cursor-pointer"
+                      >
+                        Xóa lọc
+                      </button>
+                    )}
+                  </div>
+                )}
               </section>
 
               {/* Mobile-First 1-Tap Card List (< md) */}

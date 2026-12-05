@@ -14,6 +14,7 @@ import {
   Plus,
   Search,
   ShieldAlert,
+  SlidersHorizontal,
   Trash2,
   UserPlus,
   Users,
@@ -87,6 +88,8 @@ export function AdminSystemPage({
   const [reportFilter, setReportFilter] = useState<'ALL' | 'OPEN' | 'RESOLVED'>('ALL');
   const [reportSearch, setReportSearch] = useState('');
   const [logSearch, setLogSearch] = useState('');
+  const [showRoomMoreFilters, setShowRoomMoreFilters] = useState(false);
+  const [showUserMoreFilters, setShowUserMoreFilters] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   // Room Create/Edit Modal (reused cleanly for Admin full control)
@@ -585,6 +588,18 @@ export function AdminSystemPage({
                   </div>
                   <button
                     type="button"
+                    onClick={() => setShowRoomMoreFilters((p) => !p)}
+                    className={`h-9 px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                      showRoomMoreFilters || adminWardFilter !== 'ALL' || adminOwnerFilter !== 'ALL' || adminStatusFilter !== 'ALL'
+                        ? 'bg-[#F0FDFA] border-[#0F766E] text-[#0F766E]'
+                        : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#475569] hover:border-[#0F766E]/40'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>Bộ lọc</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       setEditingRoom(null);
                       setRoomModalOpen(true);
@@ -597,61 +612,63 @@ export function AdminSystemPage({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F1F5F9]">
-                <select
-                  value={adminWardFilter}
-                  onChange={(e) => setAdminWardFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
-                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
-                >
-                  <option value="ALL">Tất cả khu vực / phường</option>
-                  {wards.map((w) => (
-                    <option key={w.wardId} value={w.wardId}>
-                      {w.name} ({w.district})
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  value={adminOwnerFilter}
-                  onChange={(e) => setAdminOwnerFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
-                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
-                >
-                  <option value="ALL">Tất cả chủ trọ</option>
-                  {data.users
-                    .filter((u) => u.role === 'LANDLORD' || u.role === 'ADMIN')
-                    .map((u) => (
-                      <option key={u.userId} value={u.userId}>
-                        {u.fullName}
+              {showRoomMoreFilters && (
+                <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-[#F1F5F9]">
+                  <select
+                    value={adminWardFilter}
+                    onChange={(e) => setAdminWardFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
+                    className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
+                  >
+                    <option value="ALL">Tất cả khu vực / phường</option>
+                    {wards.map((w) => (
+                      <option key={w.wardId} value={w.wardId}>
+                        {w.name} ({w.district})
                       </option>
                     ))}
-                </select>
+                  </select>
 
-                <select
-                  value={adminStatusFilter}
-                  onChange={(e) => setAdminStatusFilter(e.target.value as 'ALL' | 'AVAILABLE' | 'BOOKED')}
-                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
-                >
-                  <option value="ALL">Mọi trạng thái phòng</option>
-                  <option value="AVAILABLE">Còn trống</option>
-                  <option value="BOOKED">Đã nhận cọc</option>
-                </select>
-
-                {(approvalFilter !== 'ALL' || adminWardFilter !== 'ALL' || adminOwnerFilter !== 'ALL' || adminStatusFilter !== 'ALL' || roomSearch) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setApprovalFilter('ALL');
-                      setAdminWardFilter('ALL');
-                      setAdminOwnerFilter('ALL');
-                      setAdminStatusFilter('ALL');
-                      setRoomSearch('');
-                    }}
-                    className="h-9 px-3 rounded-lg text-xs font-bold text-[#0F766E] hover:bg-[#F0FDFA] cursor-pointer"
+                  <select
+                    value={adminOwnerFilter}
+                    onChange={(e) => setAdminOwnerFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
+                    className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
                   >
-                    Xóa lọc ({visibleRooms.length} kết quả)
-                  </button>
-                )}
-              </div>
+                    <option value="ALL">Tất cả chủ trọ</option>
+                    {data.users
+                      .filter((u) => u.role === 'LANDLORD' || u.role === 'ADMIN')
+                      .map((u) => (
+                        <option key={u.userId} value={u.userId}>
+                          {u.fullName}
+                        </option>
+                      ))}
+                  </select>
+
+                  <select
+                    value={adminStatusFilter}
+                    onChange={(e) => setAdminStatusFilter(e.target.value as 'ALL' | 'AVAILABLE' | 'BOOKED')}
+                    className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
+                  >
+                    <option value="ALL">Mọi trạng thái phòng</option>
+                    <option value="AVAILABLE">Còn trống</option>
+                    <option value="BOOKED">Đã nhận cọc</option>
+                  </select>
+
+                  {(approvalFilter !== 'ALL' || adminWardFilter !== 'ALL' || adminOwnerFilter !== 'ALL' || adminStatusFilter !== 'ALL' || roomSearch) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setApprovalFilter('ALL');
+                        setAdminWardFilter('ALL');
+                        setAdminOwnerFilter('ALL');
+                        setAdminStatusFilter('ALL');
+                        setRoomSearch('');
+                      }}
+                      className="h-9 px-3 rounded-lg text-xs font-bold text-[#0F766E] hover:bg-[#F0FDFA] cursor-pointer"
+                    >
+                      Xóa lọc ({visibleRooms.length} kết quả)
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="overflow-x-auto">
@@ -818,6 +835,18 @@ export function AdminSystemPage({
                   </div>
                   <button
                     type="button"
+                    onClick={() => setShowUserMoreFilters((p) => !p)}
+                    className={`h-9 px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                      showUserMoreFilters || userVerifiedFilter !== 'ALL' || userActiveFilter !== 'ALL'
+                        ? 'bg-[#F0FDFA] border-[#0F766E] text-[#0F766E]'
+                        : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#475569] hover:border-[#0F766E]/40'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>Bộ lọc</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={openCreateUserModal}
                     className="h-9 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
@@ -827,40 +856,42 @@ export function AdminSystemPage({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F1F5F9]">
-                <select
-                  value={userVerifiedFilter}
-                  onChange={(e) => setUserVerifiedFilter(e.target.value as 'ALL' | 'VERIFIED' | 'UNVERIFIED')}
-                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
-                >
-                  <option value="ALL">Mọi trạng thái xác thực</option>
-                  <option value="VERIFIED">Đã xác thực uy tín</option>
-                  <option value="UNVERIFIED">Chưa xác thực</option>
-                </select>
-                <select
-                  value={userActiveFilter}
-                  onChange={(e) => setUserActiveFilter(e.target.value as 'ALL' | 'ACTIVE' | 'LOCKED')}
-                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
-                >
-                  <option value="ALL">Mọi trạng thái hoạt động</option>
-                  <option value="ACTIVE">Đang hoạt động</option>
-                  <option value="LOCKED">Đã khóa</option>
-                </select>
-                {(userRoleFilter !== 'ALL' || userVerifiedFilter !== 'ALL' || userActiveFilter !== 'ALL' || userSearch) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUserRoleFilter('ALL');
-                      setUserVerifiedFilter('ALL');
-                      setUserActiveFilter('ALL');
-                      setUserSearch('');
-                    }}
-                    className="h-9 px-3 rounded-lg text-xs font-bold text-[#0F766E] hover:bg-[#F0FDFA] cursor-pointer"
+              {showUserMoreFilters && (
+                <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-[#F1F5F9]">
+                  <select
+                    value={userVerifiedFilter}
+                    onChange={(e) => setUserVerifiedFilter(e.target.value as 'ALL' | 'VERIFIED' | 'UNVERIFIED')}
+                    className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
                   >
-                    Xóa lọc ({visibleUsers.length})
-                  </button>
-                )}
-              </div>
+                    <option value="ALL">Mọi trạng thái xác thực</option>
+                    <option value="VERIFIED">Đã xác thực uy tín</option>
+                    <option value="UNVERIFIED">Chưa xác thực</option>
+                  </select>
+                  <select
+                    value={userActiveFilter}
+                    onChange={(e) => setUserActiveFilter(e.target.value as 'ALL' | 'ACTIVE' | 'LOCKED')}
+                    className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] outline-none"
+                  >
+                    <option value="ALL">Mọi trạng thái hoạt động</option>
+                    <option value="ACTIVE">Đang hoạt động</option>
+                    <option value="LOCKED">Đã khóa</option>
+                  </select>
+                  {(userRoleFilter !== 'ALL' || userVerifiedFilter !== 'ALL' || userActiveFilter !== 'ALL' || userSearch) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserRoleFilter('ALL');
+                        setUserVerifiedFilter('ALL');
+                        setUserActiveFilter('ALL');
+                        setUserSearch('');
+                      }}
+                      className="h-9 px-3 rounded-lg text-xs font-bold text-[#0F766E] hover:bg-[#F0FDFA] cursor-pointer"
+                    >
+                      Xóa lọc ({visibleUsers.length})
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="overflow-x-auto">

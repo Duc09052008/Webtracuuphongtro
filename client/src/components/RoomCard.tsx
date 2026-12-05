@@ -24,8 +24,8 @@ export function RoomCard({
   const estMonthly = computeDefaultMonthlyEstimate(room);
 
   return (
-    <article className="group bg-white rounded-xl border border-[#E2E8F0] hover:border-[#0F766E]/45 hover:shadow-lg hover:shadow-slate-200/60 transition-all duration-200 flex flex-col overflow-hidden">
-      {/* Photo + Badges */}
+    <article className="group bg-white rounded-2xl border border-[#E2E8F0] hover:border-[#0F766E]/45 hover:shadow-lg hover:shadow-slate-200/60 transition-all duration-200 flex flex-col overflow-hidden">
+      {/* Photo + Minimal Overlays */}
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
         <button
           type="button"
@@ -42,7 +42,7 @@ export function RoomCard({
           />
         </button>
 
-        <div className="absolute inset-x-0 top-0 p-2.5 flex items-center justify-between gap-2 bg-gradient-to-b from-black/40 via-black/10 to-transparent pointer-events-none">
+        <div className="absolute inset-x-0 top-0 p-3 flex items-center justify-between gap-2 bg-gradient-to-b from-black/45 via-black/10 to-transparent pointer-events-none">
           {isAvailable ? (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#16A34A] text-white shadow-sm">
               <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
@@ -59,55 +59,33 @@ export function RoomCard({
           </span>
         </div>
 
-        {/* Save Heart + Verified tag bottom overlay */}
-        <div className="absolute inset-x-0 bottom-0 p-2 flex items-center justify-between pointer-events-none">
+        <div className="absolute inset-x-0 bottom-0 p-2.5 flex items-center justify-between pointer-events-none">
           {room.ownerVerified ? (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/90 text-[#0F766E] text-[10px] font-bold shadow-2xs backdrop-blur-xs">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/90 text-[#0F766E] text-[10px] font-bold shadow-2xs backdrop-blur-xs">
               <BadgeCheck className="w-3 h-3" />
-              Chủ trọ xác thực
+              Đã xác thực
             </span>
           ) : (
             <span />
           )}
 
-          <div className="pointer-events-auto flex items-center gap-1.5">
-            {onToggleCompare && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleCompare(room);
-                }}
-                aria-label={compareSelected ? 'Bỏ so sánh' : 'Thêm vào so sánh'}
-                className={`h-8 px-2.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 shadow-sm transition-colors cursor-pointer ${
-                  compareSelected
-                    ? 'bg-[#0F766E] text-white'
-                    : 'bg-white/90 hover:bg-white text-[#334155] hover:text-[#0F766E]'
-                }`}
-              >
-                <Scale className="w-3.5 h-3.5" />
-                <span>{compareSelected ? 'Đã chọn' : 'So sánh'}</span>
-              </button>
-            )}
-
-            {onToggleSave && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleSave(room);
-                }}
-                aria-label={room.isSaved ? 'Bỏ lưu phòng' : 'Lưu phòng yêu thích'}
-                className={`w-8 h-8 rounded-full flex items-center justify-center shadow-sm transition-colors cursor-pointer ${
-                  room.isSaved
-                    ? 'bg-[#DC2626] text-white'
-                    : 'bg-white/90 hover:bg-white text-[#475569] hover:text-[#DC2626]'
-                }`}
-              >
-                <Heart className={`w-4 h-4 ${room.isSaved ? 'fill-current' : ''}`} />
-              </button>
-            )}
-          </div>
+          {onToggleSave && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleSave(room);
+              }}
+              aria-label={room.isSaved ? 'Bỏ lưu phòng' : 'Lưu phòng yêu thích'}
+              className={`pointer-events-auto w-8 h-8 rounded-full flex items-center justify-center shadow-sm transition-colors cursor-pointer ${
+                room.isSaved
+                  ? 'bg-[#DC2626] text-white'
+                  : 'bg-white/90 hover:bg-white text-[#475569] hover:text-[#DC2626]'
+              }`}
+            >
+              <Heart className={`w-4 h-4 ${room.isSaved ? 'fill-current' : ''}`} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -129,14 +107,14 @@ export function RoomCard({
               Ước tính trọn gói: <strong className="text-[#334155]">~{formatMoney(estMonthly)}/tháng</strong>
             </p>
           </div>
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#475569] bg-[#F1F5F9] px-2 py-0.5 rounded shrink-0">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#475569] bg-[#F1F5F9] px-2 py-0.5 rounded-md shrink-0">
             <Maximize2 className="w-3 h-3 text-[#64748B]" />
             {room.areaSqm}m²
           </span>
         </div>
 
         {/* Distance & Ward */}
-        <div className="mt-2 flex items-center gap-1.5 text-xs text-[#475569]">
+        <div className="mt-2.5 flex items-center gap-1.5 text-xs text-[#475569]">
           <MapPin className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />
           <span className="truncate font-medium">
             Cách {room.landmarkShortName} {formatDistance(room.distanceMeters)}
@@ -157,13 +135,13 @@ export function RoomCard({
           ))}
         </div>
 
-        {/* Bottom CTA */}
-        <div className="mt-4 pt-3 border-t border-[#F1F5F9]">
+        {/* Bottom CTA + Clean Compare Button */}
+        <div className="mt-4 pt-3 border-t border-[#F1F5F9] flex items-center gap-2">
           {isAvailable ? (
             <button
               type="button"
               onClick={() => onQuickZalo(room)}
-              className="w-full h-10 rounded-lg bg-[#0068FF] hover:bg-[#0055D4] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+              className="flex-1 h-10 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-2xs transition-colors cursor-pointer"
             >
               <ZaloBadgeIcon className="w-4 h-4" />
               <span>Liên hệ Zalo {room.roomCode}</span>
@@ -172,9 +150,25 @@ export function RoomCard({
             <button
               type="button"
               onClick={() => onOpenDetail(room)}
-              className="w-full h-10 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#64748B] text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="flex-1 h-10 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#64748B] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
-              <span>Đã nhận cọc • Xem phòng tương tự</span>
+              <span>Đã cọc • Xem phòng khác</span>
+            </button>
+          )}
+
+          {onToggleCompare && (
+            <button
+              type="button"
+              onClick={() => onToggleCompare(room)}
+              title={compareSelected ? 'Bỏ khỏi so sánh' : 'So sánh phòng này'}
+              className={`h-10 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                compareSelected
+                  ? 'bg-[#0F766E] border-[#0F766E] text-white'
+                  : 'bg-white border-[#E2E8F0] hover:border-[#0F766E] text-[#475569] hover:text-[#0F766E]'
+              }`}
+            >
+              <Scale className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{compareSelected ? 'Đã chọn' : 'So sánh'}</span>
             </button>
           )}
         </div>

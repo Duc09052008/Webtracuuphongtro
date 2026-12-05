@@ -1,4 +1,4 @@
-import { CalendarCheck, Check, Copy, ExternalLink, MessageSquareText, Smartphone, X } from 'lucide-react';
+import { CalendarCheck, Check, Copy, ExternalLink, MessageSquareText, QrCode, Smartphone, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useState } from 'react';
 import { logZaloInquiry } from '../api';
@@ -23,18 +23,19 @@ interface ZaloConnectModalProps {
   onOpenDetail: (room: Room) => void;
 }
 
+type ModalTab = 'qr' | 'schedule' | 'preview';
+
 export function ZaloConnectModal({
   room,
   estimatedMonthlyTotal,
   onClose,
   onOpenDetail,
 }: ZaloConnectModalProps) {
+  const [tab, setTab] = useState<ModalTab>('qr');
   const [copied, setCopied] = useState(false);
   const [triedOpen, setTriedOpen] = useState(false);
   const [editingTestPhone, setEditingTestPhone] = useState(false);
   const [testPhoneInput, setTestPhoneInput] = useState(() => getDemoZaloOverride());
-  const [showReceiverSim, setShowReceiverSim] = useState(false);
-  const [showScheduler, setShowScheduler] = useState(false);
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
   const [visitTime, setVisitTime] = useState('');
@@ -95,29 +96,17 @@ export function ZaloConnectModal({
     setAppointmentSaved(true);
   };
 
-  const handleApplyTestPhone = () => {
-    setDemoZaloOverride(testPhoneInput);
-    setVersion((v) => v + 1);
-    setEditingTestPhone(false);
-  };
-
-  const handleResetTestPhone = () => {
-    setDemoZaloOverride('');
-    setTestPhoneInput('');
-    setVersion((v) => v + 1);
-    setEditingTestPhone(false);
-  };
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs overflow-y-auto">
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-md overflow-hidden my-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs">
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-md overflow-hidden">
+        {/* Clean Blue Header */}
         <div className="px-5 py-4 bg-[#0068FF] text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             <ZaloBadgeIcon className="w-6 h-6 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-base truncate">Kết nối Zalo phòng {room.roomCode}</h3>
-                <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/20 text-white">
+                <h3 className="font-bold text-base truncate">Zalo phòng {room.roomCode}</h3>
+                <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/20">
                   Pilot
                 </span>
               </div>
@@ -134,183 +123,180 @@ export function ZaloConnectModal({
           </button>
         </div>
 
-        <div className="p-5 space-y-3.5 max-h-[84vh] overflow-y-auto">
-          <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold px-2 py-0.5 rounded bg-[#DCFCE7] text-[#15803D]">
-                Còn trống • {room.roomCode}
-              </span>
-              <span className="text-base font-extrabold text-[#0F766E]">
-                {formatPriceVnd(room.monthlyPrice)}
-              </span>
-            </div>
-            <p className="mt-1.5 text-sm font-semibold text-[#0F172A] line-clamp-1">{room.title}</p>
-            <p className="mt-0.5 text-xs text-[#64748B]">
-              {room.wardName}, {room.district} • Cách {room.landmarkShortName}{' '}
-              {formatDistance(room.distanceMeters)} • Dự kiến ~{formatMoney(estTotal)}/tháng
-            </p>
+        {/* Summary Strip */}
+        <div className="px-5 pt-4 pb-3 bg-[#F8FAFC] border-b border-[#E2E8F0]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D]">
+              Còn trống • {room.wardName}
+            </span>
+            <span className="text-sm font-extrabold text-[#0F766E]">
+              {formatPriceVnd(room.monthlyPrice)}
+            </span>
           </div>
+          <p className="mt-1 text-xs text-[#64748B] truncate">
+            Cách {room.landmarkShortName} {formatDistance(room.distanceMeters)} • Dự kiến trọn gói{' '}
+            <strong className="text-[#0F172A]">~{formatMoney(estTotal)}/tháng</strong>
+          </p>
 
-          <div className="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-[#CBD5E1] bg-white">
-            <QRCodeSVG value={zaloUrl} size={142} level="M" includeMargin={false} />
-            <p className="mt-2.5 text-xs text-[#334155] text-center font-semibold">
-              Quét mã QR bằng Zalo để nhắn điều phối viên ({effectivePhone})
-            </p>
-            <p className="mt-0.5 text-[11px] text-[#64748B] text-center">
-              {isOverridden
-                ? `Đang dùng SĐT test của bạn (số mẫu gốc: ${room.zaloPhone})`
-                : 'Kênh điều phối mẫu giai đoạn Pilot EPICS — tự kèm mã phòng'}
-            </p>
+          {/* Clean 3-Tab Switcher */}
+          <div className="mt-3 grid grid-cols-3 gap-1 p-1 rounded-xl bg-white border border-[#E2E8F0]">
+            {[
+              { id: 'qr', label: 'Quét QR', icon: QrCode },
+              { id: 'schedule', label: 'Đặt lịch hẹn', icon: CalendarCheck },
+              { id: 'preview', label: 'Mẫu tin nhận', icon: MessageSquareText },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id as ModalTab)}
+                  className={`h-8 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    tab === item.id ? 'bg-[#0068FF] text-white' : 'text-[#475569] hover:bg-[#F8FAFC]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+        <div className="p-5 space-y-4">
+          {tab === 'qr' && (
+            <div className="flex flex-col items-center text-center">
+              <div className="p-3 rounded-2xl border border-[#E2E8F0] bg-white shadow-2xs">
+                <QRCodeSVG value={zaloUrl} size={146} level="M" includeMargin={false} />
+              </div>
+              <p className="mt-2.5 text-xs font-semibold text-[#334155]">
+                Quét bằng Zalo trên điện thoại · {effectivePhone}
+              </p>
               <button
                 type="button"
                 onClick={() => setEditingTestPhone((p) => !p)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[11px] font-semibold text-[#334155] cursor-pointer"
+                className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#0068FF] hover:underline cursor-pointer"
               >
-                <Smartphone className="w-3 h-3 text-[#0068FF]" />
-                <span>{isOverridden ? 'Đổi SĐT test khác' : 'Tự test 1 mình? Đổi sang SĐT của bạn'}</span>
+                <Smartphone className="w-3 h-3" />
+                <span>{isOverridden ? 'Đang dùng SĐT test (Đổi)' : 'Demo 1 mình? Đổi sang SĐT của bạn'}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setShowReceiverSim((p) => !p)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#F0FDFA] hover:bg-[#CCFBF1] text-[11px] font-semibold text-[#0F766E] cursor-pointer"
-              >
-                <MessageSquareText className="w-3 h-3" />
-                <span>{showReceiverSim ? 'Ẩn mô phỏng nhận tin' : 'Mô phỏng máy chủ trọ nhận'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowScheduler((p) => !p)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#EFF6FF] hover:bg-blue-100 text-[11px] font-semibold text-[#0068FF] cursor-pointer"
-              >
-                <CalendarCheck className="w-3 h-3" />
-                <span>{showScheduler ? 'Ẩn đặt lịch hẹn' : 'Đặt lịch xem phòng'}</span>
-              </button>
-            </div>
 
-            {showScheduler && (
-              <div className="mt-3 w-full p-3 rounded-lg bg-[#EFF6FF]/60 border border-[#BFDBFE] space-y-2">
-                <p className="text-[11px] font-bold text-[#1E3A8A]">
-                  Để lại SĐT &amp; giờ hẹn — hệ thống gửi thẳng vào bảng Lịch hẹn của chủ trọ:
-                </p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <input
-                    type="text"
-                    value={guestName}
-                    onChange={(e) => setGuestName(e.target.value)}
-                    placeholder="Tên bạn (VD: Minh)"
-                    className="h-8 px-2.5 rounded-md border border-[#CBD5E1] bg-white text-xs outline-none focus:border-[#0068FF]"
-                  />
-                  <input
-                    type="tel"
-                    value={guestPhone}
-                    onChange={(e) => setGuestPhone(e.target.value)}
-                    placeholder="SĐT của bạn"
-                    className="h-8 px-2.5 rounded-md border border-[#CBD5E1] bg-white text-xs outline-none focus:border-[#0068FF]"
-                  />
-                </div>
-                <div className="flex gap-1.5">
-                  <input
-                    type="text"
-                    value={visitTime}
-                    onChange={(e) => setVisitTime(e.target.value)}
-                    placeholder="Giờ muốn xem (VD: 17h30 hôm nay)"
-                    className="flex-1 h-8 px-2.5 rounded-md border border-[#CBD5E1] bg-white text-xs outline-none focus:border-[#0068FF]"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleOnlySaveSchedule}
-                    className="h-8 px-3 rounded-md bg-[#0F766E] text-white text-xs font-bold cursor-pointer shrink-0"
-                  >
-                    Gửi lịch hẹn
-                  </button>
-                </div>
-                {appointmentSaved && (
-                  <p className="text-[11px] font-semibold text-[#15803D]">
-                    ✓ Đã ghi nhận lịch hẹn cho phòng {room.roomCode} vào danh sách chờ của chủ trọ!
-                  </p>
-                )}
-              </div>
-            )}
-
-            {editingTestPhone && (
-              <div className="mt-3 w-full p-2.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
-                <label className="block text-[11px] font-bold text-[#334155]">
-                  Nhập SĐT Zalo của bạn để QR &amp; link trỏ thẳng về máy bạn khi demo:
-                </label>
-                <div className="flex gap-1.5">
+              {editingTestPhone && (
+                <div className="mt-2.5 w-full flex gap-1.5">
                   <input
                     type="tel"
                     value={testPhoneInput}
                     onChange={(e) => setTestPhoneInput(e.target.value)}
-                    placeholder="VD: 090xxxxxxx"
-                    className="flex-1 h-8 px-2.5 rounded-md border border-[#CBD5E1] text-xs outline-none focus:border-[#0068FF]"
+                    placeholder="Nhập SĐT Zalo test (VD: 090...)"
+                    className="flex-1 h-8 px-2.5 rounded-lg border border-[#CBD5E1] text-xs outline-none focus:border-[#0068FF]"
                   />
                   <button
                     type="button"
-                    onClick={handleApplyTestPhone}
-                    className="h-8 px-3 rounded-md bg-[#0068FF] text-white text-xs font-bold cursor-pointer"
+                    onClick={() => {
+                      setDemoZaloOverride(testPhoneInput);
+                      setVersion((v) => v + 1);
+                      setEditingTestPhone(false);
+                    }}
+                    className="h-8 px-3 rounded-lg bg-[#0068FF] text-white text-xs font-bold cursor-pointer"
                   >
-                    Áp dụng
+                    Lưu
                   </button>
                   {isOverridden && (
                     <button
                       type="button"
-                      onClick={handleResetTestPhone}
-                      className="h-8 px-2.5 rounded-md border border-[#CBD5E1] bg-white text-xs font-semibold text-[#475569] cursor-pointer"
+                      onClick={() => {
+                        setDemoZaloOverride('');
+                        setTestPhoneInput('');
+                        setVersion((v) => v + 1);
+                        setEditingTestPhone(false);
+                      }}
+                      className="h-8 px-2.5 rounded-lg border border-[#E2E8F0] text-xs font-semibold text-[#475569] cursor-pointer"
                     >
                       Gốc
                     </button>
                   )}
                 </div>
-              </div>
-            )}
-          </div>
-
-          {showReceiverSim ? (
-            <div className="p-3 rounded-xl bg-[#E5EFFA] border border-[#BFDBFE] space-y-2">
-              <div className="flex items-center justify-between text-[11px] font-bold text-[#1E3A8A]">
-                <span>Mô phỏng màn hình Zalo người tư vấn nhận được:</span>
-                <span className="px-1.5 py-0.5 rounded bg-white text-[#16A34A]">Phản hồi &lt; 1 phút</span>
-              </div>
-              <div className="bg-white rounded-xl rounded-tl-xs p-2.5 text-xs text-[#0F172A] shadow-2xs border border-blue-100">
-                <p className="leading-relaxed">{prefilledMsg}</p>
-                <span className="block mt-1 text-[10px] text-[#94A3B8]">Khách vừa gửi từ Nexus Web</span>
-              </div>
-              <div className="bg-[#0068FF] text-white rounded-xl rounded-tr-xs p-2.5 text-xs ml-6 shadow-2xs">
-                <p>
-                  Chào bạn, phòng <strong>{room.roomCode}</strong> hiện đang <strong>Còn trống</strong> ạ. Bạn muốn qua xem lúc mấy giờ để mình giữ phòng và gửi định vị nhé?
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="p-3 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-xs text-[#1E3A8A]">
-              <p className="font-semibold mb-1">Tin nhắn soạn sẵn gửi kèm mã {room.roomCode}:</p>
-              <p className="italic text-[#1E40AF] line-clamp-3">“{prefilledMsg}”</p>
+              )}
             </div>
           )}
 
-          <div className="flex flex-col gap-2">
+          {tab === 'schedule' && (
+            <div className="space-y-3">
+              <p className="text-xs text-[#475569]">
+                Để lại SĐT &amp; giờ muốn xem — thông tin gửi thẳng vào bảng lịch hẹn của chủ trọ:
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value)}
+                  placeholder="Tên bạn (VD: Minh)"
+                  className="h-9 px-3 rounded-lg border border-[#CBD5E1] text-xs outline-none focus:border-[#0068FF]"
+                />
+                <input
+                  type="tel"
+                  value={guestPhone}
+                  onChange={(e) => setGuestPhone(e.target.value)}
+                  placeholder="SĐT liên hệ lại"
+                  className="h-9 px-3 rounded-lg border border-[#CBD5E1] text-xs outline-none focus:border-[#0068FF]"
+                />
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={visitTime}
+                  onChange={(e) => setVisitTime(e.target.value)}
+                  placeholder="Giờ hẹn xem (VD: 17h30 hôm nay)"
+                  className="flex-1 h-9 px-3 rounded-lg border border-[#CBD5E1] text-xs outline-none focus:border-[#0068FF]"
+                />
+                <button
+                  type="button"
+                  onClick={handleOnlySaveSchedule}
+                  className="h-9 px-3.5 rounded-lg bg-[#0F766E] text-white text-xs font-bold cursor-pointer shrink-0"
+                >
+                  Gửi lịch
+                </button>
+              </div>
+              {appointmentSaved && (
+                <div className="p-2.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-xs font-semibold text-[#15803D]">
+                  ✓ Đã gửi lịch hẹn phòng {room.roomCode} cho chủ trọ!
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === 'preview' && (
+            <div className="p-3.5 rounded-xl bg-[#E5EFFA] border border-[#BFDBFE] space-y-2.5">
+              <div className="flex items-center justify-between text-[11px] font-bold text-[#1E3A8A]">
+                <span>Khung chat Zalo chủ trọ nhận được:</span>
+                <span className="px-2 py-0.5 rounded-full bg-white text-[#16A34A]">Phản hồi &lt; 1 phút</span>
+              </div>
+              <div className="bg-white rounded-xl rounded-tl-xs p-2.5 text-xs text-[#0F172A] shadow-2xs border border-blue-100 leading-relaxed">
+                {prefilledMsg}
+              </div>
+              <div className="bg-[#0068FF] text-white rounded-xl rounded-tr-xs p-2.5 text-xs ml-6 shadow-2xs leading-relaxed">
+                Chào bạn, phòng <strong>{room.roomCode}</strong> hiện đang <strong>Còn trống</strong> ạ. Bạn muốn qua xem lúc mấy giờ?
+              </div>
+            </div>
+          )}
+
+          {/* Action Buttons */}
+          <div className="space-y-2 pt-1">
             <a
               href={zaloUrl}
               target="_blank"
               rel="noreferrer"
               onClick={() => handleTrackAndCopy('ZALO_WEB')}
-              className="w-full h-11 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors"
+              className="w-full h-11 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors shadow-sm"
             >
               <ZaloBadgeIcon className="w-4 h-4" />
-              <span>
-                {triedOpen
-                  ? `Thử mở lại Zalo ${room.roomCode}`
-                  : `Mở Zalo (${effectivePhone}) • ${room.roomCode}`}
-              </span>
+              <span>{triedOpen ? `Thử mở lại Zalo ${room.roomCode}` : `Mở Zalo (${effectivePhone})`}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
 
             {triedOpen && (
-              <div className="p-2.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[11px] text-[#15803D] font-medium">
-                ✓ Đã lưu sẵn mã <strong>{room.roomCode}</strong> &amp; tổng dự toán vào bộ nhớ tạm. Nếu mở từ Facebook/Zalo chưa tự điền, hãy bấm <strong>Dán</strong> vào khung chat.
+              <div className="p-2 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[11px] text-[#15803D] font-medium text-center">
+                ✓ Đã sao chép mã <strong>{room.roomCode}</strong> &amp; dự toán vào bộ nhớ tạm.
               </div>
             )}
 
@@ -318,9 +304,9 @@ export function ZaloConnectModal({
               <button
                 type="button"
                 onClick={() => handleTrackAndCopy('COPY_MSG')}
-                className="h-10 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs font-semibold text-[#334155] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="h-9 rounded-xl border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs font-semibold text-[#334155] inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                {copied ? <Check className="w-4 h-4 text-[#16A34A]" /> : <Copy className="w-4 h-4" />}
+                {copied ? <Check className="w-3.5 h-3.5 text-[#16A34A]" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? 'Đã sao chép!' : 'Sao chép lời nhắn'}</span>
               </button>
               <button
@@ -329,9 +315,9 @@ export function ZaloConnectModal({
                   onClose();
                   onOpenDetail(room);
                 }}
-                className="h-10 rounded-lg border border-[#0F766E]/30 bg-[#F0FDFA] hover:bg-[#CCFBF1]/60 text-xs font-semibold text-[#0F766E] cursor-pointer"
+                className="h-9 rounded-xl border border-[#0F766E]/30 bg-[#F0FDFA] hover:bg-[#CCFBF1]/60 text-xs font-semibold text-[#0F766E] cursor-pointer"
               >
-                Xem chi tiết &amp; Tính phí
+                Chi tiết &amp; Tính phí
               </button>
             </div>
           </div>
