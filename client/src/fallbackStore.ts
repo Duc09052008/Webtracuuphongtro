@@ -19,7 +19,7 @@ import type {
   Amenity,
 } from './types';
 
-const STORAGE_KEY = 'nexus_static_db_v2';
+const STORAGE_KEY = 'nexus_static_db_v3';
 const TOKEN_PREFIX = 'nexus-static-token:';
 
 interface StoredUser extends AuthUser {
@@ -280,9 +280,19 @@ export const staticApi = {
 
   login(identifier: string, password: string): AuthResponse {
     const db = loadDb();
-    const id = identifier.trim().toLowerCase();
+    const raw = identifier.trim();
+    const idLower = raw.toLowerCase();
+    const aliasEmail = idLower.includes('@') ? idLower : `${idLower}@nexus.vn`;
+    const digits = raw.replace(/\D/g, '');
+    const altPhone = digits.length === 9 ? `0${digits}` : digits;
+
     const user = db.users.find(
-      (u) => (u.email.toLowerCase() === id || u.phone === identifier.trim()) && u.password === password
+      (u) =>
+        (u.email.toLowerCase() === idLower ||
+          u.email.toLowerCase() === aliasEmail ||
+          u.phone === raw ||
+          (digits.length > 0 && (u.phone === digits || u.phone === altPhone))) &&
+        u.password === password
     );
     if (!user) throw new Error('Email/SĐT hoặc mật khẩu không chính xác.');
     if (!user.isActive) throw new Error('Tài khoản đang bị tạm khóa.');

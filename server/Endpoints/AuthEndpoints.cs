@@ -12,19 +12,26 @@ public static class AuthEndpoints
 
         group.MapPost("/login", async (IDbConnection db, SecurityService security, LoginRequest req) =>
         {
-            var identifier = (req.Identifier ?? string.Empty).Trim();
-            if (string.IsNullOrWhiteSpace(identifier) || string.IsNullOrWhiteSpace(req.Password))
+            var rawId = (req.Identifier ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(rawId) || string.IsNullOrWhiteSpace(req.Password))
             {
                 return Results.BadRequest(new { message = "Vui lòng nhập email/số điện thoại và mật khẩu." });
             }
+
+            var cleanDigits = new string(rawId.Where(char.IsDigit).ToArray());
+            var altPhone = cleanDigits.Length == 9 ? "0" + cleanDigits : cleanDigits;
+            var aliasEmail = rawId.Contains('@') ? rawId : rawId + "@nexus.vn";
 
             var row = await db.QuerySingleOrDefaultAsync<(int UserId, string FullName, string Email, string Phone, string PasswordHash, string Role, string? ZaloPhone, string? QuickPin, bool IsVerified, bool IsActive)?>(
                 """
                 SELECT UserId, FullName, Email, Phone, PasswordHash, Role, ZaloPhone, QuickPin, IsVerified, IsActive
                 FROM dbo.Users
-                WHERE LOWER(Email) = LOWER(@Id) OR Phone = @Id
+                WHERE LOWER(Email) = LOWER(@Id)
+                   OR LOWER(Email) = LOWER(@AliasEmail)
+                   OR Phone = @Id
+                   OR (@CleanPhone <> '' AND (Phone = @CleanPhone OR Phone = @AltPhone))
                 """,
-                new { Id = identifier });
+                new { Id = rawId, AliasEmail = aliasEmail, CleanPhone = cleanDigits, AltPhone = altPhone });
 
             if (row is null || !SecurityService.VerifyPassword(req.Password, row.Value.PasswordHash))
             {
