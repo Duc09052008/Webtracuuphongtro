@@ -532,7 +532,7 @@ export function DirectoryPage({
               </div>
 
               {totalPages > 1 && (
-                <div className="mt-8 flex items-center justify-between bg-white rounded-xl border border-[#E2E8F0] px-4 py-3">
+                <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-3 bg-white rounded-xl border border-[#E2E8F0] px-4 py-3">
                   <span className="text-xs sm:text-sm text-[#64748B]">
                     Hiển thị{' '}
                     <strong className="text-[#0F172A]">
@@ -542,7 +542,7 @@ export function DirectoryPage({
                     trong tổng số <strong className="text-[#0F172A]">{rooms.length}</strong> phòng
                   </span>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center justify-center gap-1.5">
                     <button
                       type="button"
                       disabled={currentPage <= 1}

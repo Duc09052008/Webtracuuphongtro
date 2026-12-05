@@ -671,50 +671,18 @@ export function AdminSystemPage({
               )}
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                    <th className="py-3 px-4">Mã</th>
-                    <th className="py-3 px-4">Phòng &amp; Chủ sở hữu</th>
-                    <th className="py-3 px-4">Giá &amp; Khu vực</th>
-                    <th className="py-3 px-4">Trạng thái phòng</th>
-                    <th className="py-3 px-4">Kiểm duyệt</th>
-                    <th className="py-3 px-4 text-right">Hành động Admin</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F1F5F9]">
-                  {visibleRooms.map((room) => (
-                    <tr key={room.roomId} className="hover:bg-[#F8FAFC]/80">
-                      <td className="py-3 px-4 font-extrabold">{room.roomCode}</td>
-                      <td className="py-3 px-4 max-w-[260px]">
-                        <div className="font-semibold text-[#0F172A] truncate">{room.title}</div>
-                        <div className="text-xs text-[#64748B]">
-                          Chủ trọ: <strong>{room.ownerName}</strong>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="font-bold text-[#0F766E]">
-                          {formatPriceVnd(room.monthlyPrice)}
-                        </div>
-                        <div className="text-xs text-[#64748B]">{room.wardName}</div>
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleRoomAvailability(room)}
-                          className={`px-2.5 py-1 rounded-full text-xs font-bold cursor-pointer ${
-                            room.status === 'AVAILABLE'
-                              ? 'bg-[#DCFCE7] text-[#15803D]'
-                              : 'bg-[#FEE2E2] text-[#B91C1C]'
-                          }`}
-                        >
-                          {room.status === 'AVAILABLE' ? 'Còn trống' : 'Đã nhận cọc'}
-                        </button>
-                      </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
+            {/* Mobile Cards (< lg) */}
+            <div className="lg:hidden divide-y divide-[#F1F5F9]">
+              {visibleRooms.map((room) => (
+                <div key={room.roomId} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded bg-[#0F172A] text-white text-xs font-extrabold">
+                          {room.roomCode}
+                        </span>
                         <span
-                          className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             room.approvalStatus === 'APPROVED'
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : room.approvalStatus === 'PENDING'
@@ -724,9 +692,135 @@ export function AdminSystemPage({
                         >
                           {room.approvalStatus}
                         </span>
+                      </div>
+                      <p className="mt-1 text-sm font-bold text-[#0F172A] line-clamp-1">{room.title}</p>
+                      <p className="text-xs text-[#64748B]">
+                        {room.ownerName} • {room.wardName}
+                      </p>
+                    </div>
+                    <span className="text-sm font-extrabold text-[#0F766E] shrink-0">
+                      {formatPriceVnd(room.monthlyPrice)}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleRoomAvailability(room)}
+                      className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                        room.status === 'AVAILABLE'
+                          ? 'bg-[#DCFCE7] text-[#15803D]'
+                          : 'bg-[#FEE2E2] text-[#B91C1C]'
+                      }`}
+                    >
+                      {room.status === 'AVAILABLE' ? 'Còn trống' : 'Đã nhận cọc'}
+                    </button>
+
+                    <div className="flex items-center gap-1.5">
+                      {room.approvalStatus !== 'APPROVED' && (
+                        <button
+                          type="button"
+                          onClick={() => handleApproval(room.roomId, 'APPROVED')}
+                          className="h-8 px-2.5 rounded-lg bg-[#16A34A] text-white text-xs font-bold cursor-pointer"
+                        >
+                          Duyệt
+                        </button>
+                      )}
+                      {room.approvalStatus !== 'REJECTED' && (
+                        <button
+                          type="button"
+                          onClick={() => handleApproval(room.roomId, 'REJECTED')}
+                          className="h-8 px-2.5 rounded-lg border border-[#FECACA] text-[#DC2626] text-xs font-bold cursor-pointer"
+                        >
+                          Ẩn
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingRoom(room);
+                          setRoomModalOpen(true);
+                        }}
+                        className="w-8 h-8 rounded-lg border border-[#E2E8F0] text-[#475569] inline-flex items-center justify-center cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onViewRoom(room)}
+                        className="w-8 h-8 rounded-lg border border-[#E2E8F0] text-[#475569] inline-flex items-center justify-center cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteRoom(room)}
+                        className="w-8 h-8 rounded-lg border border-[#E2E8F0] text-[#94A3B8] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table (>= lg, 5 compact columns — zero right-edge clipping) */}
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                    <th className="py-3 px-3">Mã</th>
+                    <th className="py-3 px-3">Phòng &amp; Chủ sở hữu</th>
+                    <th className="py-3 px-3">Giá &amp; Khu vực</th>
+                    <th className="py-3 px-3">Trạng thái &amp; Duyệt</th>
+                    <th className="py-3 px-3 text-right">Hành động</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {visibleRooms.map((room) => (
+                    <tr key={room.roomId} className="hover:bg-[#F8FAFC]/80">
+                      <td className="py-3 px-3 font-extrabold whitespace-nowrap">{room.roomCode}</td>
+                      <td className="py-3 px-3 max-w-[260px]">
+                        <div className="font-semibold text-[#0F172A] truncate">{room.title}</div>
+                        <div className="text-xs text-[#64748B] truncate">
+                          Chủ trọ: <strong>{room.ownerName}</strong>
+                        </div>
                       </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
+                      <td className="py-3 px-3">
+                        <div className="font-bold text-[#0F766E]">
+                          {formatPriceVnd(room.monthlyPrice)}
+                        </div>
+                        <div className="text-xs text-[#64748B]">{room.wardName}</div>
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleRoomAvailability(room)}
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold cursor-pointer ${
+                              room.status === 'AVAILABLE'
+                                ? 'bg-[#DCFCE7] text-[#15803D]'
+                                : 'bg-[#FEE2E2] text-[#B91C1C]'
+                            }`}
+                          >
+                            {room.status === 'AVAILABLE' ? 'Còn trống' : 'Đã cọc'}
+                          </button>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              room.approvalStatus === 'APPROVED'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : room.approvalStatus === 'PENDING'
+                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                : 'bg-red-50 text-red-700 border border-red-200'
+                            }`}
+                          >
+                            {room.approvalStatus}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
                           {room.approvalStatus !== 'APPROVED' && (
                             <button
                               type="button"
@@ -753,26 +847,26 @@ export function AdminSystemPage({
                               setEditingRoom(room);
                               setRoomModalOpen(true);
                             }}
-                            className="p-1.5 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-[#475569] cursor-pointer"
+                            className="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-[#475569] inline-flex items-center justify-center cursor-pointer"
                             title="Sửa thông tin phòng"
                           >
-                            <Pencil className="w-4 h-4" />
+                            <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => onViewRoom(room)}
-                            className="p-1.5 rounded-lg border border-[#E2E8F0] hover:border-[#0068FF] text-[#475569] cursor-pointer"
+                            className="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#0068FF] text-[#475569] inline-flex items-center justify-center cursor-pointer"
                             title="Xem chi tiết"
                           >
-                            <Eye className="w-4 h-4" />
+                            <Eye className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteRoom(room)}
-                            className="p-1.5 rounded-lg border border-[#E2E8F0] hover:border-[#DC2626] hover:text-[#DC2626] text-[#94A3B8] cursor-pointer"
+                            className="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#DC2626] hover:text-[#DC2626] text-[#94A3B8] inline-flex items-center justify-center cursor-pointer"
                             title="Xóa phòng"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </td>
@@ -894,30 +988,109 @@ export function AdminSystemPage({
               )}
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Mobile Cards (< lg) */}
+            <div className="lg:hidden divide-y divide-[#F1F5F9]">
+              {visibleUsers.map((u) => (
+                <div key={u.userId} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-bold text-sm text-[#0F172A]">{u.fullName}</div>
+                      <div className="text-xs text-[#64748B]">
+                        {u.email} • {u.phone}
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                        u.role === 'ADMIN'
+                          ? 'bg-slate-900 text-white'
+                          : u.role === 'LANDLORD'
+                          ? 'bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4]'
+                          : 'bg-sky-50 text-sky-700'
+                      }`}
+                    >
+                      {u.role} ({u.roomCount} phòng)
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex items-center gap-1.5">
+                      {u.role === 'LANDLORD' && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleUserVerified(u.userId, u.isVerified)}
+                          className={`px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                            u.isVerified ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {u.isVerified ? 'Đã xác thực' : 'Chưa xác thực'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={u.userId === currentUser.userId}
+                        onClick={() => handleToggleUserActive(u.userId, u.isActive)}
+                        className={`px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-40 ${
+                          u.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'
+                        }`}
+                      >
+                        {u.isActive ? 'Hoạt động' : 'Đã khóa'}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openResetPwModal(u)}
+                        className="h-8 px-2.5 rounded-lg border border-[#E2E8F0] text-xs font-bold text-[#334155] cursor-pointer"
+                      >
+                        Đổi MK
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditUserModal(u)}
+                        className="w-8 h-8 rounded-lg border border-[#E2E8F0] text-[#475569] inline-flex items-center justify-center cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      {u.userId !== currentUser.userId && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteUser(u)}
+                          className="w-8 h-8 rounded-lg border border-[#E2E8F0] text-[#94A3B8] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table (>= lg, 5 compact columns) */}
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                    <th className="py-3 px-4">Họ tên</th>
-                    <th className="py-3 px-4">Email / SĐT</th>
-                    <th className="py-3 px-4">Vai trò</th>
-                    <th className="py-3 px-4">Số phòng</th>
-                    <th className="py-3 px-4">Xác thực</th>
-                    <th className="py-3 px-4">Trạng thái TK</th>
-                    <th className="py-3 px-4 text-right">Quản lý TK &amp; Mật khẩu</th>
+                    <th className="py-3 px-3">Thành viên &amp; Liên hệ</th>
+                    <th className="py-3 px-3">Vai trò &amp; Phòng</th>
+                    <th className="py-3 px-3">Xác thực</th>
+                    <th className="py-3 px-3">Trạng thái TK</th>
+                    <th className="py-3 px-3 text-right">Quản lý TK &amp; MK</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F1F5F9]">
                   {visibleUsers.map((u) => (
                     <tr key={u.userId} className="hover:bg-[#F8FAFC]/80">
-                      <td className="py-3 px-4 font-bold text-[#0F172A]">{u.fullName}</td>
-                      <td className="py-3 px-4">
-                        <div className="text-[#334155]">{u.email}</div>
-                        <div className="text-xs text-[#64748B]">{u.phone}</div>
+                      <td className="py-3 px-3">
+                        <div className="font-bold text-[#0F172A]">{u.fullName}</div>
+                        <div className="text-xs text-[#64748B]">
+                          {u.email} • {u.phone}
+                        </div>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                          className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                             u.role === 'ADMIN'
                               ? 'bg-slate-900 text-white'
                               : u.role === 'LANDLORD'
@@ -927,9 +1100,11 @@ export function AdminSystemPage({
                         >
                           {u.role}
                         </span>
+                        <span className="ml-2 text-xs font-semibold text-[#475569]">
+                          {u.roomCount} phòng
+                        </span>
                       </td>
-                      <td className="py-3 px-4 font-semibold">{u.roomCount}</td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         {u.role === 'LANDLORD' ? (
                           <button
                             type="button"
@@ -947,22 +1122,22 @@ export function AdminSystemPage({
                           <span className="text-xs text-[#94A3B8]">—</span>
                         )}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <button
                           type="button"
                           disabled={u.userId === currentUser.userId}
                           onClick={() => handleToggleUserActive(u.userId, u.isActive)}
-                          className={`h-8 px-3 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40 ${
+                          className={`h-8 px-2.5 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40 ${
                             u.isActive
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : 'bg-red-50 text-red-700 border border-red-200'
                           }`}
                         >
-                          {u.isActive ? 'Đang hoạt động' : 'Đã khóa'}
+                          {u.isActive ? 'Hoạt động' : 'Đã khóa'}
                         </button>
                       </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => openResetPwModal(u)}
@@ -975,19 +1150,19 @@ export function AdminSystemPage({
                           <button
                             type="button"
                             onClick={() => openEditUserModal(u)}
-                            className="p-1.5 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] hover:text-[#0F766E] text-[#475569] cursor-pointer"
+                            className="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] hover:text-[#0F766E] text-[#475569] inline-flex items-center justify-center cursor-pointer"
                             title="Chỉnh sửa thông tin tài khoản"
                           >
-                            <Pencil className="w-4 h-4" />
+                            <Pencil className="w-3.5 h-3.5" />
                           </button>
                           {u.userId !== currentUser.userId && (
                             <button
                               type="button"
                               onClick={() => handleDeleteUser(u)}
-                              className="p-1.5 rounded-lg border border-[#E2E8F0] hover:border-[#DC2626] hover:text-[#DC2626] text-[#94A3B8] cursor-pointer"
+                              className="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#DC2626] hover:text-[#DC2626] text-[#94A3B8] inline-flex items-center justify-center cursor-pointer"
                               title="Xóa tài khoản"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           )}
                         </div>

@@ -624,26 +624,30 @@ export function App() {
       </footer>
 
       {compareRooms.length > 0 && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-[#0F172A] text-white px-4 py-2.5 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-3 max-w-[94vw]">
-          <Scale className="w-4 h-4 text-[#14B8A6] shrink-0" />
-          <div className="text-xs font-semibold truncate">
-            Đang chọn <strong>{compareRooms.length}/3</strong> phòng:{' '}
-            <span className="text-slate-300">{compareRooms.map((r) => r.roomCode).join(', ')}</span>
+        <div className="fixed bottom-3 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-auto z-40 bg-[#0F172A] text-white px-3.5 sm:px-4 py-2.5 rounded-2xl shadow-2xl border border-slate-700 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <Scale className="w-4 h-4 text-[#14B8A6] shrink-0" />
+            <div className="text-xs font-semibold truncate">
+              Chọn <strong>{compareRooms.length}/3</strong>:{' '}
+              <span className="text-slate-300">{compareRooms.map((r) => r.roomCode).join(', ')}</span>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setCompareOpen(true)}
-            className="h-8 px-3.5 rounded-xl bg-[#0F766E] hover:bg-[#14B8A6] text-white text-xs font-bold shrink-0 cursor-pointer"
-          >
-            So sánh ngay
-          </button>
-          <button
-            type="button"
-            onClick={() => setCompareRooms([])}
-            className="text-xs text-slate-400 hover:text-white shrink-0 cursor-pointer"
-          >
-            Xóa
-          </button>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCompareOpen(true)}
+              className="h-8 px-3 rounded-xl bg-[#0F766E] hover:bg-[#14B8A6] text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+            >
+              So sánh
+            </button>
+            <button
+              type="button"
+              onClick={() => setCompareRooms([])}
+              className="text-xs text-slate-400 hover:text-white cursor-pointer"
+            >
+              Xóa
+            </button>
+          </div>
         </div>
       )}
 

@@ -431,8 +431,8 @@ export function LandlordDashboardPage({
         </header>
 
         <main className="max-w-[1200px] mx-auto px-4 lg:px-6 py-6 space-y-6">
-          {/* KPI Summary (Clickable quick filters) */}
-          <section className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          {/* KPI Summary (2x2 on mobile, 4-col on desktop) */}
+          <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <button
               type="button"
               onClick={() => {
@@ -690,71 +690,132 @@ export function LandlordDashboardPage({
                 )}
               </section>
 
-              {/* Mobile-First 1-Tap Card List (< md) */}
-              <section className="md:hidden space-y-3">
-                {filteredRooms.map((room) => {
-                  const isAvail = room.status === 'AVAILABLE';
-                  const isBusy = togglingId === room.roomId;
-                  return (
-                    <div
-                      key={room.roomId}
-                      className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3 shadow-2xs"
-                    >
-                      <div className="flex items-start gap-3">
-                        <img
-                          src={room.primaryImageUrl}
-                          alt=""
-                          className="w-16 h-14 rounded-lg object-cover border border-[#E2E8F0] shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="px-2 py-0.5 rounded bg-[#0F172A] text-white text-xs font-extrabold">
-                              {room.roomCode}
-                            </span>
-                            <span className="text-sm font-extrabold text-[#0F766E]">
-                              {formatPriceVnd(room.monthlyPrice)}
-                            </span>
+              {/* Mobile & Tablet 1-Tap Card List (< lg) */}
+              <section className="lg:hidden space-y-3">
+                {loading ? (
+                  <div className="bg-white rounded-xl border border-[#E2E8F0] p-8 text-center text-sm text-[#64748B]">
+                    Đang tải danh sách phòng...
+                  </div>
+                ) : filteredRooms.length === 0 ? (
+                  <div className="bg-white rounded-xl border border-[#E2E8F0] p-8 text-center text-sm text-[#64748B]">
+                    Chưa có phòng nào phù hợp.
+                  </div>
+                ) : (
+                  filteredRooms.map((room) => {
+                    const isAvail = room.status === 'AVAILABLE';
+                    const isBusy = togglingId === room.roomId;
+                    return (
+                      <div
+                        key={room.roomId}
+                        className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3 shadow-2xs"
+                      >
+                        <div className="flex items-start gap-3">
+                          <img
+                            src={room.primaryImageUrl}
+                            alt=""
+                            className="w-16 h-14 rounded-lg object-cover border border-[#E2E8F0] shrink-0"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5">
+                                <span className="px-2 py-0.5 rounded bg-[#0F172A] text-white text-xs font-extrabold">
+                                  {room.roomCode}
+                                </span>
+                                <span
+                                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                    room.approvalStatus === 'APPROVED'
+                                      ? 'bg-[#DCFCE7] text-[#15803D]'
+                                      : room.approvalStatus === 'PENDING'
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-[#FEE2E2] text-[#B91C1C]'
+                                  }`}
+                                >
+                                  {room.approvalStatus === 'APPROVED'
+                                    ? 'Đã duyệt'
+                                    : room.approvalStatus === 'PENDING'
+                                    ? 'Chờ duyệt'
+                                    : 'Từ chối'}
+                                </span>
+                              </div>
+                              <span className="text-sm font-extrabold text-[#0F766E] shrink-0">
+                                {formatPriceVnd(room.monthlyPrice)}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-sm font-bold text-[#0F172A] line-clamp-1">
+                              {room.title}
+                            </p>
+                            <p className="text-xs text-[#64748B]">
+                              {room.wardName} • {formatDistance(room.distanceMeters)} • {formatRelativeTime(room.updatedAt)}
+                            </p>
                           </div>
-                          <p className="mt-1 text-sm font-bold text-[#0F172A] line-clamp-1">
-                            {room.title}
-                          </p>
-                          <p className="text-xs text-[#64748B]">
-                            {room.wardName} • {formatDistance(room.distanceMeters)}
-                          </p>
+                        </div>
+
+                        <div className="space-y-2 pt-2 border-t border-[#F1F5F9]">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleToggleStatus(room)}
+                            className={`w-full h-10 rounded-xl font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                              isAvail ? 'bg-[#16A34A] text-white' : 'bg-[#DC2626] text-white'
+                            }`}
+                          >
+                            <span>{isAvail ? 'Đang: Còn trống (Bấm đổi)' : 'Đang: Đã nhận cọc (Bấm mở)'}</span>
+                          </button>
+                          <div className="grid grid-cols-5 gap-1.5">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleRefreshVerifiedTime(room)}
+                              className="h-9 rounded-lg border border-[#E2E8F0] text-[#475569] hover:text-[#16A34A] flex items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer"
+                              title="Làm mới"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingRoom(room);
+                                setModalOpen(true);
+                              }}
+                              className="h-9 rounded-lg border border-[#E2E8F0] text-[#475569] hover:text-[#0F766E] flex items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer"
+                              title="Sửa"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDuplicateRoom(room)}
+                              className="h-9 rounded-lg border border-[#E2E8F0] text-[#475569] hover:text-[#0F766E] flex items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer"
+                              title="Nhân bản"
+                            >
+                              <CopyPlus className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onViewRoom(room)}
+                              className="h-9 rounded-lg border border-[#E2E8F0] text-[#475569] hover:text-[#0068FF] flex items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer"
+                              title="Xem"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteRoom(room)}
+                              className="h-9 rounded-lg border border-[#E2E8F0] text-[#94A3B8] hover:text-[#DC2626] flex items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer"
+                              title="Xóa"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
                       </div>
-
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F1F5F9]">
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => handleToggleStatus(room)}
-                          className={`flex-1 h-11 rounded-xl font-extrabold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-                            isAvail
-                              ? 'bg-[#16A34A] text-white'
-                              : 'bg-[#DC2626] text-white'
-                          }`}
-                        >
-                          <span>{isAvail ? 'Đang: Còn trống (Bấm đổi)' : 'Đang: Đã nhận cọc (Bấm mở)'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingRoom(room);
-                            setModalOpen(true);
-                          }}
-                          className="h-11 w-11 rounded-xl border border-[#E2E8F0] flex items-center justify-center text-[#475569]"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })
+                )}
               </section>
 
-              {/* Desktop Data Table (>= md) */}
-              <section className="hidden md:block bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
+              {/* Desktop Data Table (>= lg, 5 compact columns so right actions never clip!) */}
+              <section className="hidden lg:block bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
                 {loading ? (
                   <div className="p-10 text-center text-sm text-[#64748B]">
                     Đang tải danh sách phòng...
@@ -768,13 +829,11 @@ export function LandlordDashboardPage({
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                          <th className="py-3.5 px-4">Mã phòng</th>
-                          <th className="py-3.5 px-4">Ảnh &amp; Tên phòng</th>
-                          <th className="py-3.5 px-4">Khu vực / Khoảng cách</th>
-                          <th className="py-3.5 px-4">Giá &amp; Kiểm duyệt</th>
-                          <th className="py-3.5 px-4">Trạng thái 1 chạm</th>
-                          <th className="py-3.5 px-4">Cập nhật</th>
-                          <th className="py-3.5 px-4 text-right">Thao tác</th>
+                          <th className="py-3 px-3">Mã</th>
+                          <th className="py-3 px-3">Phòng &amp; Thông số</th>
+                          <th className="py-3 px-3">Khu vực &amp; Giá</th>
+                          <th className="py-3 px-3">Trạng thái 1 chạm</th>
+                          <th className="py-3 px-3 text-right">Thao tác</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#F1F5F9] text-sm">
@@ -783,100 +842,95 @@ export function LandlordDashboardPage({
                           const isBusy = togglingId === room.roomId;
                           return (
                             <tr key={room.roomId} className="hover:bg-[#F8FAFC]/80">
-                              <td className="py-3.5 px-4 font-extrabold text-[#0F172A] whitespace-nowrap">
-                                <span className="px-2.5 py-1 rounded-md bg-[#F1F5F9] border border-[#E2E8F0]">
+                              <td className="py-3 px-3 font-extrabold text-[#0F172A] whitespace-nowrap">
+                                <span className="px-2 py-1 rounded-md bg-[#F1F5F9] border border-[#E2E8F0] text-xs">
                                   {room.roomCode}
                                 </span>
                               </td>
 
-                              <td className="py-3.5 px-4 max-w-[270px]">
-                                <div className="flex items-center gap-3">
+                              <td className="py-3 px-3 max-w-[260px]">
+                                <div className="flex items-center gap-2.5">
                                   <img
                                     src={room.primaryImageUrl}
                                     alt=""
-                                    className="w-14 h-10 rounded-lg object-cover border border-[#E2E8F0] shrink-0"
+                                    className="w-12 h-9 rounded-lg object-cover border border-[#E2E8F0] shrink-0"
                                   />
                                   <div className="min-w-0">
-                                    <p className="font-semibold text-[#0F172A] truncate">
+                                    <p className="font-semibold text-[#0F172A] truncate text-xs sm:text-sm">
                                       {room.title}
                                     </p>
-                                    <p className="text-xs text-[#64748B]">
-                                      {room.areaSqm}m² • {room.inquiryCount} lượt hỏi Zalo
+                                    <p className="text-[11px] text-[#64748B]">
+                                      {room.areaSqm}m² • {room.inquiryCount} hỏi Zalo •{' '}
+                                      <span
+                                        className={
+                                          room.approvalStatus === 'APPROVED'
+                                            ? 'text-[#15803D] font-semibold'
+                                            : room.approvalStatus === 'PENDING'
+                                            ? 'text-amber-700 font-semibold'
+                                            : 'text-[#B91C1C] font-semibold'
+                                        }
+                                      >
+                                        {room.approvalStatus === 'APPROVED'
+                                          ? 'Đã duyệt'
+                                          : room.approvalStatus === 'PENDING'
+                                          ? 'Chờ duyệt'
+                                          : 'Từ chối'}
+                                      </span>
                                     </p>
                                   </div>
                                 </div>
                               </td>
 
-                              <td className="py-3.5 px-4 whitespace-nowrap">
-                                <div className="font-medium text-[#334155]">{room.wardName}</div>
-                                <div className="text-xs text-[#64748B]">
-                                  {room.landmarkShortName} • {formatDistance(room.distanceMeters)}
-                                </div>
-                              </td>
-
-                              <td className="py-3.5 px-4 whitespace-nowrap">
-                                <div className="font-bold text-[#0F766E]">
+                              <td className="py-3 px-3">
+                                <div className="font-bold text-[#0F766E] text-sm">
                                   {formatPriceVnd(room.monthlyPrice)}
                                 </div>
-                                <span
-                                  className={`inline-block mt-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                    room.approvalStatus === 'APPROVED'
-                                      ? 'bg-[#DCFCE7] text-[#15803D]'
-                                      : room.approvalStatus === 'PENDING'
-                                      ? 'bg-amber-100 text-amber-800'
-                                      : 'bg-[#FEE2E2] text-[#B91C1C]'
-                                  }`}
-                                >
-                                  {room.approvalStatus === 'APPROVED'
-                                    ? 'Đã duyệt hiển thị'
-                                    : room.approvalStatus === 'PENDING'
-                                    ? 'Chờ Admin duyệt'
-                                    : 'Bị từ chối'}
-                                </span>
+                                <div className="text-[11px] text-[#64748B]">
+                                  {room.wardName} • {room.landmarkShortName} ({formatDistance(room.distanceMeters)})
+                                </div>
                               </td>
 
-                              <td className="py-3.5 px-4 whitespace-nowrap">
+                              <td className="py-3 px-3 whitespace-nowrap">
                                 <button
                                   type="button"
                                   disabled={isBusy}
                                   onClick={() => handleToggleStatus(room)}
-                                  className={`inline-flex items-center gap-2.5 pl-1.5 pr-3 py-1.5 rounded-full border transition-all cursor-pointer disabled:opacity-60 ${
+                                  className={`inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border transition-all cursor-pointer disabled:opacity-60 ${
                                     isAvail
                                       ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D] hover:bg-[#BBF7D0]'
                                       : 'bg-[#FEE2E2] border-[#FCA5A5] text-[#B91C1C] hover:bg-[#FECACA]'
                                   }`}
                                 >
                                   <span
-                                    className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${
+                                    className={`relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors ${
                                       isAvail ? 'bg-[#16A34A]' : 'bg-[#DC2626]'
                                     }`}
                                   >
                                     <span
-                                      className={`inline-block h-4 w-4 mt-0.5 rounded-full bg-white shadow transition-transform ${
-                                        isAvail ? 'translate-x-4.5' : 'translate-x-0.5'
+                                      className={`inline-block h-3 w-3 mt-0.5 rounded-full bg-white shadow transition-transform ${
+                                        isAvail ? 'translate-x-3.5' : 'translate-x-0.5'
                                       }`}
                                     />
                                   </span>
                                   <span className="text-xs font-extrabold">
-                                    {isAvail ? 'Còn trống' : 'Đã nhận cọc'}
+                                    {isAvail ? 'Còn trống' : 'Đã cọc'}
                                   </span>
                                 </button>
+                                <div className="text-[10px] text-[#94A3B8] mt-0.5 pl-1">
+                                  {formatRelativeTime(room.updatedAt)}
+                                </div>
                               </td>
 
-                              <td className="py-3.5 px-4 text-xs text-[#64748B] whitespace-nowrap">
-                                {formatRelativeTime(room.updatedAt)}
-                              </td>
-
-                              <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              <td className="py-3 px-3 text-right whitespace-nowrap">
                                 <div className="inline-flex items-center gap-1">
                                   <button
                                     type="button"
                                     disabled={isBusy}
                                     onClick={() => handleRefreshVerifiedTime(room)}
-                                    className="p-2 rounded-lg border border-[#E2E8F0] hover:border-[#16A34A] hover:text-[#16A34A] text-[#475569] cursor-pointer"
+                                    className="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#16A34A] hover:text-[#16A34A] text-[#475569] inline-flex items-center justify-center cursor-pointer"
                                     title="Làm mới thời gian xác nhận phòng"
                                   >
-                                    <RefreshCw className="w-4 h-4" />
+                                    <RefreshCw className="w-3.5 h-3.5" />
                                   </button>
                                   <button
                                     type="button"
@@ -884,34 +938,34 @@ export function LandlordDashboardPage({
                                       setEditingRoom(room);
                                       setModalOpen(true);
                                     }}
-                                    className="p-2 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] hover:text-[#0F766E] text-[#475569] cursor-pointer"
+                                    className="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] hover:text-[#0F766E] text-[#475569] inline-flex items-center justify-center cursor-pointer"
                                     title="Sửa thông tin & đơn giá"
                                   >
-                                    <Pencil className="w-4 h-4" />
+                                    <Pencil className="w-3.5 h-3.5" />
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleDuplicateRoom(room)}
-                                    className="p-2 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] hover:text-[#0F766E] text-[#475569] cursor-pointer"
+                                    className="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] hover:text-[#0F766E] text-[#475569] inline-flex items-center justify-center cursor-pointer"
                                     title="Nhân bản nhanh thành phòng mới"
                                   >
-                                    <CopyPlus className="w-4 h-4" />
+                                    <CopyPlus className="w-3.5 h-3.5" />
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => onViewRoom(room)}
-                                    className="p-2 rounded-lg border border-[#E2E8F0] hover:border-[#0068FF] hover:text-[#0068FF] text-[#475569] cursor-pointer"
+                                    className="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#0068FF] hover:text-[#0068FF] text-[#475569] inline-flex items-center justify-center cursor-pointer"
                                     title="Xem trang chi tiết"
                                   >
-                                    <Eye className="w-4 h-4" />
+                                    <Eye className="w-3.5 h-3.5" />
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteRoom(room)}
-                                    className="p-2 rounded-lg border border-[#E2E8F0] hover:border-[#DC2626] hover:text-[#DC2626] text-[#94A3B8] cursor-pointer"
+                                    className="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#DC2626] hover:text-[#DC2626] text-[#94A3B8] inline-flex items-center justify-center cursor-pointer"
                                     title="Xóa phòng"
                                   >
-                                    <Trash2 className="w-4 h-4" />
+                                    <Trash2 className="w-3.5 h-3.5" />
                                   </button>
                                 </div>
                               </td>
