@@ -304,7 +304,7 @@ export function ZaloConnectModal({
               <button
                 type="button"
                 onClick={() => handleTrackAndCopy('COPY_MSG')}
-                className="h-9 rounded-xl border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs font-semibold text-[#334155] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="h-10 rounded-xl border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs font-semibold text-[#334155] inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 {copied ? <Check className="w-3.5 h-3.5 text-[#16A34A]" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? 'Đã sao chép!' : 'Sao chép lời nhắn'}</span>
@@ -315,7 +315,7 @@ export function ZaloConnectModal({
                   onClose();
                   onOpenDetail(room);
                 }}
-                className="h-9 rounded-xl border border-[#0F766E]/30 bg-[#F0FDFA] hover:bg-[#CCFBF1]/60 text-xs font-semibold text-[#0F766E] cursor-pointer"
+                className="h-10 rounded-xl border border-[#0F766E]/30 bg-[#F0FDFA] hover:bg-[#CCFBF1]/60 text-xs font-semibold text-[#0F766E] cursor-pointer"
               >
                 Chi tiết &amp; Tính phí
               </button>

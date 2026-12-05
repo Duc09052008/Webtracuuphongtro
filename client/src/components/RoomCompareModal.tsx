@@ -223,7 +223,7 @@ export function RoomCompareModal({
                           onClose();
                           onOpenDetail(r);
                         }}
-                        className="h-8 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-xs font-semibold text-[#334155] cursor-pointer"
+                        className="h-9 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-xs font-semibold text-[#334155] cursor-pointer"
                       >
                         Xem chi tiết
                       </button>

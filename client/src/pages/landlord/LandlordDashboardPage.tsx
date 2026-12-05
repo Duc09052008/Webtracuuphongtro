@@ -57,6 +57,7 @@ interface LandlordDashboardPageProps {
   onDataChanged: () => Promise<void>;
   onUserUpdated?: (user: AuthUser) => void;
   onNavigateHome: () => void;
+  onNavigateAdmin?: () => void;
   onViewRoom: (room: Room) => void;
 }
 
@@ -68,6 +69,7 @@ export function LandlordDashboardPage({
   onDataChanged,
   onUserUpdated,
   onNavigateHome,
+  onNavigateAdmin,
   onViewRoom,
 }: LandlordDashboardPageProps) {
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -140,7 +142,7 @@ export function LandlordDashboardPage({
 
   useEffect(() => {
     loadMyRooms();
-  }, []);
+  }, [currentUser.userId]);
 
   const filteredRooms = useMemo(() => {
     const list = rooms.filter((r) => {
@@ -378,12 +380,12 @@ export function LandlordDashboardPage({
                   </span>
                 </div>
                 <p className="text-xs text-[#64748B]">
-                  Bật/tắt phòng trống, quản lý đơn giá điện nước &amp; chốt lịch hẹn Zalo
+                  Dữ liệu riêng tài khoản <strong className="text-[#0F172A]">{currentUser.email}</strong> ({summary.totalRooms} phòng) • Bật/tắt 1 chạm &amp; chốt lịch hẹn Zalo
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -392,25 +394,26 @@ export function LandlordDashboardPage({
                   setProfilePin('');
                   setSettingsOpen(true);
                 }}
-                className="h-9 sm:h-10 px-3 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs font-semibold text-[#334155] inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-9 sm:h-10 w-9 sm:w-auto sm:px-3 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs sm:text-sm font-semibold text-[#334155] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 title="Đổi SĐT Zalo & mã PIN nhanh"
               >
-                <Settings className="w-3.5 h-3.5 text-[#0F766E]" />
+                <Settings className="w-4 h-4 text-[#0F766E]" />
                 <span className="hidden sm:inline">Zalo &amp; PIN</span>
               </button>
               <button
                 type="button"
                 onClick={() => setPinLocked(true)}
-                className="h-9 sm:h-10 px-3 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs font-semibold text-[#64748B] inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-9 sm:h-10 w-9 sm:w-auto sm:px-3 rounded-lg border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs sm:text-sm font-semibold text-[#64748B] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                 title="Khóa màn hình nhanh bằng PIN 4 số"
               >
-                <Lock className="w-3.5 h-3.5" />
+                <Lock className="w-4 h-4" />
                 <span className="hidden sm:inline">Khóa PIN</span>
               </button>
               <button
                 type="button"
                 onClick={onNavigateHome}
-                className="h-9 sm:h-10 px-3 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs sm:text-sm font-semibold text-[#334155] inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-9 sm:h-10 w-9 sm:w-auto sm:px-3 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs sm:text-sm font-semibold text-[#334155] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                title="Về trang chủ"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span className="hidden sm:inline">Trang chủ</span>
@@ -421,7 +424,7 @@ export function LandlordDashboardPage({
                   setEditingRoom(null);
                   setModalOpen(true);
                 }}
-                className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Thêm phòng mới</span>
@@ -431,6 +434,22 @@ export function LandlordDashboardPage({
         </header>
 
         <main className="max-w-[1200px] mx-auto px-4 lg:px-6 py-6 space-y-6">
+          {currentUser.role === 'ADMIN' && rooms.length === 0 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-xs sm:text-sm text-amber-900">
+                <strong>Tài khoản Admin ({currentUser.email})</strong> không đứng tên phòng cá nhân. Mỗi Chủ trọ quản lý danh sách phòng riêng của tài khoản đó; để xem và quản lý toàn bộ phòng hệ thống, hãy mở <strong>Trang Admin</strong>.
+              </div>
+              {onNavigateAdmin && (
+                <button
+                  type="button"
+                  onClick={onNavigateAdmin}
+                  className="h-9 px-3.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold shrink-0 cursor-pointer"
+                >
+                  Mở Trang Admin →
+                </button>
+              )}
+            </div>
+          )}
           {/* KPI Summary (2x2 on mobile, 4-col on desktop) */}
           <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <button
@@ -829,11 +848,11 @@ export function LandlordDashboardPage({
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                          <th className="py-3 px-3">Mã</th>
-                          <th className="py-3 px-3">Phòng &amp; Thông số</th>
-                          <th className="py-3 px-3">Khu vực &amp; Giá</th>
-                          <th className="py-3 px-3">Trạng thái 1 chạm</th>
-                          <th className="py-3 px-3 text-right">Thao tác</th>
+                          <th className="py-2.5 px-2.5 xl:px-3">Mã</th>
+                          <th className="py-2.5 px-2.5 xl:px-3">Phòng &amp; Thông số</th>
+                          <th className="py-2.5 px-2.5 xl:px-3">Khu vực &amp; Giá</th>
+                          <th className="py-2.5 px-2.5 xl:px-3">Trạng thái 1 chạm</th>
+                          <th className="py-2.5 px-2.5 xl:px-3 text-right">Thao tác</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#F1F5F9] text-sm">
@@ -842,13 +861,13 @@ export function LandlordDashboardPage({
                           const isBusy = togglingId === room.roomId;
                           return (
                             <tr key={room.roomId} className="hover:bg-[#F8FAFC]/80">
-                              <td className="py-3 px-3 font-extrabold text-[#0F172A] whitespace-nowrap">
+                              <td className="py-2.5 px-2.5 xl:px-3 font-extrabold text-[#0F172A] whitespace-nowrap">
                                 <span className="px-2 py-1 rounded-md bg-[#F1F5F9] border border-[#E2E8F0] text-xs">
                                   {room.roomCode}
                                 </span>
                               </td>
 
-                              <td className="py-3 px-3 max-w-[260px]">
+                              <td className="py-2.5 px-2.5 xl:px-3 max-w-[230px] xl:max-w-[270px]">
                                 <div className="flex items-center gap-2.5">
                                   <img
                                     src={room.primaryImageUrl}
@@ -856,10 +875,10 @@ export function LandlordDashboardPage({
                                     className="w-12 h-9 rounded-lg object-cover border border-[#E2E8F0] shrink-0"
                                   />
                                   <div className="min-w-0">
-                                    <p className="font-semibold text-[#0F172A] truncate text-xs sm:text-sm">
+                                    <p className="font-semibold text-[#0F172A] truncate text-xs xl:text-sm">
                                       {room.title}
                                     </p>
-                                    <p className="text-[11px] text-[#64748B]">
+                                    <p className="text-[11px] text-[#64748B] truncate">
                                       {room.areaSqm}m² • {room.inquiryCount} hỏi Zalo •{' '}
                                       <span
                                         className={
@@ -881,16 +900,16 @@ export function LandlordDashboardPage({
                                 </div>
                               </td>
 
-                              <td className="py-3 px-3">
-                                <div className="font-bold text-[#0F766E] text-sm">
+                              <td className="py-2.5 px-2.5 xl:px-3 max-w-[190px]">
+                                <div className="font-bold text-[#0F766E] text-sm whitespace-nowrap">
                                   {formatPriceVnd(room.monthlyPrice)}
                                 </div>
-                                <div className="text-[11px] text-[#64748B]">
+                                <div className="text-[11px] text-[#64748B] truncate">
                                   {room.wardName} • {room.landmarkShortName} ({formatDistance(room.distanceMeters)})
                                 </div>
                               </td>
 
-                              <td className="py-3 px-3 whitespace-nowrap">
+                              <td className="py-2.5 px-2.5 xl:px-3 whitespace-nowrap">
                                 <button
                                   type="button"
                                   disabled={isBusy}
@@ -902,13 +921,13 @@ export function LandlordDashboardPage({
                                   }`}
                                 >
                                   <span
-                                    className={`relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors ${
+                                    className={`relative inline-flex items-center h-4 w-7 px-0.5 shrink-0 rounded-full transition-colors ${
                                       isAvail ? 'bg-[#16A34A]' : 'bg-[#DC2626]'
                                     }`}
                                   >
                                     <span
-                                      className={`inline-block h-3 w-3 mt-0.5 rounded-full bg-white shadow transition-transform ${
-                                        isAvail ? 'translate-x-3.5' : 'translate-x-0.5'
+                                      className={`inline-block h-3 w-3 rounded-full bg-white shadow transition-transform ${
+                                        isAvail ? 'translate-x-3' : 'translate-x-0'
                                       }`}
                                     />
                                   </span>
@@ -921,7 +940,7 @@ export function LandlordDashboardPage({
                                 </div>
                               </td>
 
-                              <td className="py-3 px-3 text-right whitespace-nowrap">
+                              <td className="py-2.5 px-2.5 xl:px-3 text-right whitespace-nowrap">
                                 <div className="inline-flex items-center gap-1">
                                   <button
                                     type="button"
@@ -1018,7 +1037,7 @@ export function LandlordDashboardPage({
                       key={s.k}
                       type="button"
                       onClick={() => setLeadStatusFilter(s.k)}
-                      className={`h-8 px-3 rounded-lg text-xs font-bold cursor-pointer ${
+                      className={`h-9 px-3 rounded-lg text-xs font-bold cursor-pointer ${
                         leadStatusFilter === s.k
                           ? 'bg-[#0068FF] text-white'
                           : 'bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569]'
@@ -1035,7 +1054,7 @@ export function LandlordDashboardPage({
                     value={leadSearch}
                     onChange={(e) => setLeadSearch(e.target.value)}
                     placeholder="Tìm tên khách, SĐT, mã phòng..."
-                    className="w-full h-8 pl-9 pr-7 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs outline-none focus:border-[#0068FF]"
+                    className="w-full h-9 pl-9 pr-7 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs outline-none focus:border-[#0068FF]"
                   />
                   {leadSearch && (
                     <button

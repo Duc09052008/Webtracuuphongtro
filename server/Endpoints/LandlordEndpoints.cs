@@ -174,22 +174,29 @@ public static class LandlordEndpoints
                     ContactName = string.IsNullOrWhiteSpace(req.ContactName) ? ownerInfo.FullName : req.ContactName.Trim()
                 });
 
-            var setNum = (newId % 4) + 1;
+            var setNum = ((newId - 1) % 12) + 1;
+            var loftNum = ((newId - 1) % 3) + 1;
+            var kitchenNum = ((newId - 1) % 2) + 1;
+            var mainExt = setNum <= 2 ? ".png" : ".jpg";
+            var loftExt = loftNum == 1 ? ".png" : ".jpg";
+            var kitchenExt = kitchenNum == 1 ? ".png" : ".jpg";
+            var wcImg = newId % 2 == 0 ? "/images/rooms/room-common-wc.png" : "/images/rooms/room-common-wc-2.jpg";
             await db.ExecuteAsync("""
                 INSERT INTO dbo.RoomImages (RoomId, ImageUrl, Caption, IsPrimary, SortOrder) VALUES
                 (@RoomId, @Img1, N'Không gian chính phòng trọ thoáng sáng', 1, 1),
                 (@RoomId, @Img2, N'Khu vực gác lửng & bàn làm việc', 0, 2),
                 (@RoomId, @Img3, N'Kệ bếp nấu ăn sạch sẽ', 0, 3),
-                (@RoomId, N'/images/rooms/room-common-wc.png', N'Nhà vệ sinh khép kín sạch sẽ', 0, 4),
+                (@RoomId, @WcImg, N'Nhà vệ sinh khép kín sạch sẽ', 0, 4),
                 (@RoomId, N'/images/rooms/room-common-hall.png', N'Hành lang & khóa vân tay an ninh', 0, 5),
                 (@RoomId, N'/images/rooms/room-common-parking.png', N'Khu vực để xe có mái che & camera', 0, 6);
                 """,
                 new
                 {
                     RoomId = newId,
-                    Img1 = $"/images/rooms/room-set-{setNum}-main.png",
-                    Img2 = $"/images/rooms/room-set-{setNum}-loft.png",
-                    Img3 = $"/images/rooms/room-set-{setNum}-kitchen.png"
+                    Img1 = $"/images/rooms/room-set-{setNum}-main{mainExt}",
+                    Img2 = $"/images/rooms/room-set-{loftNum}-loft{loftExt}",
+                    Img3 = $"/images/rooms/room-set-{kitchenNum}-kitchen{kitchenExt}",
+                    WcImg = wcImg
                 });
 
             foreach (var amId in (req.AmenityIds ?? new List<int>()).Distinct())

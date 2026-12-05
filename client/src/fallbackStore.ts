@@ -21,7 +21,7 @@ import type {
   Amenity,
 } from './types';
 
-const STORAGE_KEY = 'nexus_static_db_v5';
+const STORAGE_KEY = 'nexus_static_db_v6';
 const TOKEN_PREFIX = 'nexus-static-token:';
 
 interface StoredUser extends AuthUser {
@@ -82,12 +82,18 @@ function ago(minutes: number): string {
 }
 
 function makeRoomImages(roomId: number): Room['images'] {
-  const setNum = ((roomId - 1) % 4) + 1;
+  const setNum = ((roomId - 1) % 12) + 1;
+  const loftNum = ((roomId - 1) % 3) + 1;
+  const kitchenNum = ((roomId - 1) % 2) + 1;
+  const mainExt = setNum <= 2 ? '.png' : '.jpg';
+  const loftExt = loftNum === 1 ? '.png' : '.jpg';
+  const kitchenExt = kitchenNum === 1 ? '.png' : '.jpg';
+  const wcUrl = roomId % 2 === 0 ? './images/rooms/room-common-wc.png' : './images/rooms/room-common-wc-2.jpg';
   return [
-    { imageId: roomId * 10 + 1, roomId, imageUrl: `./images/rooms/room-set-${setNum}-main.png`, caption: 'Không gian chính phòng trọ thoáng sáng', isPrimary: true, sortOrder: 1 },
-    { imageId: roomId * 10 + 2, roomId, imageUrl: `./images/rooms/room-set-${setNum}-loft.png`, caption: 'Khu vực gác lửng & bàn làm việc', isPrimary: false, sortOrder: 2 },
-    { imageId: roomId * 10 + 3, roomId, imageUrl: `./images/rooms/room-set-${setNum}-kitchen.png`, caption: 'Kệ bếp nấu ăn sạch sẽ', isPrimary: false, sortOrder: 3 },
-    { imageId: roomId * 10 + 4, roomId, imageUrl: './images/rooms/room-common-wc.png', caption: 'Nhà vệ sinh khép kín sạch sẽ', isPrimary: false, sortOrder: 4 },
+    { imageId: roomId * 10 + 1, roomId, imageUrl: `./images/rooms/room-set-${setNum}-main${mainExt}`, caption: 'Không gian chính phòng trọ thoáng sáng', isPrimary: true, sortOrder: 1 },
+    { imageId: roomId * 10 + 2, roomId, imageUrl: `./images/rooms/room-set-${loftNum}-loft${loftExt}`, caption: 'Khu vực gác lửng & bàn làm việc', isPrimary: false, sortOrder: 2 },
+    { imageId: roomId * 10 + 3, roomId, imageUrl: `./images/rooms/room-set-${kitchenNum}-kitchen${kitchenExt}`, caption: 'Kệ bếp nấu ăn sạch sẽ', isPrimary: false, sortOrder: 3 },
+    { imageId: roomId * 10 + 4, roomId, imageUrl: wcUrl, caption: 'Nhà vệ sinh khép kín sạch sẽ', isPrimary: false, sortOrder: 4 },
     { imageId: roomId * 10 + 5, roomId, imageUrl: './images/rooms/room-common-hall.png', caption: 'Hành lang & khóa vân tay an ninh', isPrimary: false, sortOrder: 5 },
     { imageId: roomId * 10 + 6, roomId, imageUrl: './images/rooms/room-common-parking.png', caption: 'Khu vực để xe có mái che & camera', isPrimary: false, sortOrder: 6 },
   ];

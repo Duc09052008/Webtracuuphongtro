@@ -362,6 +362,7 @@ export function App() {
     }
     return (
       <LandlordDashboardPage
+        key={currentUser.userId}
         currentUser={currentUser}
         wards={bootstrap.wards}
         landmarks={bootstrap.landmarks}
@@ -369,6 +370,7 @@ export function App() {
         onDataChanged={loadBootstrap}
         onUserUpdated={setCurrentUser}
         onNavigateHome={() => navigate({ name: 'landing' }, '/')}
+        onNavigateAdmin={currentUser.role === 'ADMIN' ? () => navigate({ name: 'admin' }, '/admin') : undefined}
         onViewRoom={handleOpenDetail}
       />
     );
@@ -386,6 +388,7 @@ export function App() {
     }
     return (
       <AdminSystemPage
+        key={currentUser.userId}
         currentUser={currentUser}
         wards={bootstrap.wards}
         landmarks={bootstrap.landmarks}

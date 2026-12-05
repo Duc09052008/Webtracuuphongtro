@@ -1191,7 +1191,7 @@ export function AdminSystemPage({
                     key={item.k}
                     type="button"
                     onClick={() => setReportFilter(item.k)}
-                    className={`h-8 px-3 rounded-lg text-xs font-bold cursor-pointer ${
+                    className={`h-9 px-3 rounded-lg text-xs font-bold cursor-pointer ${
                       reportFilter === item.k
                         ? 'bg-[#0F172A] text-white'
                         : 'bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569]'
@@ -1208,7 +1208,7 @@ export function AdminSystemPage({
                   value={reportSearch}
                   onChange={(e) => setReportSearch(e.target.value)}
                   placeholder="Tìm mã phòng, lý do, người báo..."
-                  className="w-full h-8 pl-9 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs outline-none focus:border-[#0F766E]"
+                  className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs outline-none focus:border-[#0F766E]"
                 />
               </div>
             </div>
@@ -1362,7 +1362,7 @@ export function AdminSystemPage({
                     value={logSearch}
                     onChange={(e) => setLogSearch(e.target.value)}
                     placeholder="Lọc nhật ký theo mã phòng, tên..."
-                    className="w-full h-8 pl-9 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs outline-none focus:border-[#0F766E]"
+                    className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs outline-none focus:border-[#0F766E]"
                   />
                 </div>
               </div>

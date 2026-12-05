@@ -601,12 +601,19 @@ OPEN room_cursor;
 FETCH NEXT FROM room_cursor INTO @RoomId;
 WHILE @@FETCH_STATUS = 0
 BEGIN
-    DECLARE @SetNum INT = (@Idx % 4) + 1;
+    DECLARE @SetNum INT = (@Idx % 12) + 1;
+    DECLARE @LoftNum INT = (@Idx % 3) + 1;
+    DECLARE @KitchenNum INT = (@Idx % 2) + 1;
+    DECLARE @MainExt NVARCHAR(8) = CASE WHEN @SetNum <= 2 THEN N'.png' ELSE N'.jpg' END;
+    DECLARE @LoftExt NVARCHAR(8) = CASE WHEN @LoftNum = 1 THEN N'.png' ELSE N'.jpg' END;
+    DECLARE @KitchenExt NVARCHAR(8) = CASE WHEN @KitchenNum = 1 THEN N'.png' ELSE N'.jpg' END;
+    DECLARE @WcImg NVARCHAR(120) = CASE WHEN @Idx % 2 = 0 THEN N'/images/rooms/room-common-wc.png' ELSE N'/images/rooms/room-common-wc-2.jpg' END;
+
     INSERT INTO dbo.RoomImages (RoomId, ImageUrl, Caption, IsPrimary, SortOrder) VALUES
-    (@RoomId, CONCAT(N'/images/rooms/room-set-', @SetNum, N'-main.png'), N'Không gian chính phòng trọ thoáng sáng', 1, 1),
-    (@RoomId, CONCAT(N'/images/rooms/room-set-', @SetNum, N'-loft.png'), N'Khu vực gác lửng & bàn làm việc', 0, 2),
-    (@RoomId, CONCAT(N'/images/rooms/room-set-', @SetNum, N'-kitchen.png'), N'Kệ bếp nấu ăn sạch sẽ', 0, 3),
-    (@RoomId, N'/images/rooms/room-common-wc.png', N'Nhà vệ sinh khép kín sạch sẽ', 0, 4),
+    (@RoomId, CONCAT(N'/images/rooms/room-set-', @SetNum, N'-main', @MainExt), N'Không gian chính phòng trọ thoáng sáng', 1, 1),
+    (@RoomId, CONCAT(N'/images/rooms/room-set-', @LoftNum, N'-loft', @LoftExt), N'Khu vực gác lửng & bàn làm việc', 0, 2),
+    (@RoomId, CONCAT(N'/images/rooms/room-set-', @KitchenNum, N'-kitchen', @KitchenExt), N'Kệ bếp nấu ăn sạch sẽ', 0, 3),
+    (@RoomId, @WcImg, N'Nhà vệ sinh khép kín sạch sẽ', 0, 4),
     (@RoomId, N'/images/rooms/room-common-hall.png', N'Hành lang & khóa vân tay an ninh', 0, 5),
     (@RoomId, N'/images/rooms/room-common-parking.png', N'Khu vực để xe có mái che & camera', 0, 6);
 
