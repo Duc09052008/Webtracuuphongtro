@@ -1,0 +1,331 @@
+using System.Data;
+using System.Text;
+using Dapper;
+using NexusServer.Auth;
+using NexusServer.Data;
+
+namespace NexusServer.Endpoints;
+
+public static class PublicEndpoints
+{
+    public static void MapPublicEndpoints(this WebApplication app)
+    {
+        app.MapGet("/api/bootstrap", async (HttpContext ctx, IDbConnection db, SecurityService security) =>
+        {
+            var tokenUser = security.ValidateToken(ctx);
+
+            var wards = (await db.QueryAsync<WardDto>("""
+                SELECT
+                    w.WardId, w.Name, w.District, w.IsFilterFeatured, w.SortOrder,
+                    COUNT(r.RoomId) AS RoomCount,
+                    ISNULL(SUM(CASE WHEN r.Status = N'AVAILABLE' THEN 1 ELSE 0 END), 0) AS AvailableCount
+                FROM dbo.Wards w
+                LEFT JOIN dbo.Rooms r ON r.WardId = w.WardId AND r.ApprovalStatus = N'APPROVED'
+                GROUP BY w.WardId, w.Name, w.District, w.IsFilterFeatured, w.SortOrder
+                ORDER BY w.SortOrder, w.WardId
+                """)).ToList();
+
+            var landmarks = (await db.QueryAsync<LandmarkDto>("""
+                SELECT
+                    l.LandmarkId, l.Slug, l.Name, l.ShortName, l.Subtitle, l.Category, l.IconName,
+                    l.WardId, w.Name AS WardName,
+                    COUNT(r.RoomId) AS TotalCount,
+                    ISNULL(SUM(CASE WHEN r.Status = N'AVAILABLE' THEN 1 ELSE 0 END), 0) AS AvailableCount
+                FROM dbo.Landmarks l
+                INNER JOIN dbo.Wards w ON w.WardId = l.WardId
+                LEFT JOIN dbo.Rooms r ON r.PrimaryLandmarkId = l.LandmarkId AND r.ApprovalStatus = N'APPROVED'
+                GROUP BY l.LandmarkId, l.Slug, l.Name, l.ShortName, l.Subtitle, l.Category, l.IconName, l.WardId, w.Name, l.SortOrder
+                ORDER BY l.SortOrder, l.LandmarkId
+                """)).ToList();
+
+            var amenities = (await db.QueryAsync<AmenityDto>("""
+                SELECT AmenityId, Code, Label, IconName, IsFilterable, SortOrder
+                FROM dbo.Amenities
+                ORDER BY SortOrder, AmenityId
+                """)).ToList();
+
+            var summary = await RoomQueries.GetApprovedSummaryStatsAsync(db);
+
+            var recentRooms = (await db.QueryAsync<RoomDto>(
+                RoomQueries.RoomSelectBase + " WHERE r.ApprovalStatus = N'APPROVED' AND r.Status = N'AVAILABLE' ORDER BY r.UpdatedAt DESC, r.RoomId ASC")).ToList();
+            await RoomQueries.HydrateRoomsAsync(db, recentRooms, tokenUser?.UserId);
+
+            return Results.Ok(new
+            {
+                wards,
+                landmarks,
+                amenities,
+                summary,
+                recentAvailableRooms = recentRooms.Take(6).ToList()
+            });
+        });
+
+        app.MapGet("/api/rooms", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            string? q,
+            bool? onlyAvailable,
+            string? wardIds,
+            int? landmarkId,
+            int? maxDistance,
+            string? priceRanges,
+            string? amenityCodes,
+            string? categoryTag,
+            string? sort) =>
+        {
+            var tokenUser = security.ValidateToken(ctx);
+            var sql = new StringBuilder(RoomQueries.RoomSelectBase);
+            sql.Append(" WHERE r.ApprovalStatus = N'APPROVED'");
+
+            var p = new DynamicParameters();
+
+            if (onlyAvailable == true)
+            {
+                sql.Append(" AND r.Status = N'AVAILABLE'");
+            }
+
+            if (!string.IsNullOrWhiteSpace(categoryTag))
+            {
+                switch (categoryTag.Trim().ToLowerInvariant())
+                {
+                    case "mezzanine":
+                        sql.Append(" AND EXISTS (SELECT 1 FROM dbo.RoomAmenities ra INNER JOIN dbo.Amenities a ON a.AmenityId = ra.AmenityId WHERE ra.RoomId = r.RoomId AND a.Code = N'MEZZANINE')");
+                        break;
+                    case "budget":
+                        sql.Append(" AND r.MonthlyPrice <= 1650000");
+                        break;
+                    case "industrial":
+                        sql.Append(" AND l.Category = N'INDUSTRIAL_ZONE' AND r.DistanceMeters <= 1500");
+                        break;
+                    case "today":
+                        sql.Append(" AND r.UpdatedAt >= DATEADD(HOUR, -24, SYSDATETIME())");
+                        break;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var term = q.Trim();
+                var normalizedCode = term.StartsWith('#') ? term : "#" + term;
+                sql.Append("""
+                     AND (
+                        r.RoomCode LIKE @SearchTerm
+                        OR r.RoomCode LIKE @NormalizedCodeTerm
+                        OR r.Title LIKE @SearchTerm
+                        OR r.Address LIKE @SearchTerm
+                        OR w.Name LIKE @SearchTerm
+                        OR l.Name LIKE @SearchTerm
+                    )
+                    """);
+                p.Add("SearchTerm", $"%{term}%");
+                p.Add("NormalizedCodeTerm", $"%{normalizedCode}%");
+            }
+
+            if (!string.IsNullOrWhiteSpace(wardIds))
+            {
+                var ids = wardIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(s => int.TryParse(s, out var v) ? (int?)v : null)
+                    .Where(v => v.HasValue)
+                    .Select(v => v!.Value)
+                    .ToArray();
+                if (ids.Length > 0)
+                {
+                    sql.Append(" AND r.WardId IN @WardIds");
+                    p.Add("WardIds", ids);
+                }
+            }
+
+            if (landmarkId.HasValue && landmarkId.Value > 0)
+            {
+                sql.Append("""
+                     AND (
+                        r.PrimaryLandmarkId = @LandmarkId
+                        OR EXISTS (SELECT 1 FROM dbo.RoomLandmarks rl WHERE rl.RoomId = r.RoomId AND rl.LandmarkId = @LandmarkId)
+                    )
+                    """);
+                p.Add("LandmarkId", landmarkId.Value);
+            }
+
+            if (maxDistance.HasValue && maxDistance.Value > 0)
+            {
+                sql.Append(" AND r.DistanceMeters <= @MaxDistance");
+                p.Add("MaxDistance", maxDistance.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(priceRanges))
+            {
+                var ranges = priceRanges.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                var priceClauses = new List<string>();
+                foreach (var r in ranges)
+                {
+                    if (r == "under_1_5") priceClauses.Add("r.MonthlyPrice < 1500000");
+                    else if (r == "1_5_to_2_2") priceClauses.Add("(r.MonthlyPrice >= 1500000 AND r.MonthlyPrice <= 2200000)");
+                    else if (r == "over_2_2") priceClauses.Add("r.MonthlyPrice > 2200000");
+                }
+                if (priceClauses.Count > 0)
+                {
+                    sql.Append(" AND (" + string.Join(" OR ", priceClauses) + ")");
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(amenityCodes))
+            {
+                var codes = amenityCodes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+                for (int i = 0; i < codes.Length; i++)
+                {
+                    var paramName = $"AmCode{i}";
+                    sql.Append($"""
+                         AND EXISTS (
+                            SELECT 1 FROM dbo.RoomAmenities ra
+                            INNER JOIN dbo.Amenities a ON a.AmenityId = ra.AmenityId
+                            WHERE ra.RoomId = r.RoomId AND a.Code = @{paramName}
+                        )
+                        """);
+                    p.Add(paramName, codes[i]);
+                }
+            }
+
+            var orderBy = (sort ?? "updated_desc").ToLowerInvariant() switch
+            {
+                "price_asc" => " ORDER BY r.MonthlyPrice ASC, r.RoomId ASC",
+                "price_desc" => " ORDER BY r.MonthlyPrice DESC, r.RoomId ASC",
+                "distance_asc" => " ORDER BY r.DistanceMeters ASC, r.RoomId ASC",
+                _ => " ORDER BY CASE WHEN r.Status = N'AVAILABLE' THEN 0 ELSE 1 END, r.UpdatedAt DESC, r.RoomId ASC"
+            };
+            sql.Append(orderBy);
+
+            var rooms = (await db.QueryAsync<RoomDto>(sql.ToString(), p)).ToList();
+            await RoomQueries.HydrateRoomsAsync(db, rooms, tokenUser?.UserId);
+            var summary = await RoomQueries.GetApprovedSummaryStatsAsync(db);
+
+            return Results.Ok(new
+            {
+                items = rooms,
+                totalCount = rooms.Count,
+                summary
+            });
+        });
+
+        app.MapGet("/api/rooms/{codeOrId}", async (HttpContext ctx, IDbConnection db, SecurityService security, string codeOrId) =>
+        {
+            var tokenUser = security.ValidateToken(ctx);
+            RoomDto? room;
+            if (int.TryParse(codeOrId, out var roomId))
+            {
+                room = await db.QuerySingleOrDefaultAsync<RoomDto>(
+                    RoomQueries.RoomSelectBase + " WHERE r.RoomId = @Id", new { Id = roomId });
+            }
+            else
+            {
+                var normalized = RoomQueries.NormalizeRoomCode(Uri.UnescapeDataString(codeOrId));
+                room = await db.QuerySingleOrDefaultAsync<RoomDto>(
+                    RoomQueries.RoomSelectBase + " WHERE UPPER(r.RoomCode) = @Code", new { Code = normalized });
+            }
+
+            if (room is null)
+            {
+                return Results.NotFound(new { message = "Không tìm thấy phòng trọ yêu cầu." });
+            }
+
+            // Increment view count
+            await db.ExecuteAsync("UPDATE dbo.Rooms SET ViewCount = ViewCount + 1 WHERE RoomId = @RoomId", new { room.RoomId });
+            room.ViewCount += 1;
+
+            await RoomQueries.HydrateRoomsAsync(db, new List<RoomDto> { room }, tokenUser?.UserId);
+
+            var similar = (await db.QueryAsync<RoomDto>(
+                RoomQueries.RoomSelectBase + """
+                 WHERE r.ApprovalStatus = N'APPROVED'
+                   AND r.Status = N'AVAILABLE'
+                   AND r.RoomId <> @RoomId
+                 ORDER BY
+                   CASE WHEN r.PrimaryLandmarkId = @LandmarkId THEN 0 WHEN r.WardId = @WardId THEN 1 ELSE 2 END,
+                   r.DistanceMeters ASC,
+                   r.UpdatedAt DESC
+                 OFFSET 0 ROWS FETCH NEXT 3 ROWS ONLY
+                """,
+                new { room.RoomId, LandmarkId = room.PrimaryLandmarkId, room.WardId })).ToList();
+
+            await RoomQueries.HydrateRoomsAsync(db, similar, tokenUser?.UserId);
+
+            return Results.Ok(new
+            {
+                room,
+                similarAvailableRooms = similar
+            });
+        });
+
+        // Log Zalo inquiry click/QR scan (guest or logged-in customer)
+        app.MapPost("/api/rooms/{roomId:int}/inquiries", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int roomId,
+            InquiryLogRequest req) =>
+        {
+            var tokenUser = security.ValidateToken(ctx);
+            string? custName = "Khách vãng lai";
+            string? custPhone = null;
+
+            if (tokenUser is not null)
+            {
+                var u = await db.QuerySingleOrDefaultAsync<(string FullName, string Phone)?>(
+                    "SELECT FullName, Phone FROM dbo.Users WHERE UserId = @UserId", new { tokenUser.UserId });
+                if (u is not null)
+                {
+                    custName = u.Value.FullName;
+                    custPhone = u.Value.Phone;
+                }
+            }
+
+            await db.ExecuteAsync("""
+                INSERT INTO dbo.ZaloInquiries (RoomId, CustomerUserId, CustomerName, CustomerPhone, EstimatedMonthlyTotal, Channel)
+                VALUES (@RoomId, @CustomerUserId, @CustomerName, @CustomerPhone, @EstimatedMonthlyTotal, @Channel)
+                """,
+                new
+                {
+                    RoomId = roomId,
+                    CustomerUserId = tokenUser?.UserId,
+                    CustomerName = custName,
+                    CustomerPhone = custPhone,
+                    req.EstimatedMonthlyTotal,
+                    Channel = string.IsNullOrWhiteSpace(req.Channel) ? "ZALO_WEB" : req.Channel.Trim()
+                });
+
+            return Results.Ok(new { logged = true });
+        });
+
+        // Report wrong info / already booked room
+        app.MapPost("/api/rooms/{roomId:int}/reports", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int roomId,
+            ReportRoomRequest req) =>
+        {
+            if (string.IsNullOrWhiteSpace(req.Reason))
+            {
+                return Results.BadRequest(new { message = "Vui lòng chọn lý do báo cáo." });
+            }
+
+            var tokenUser = security.ValidateToken(ctx);
+            await db.ExecuteAsync("""
+                INSERT INTO dbo.RoomReports (RoomId, ReporterUserId, Reason, Details)
+                VALUES (@RoomId, @ReporterUserId, @Reason, @Details)
+                """,
+                new
+                {
+                    RoomId = roomId,
+                    ReporterUserId = tokenUser?.UserId,
+                    Reason = req.Reason.Trim(),
+                    Details = req.Details?.Trim()
+                });
+
+            return Results.Ok(new { reported = true, message = "Đã gửi phản ánh tới Admin Nexus để kiểm tra." });
+        });
+    }
+}
+

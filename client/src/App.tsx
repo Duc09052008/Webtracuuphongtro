@@ -1,0 +1,556 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  fetchBootstrap,
+  fetchCurrentUser,
+  fetchRoomDetail,
+  fetchRooms,
+  getStoredToken,
+  saveRoom,
+  setStoredToken,
+  unsaveRoom,
+} from './api';
+import { NexusLogo } from './components/Icons';
+import { Navbar } from './components/Navbar';
+import { ZaloConnectModal } from './components/ZaloConnectModal';
+import { AdminSystemPage } from './pages/admin/AdminSystemPage';
+import { DirectoryPage } from './pages/customer/DirectoryPage';
+import { LandingPage } from './pages/customer/LandingPage';
+import { RoomDetailPage } from './pages/customer/RoomDetailPage';
+import { SavedRoomsPage } from './pages/customer/SavedRoomsPage';
+import { LandlordDashboardPage } from './pages/landlord/LandlordDashboardPage';
+import { AuthPage } from './pages/shared/AuthPage';
+import type {
+  AuthUser,
+  BootstrapData,
+  CategoryTagKey,
+  DirectoryFilters,
+  Room,
+  RoomDetailResponse,
+  RoomSummaryStats,
+} from './types';
+import { normalizeCodeParam } from './utils/format';
+
+type RouteView =
+  | { name: 'landing' }
+  | { name: 'directory' }
+  | { name: 'detail'; code: string }
+  | { name: 'saved' }
+  | { name: 'landlord' }
+  | { name: 'admin' }
+  | { name: 'auth'; mode: 'login' | 'register' };
+
+const DEFAULT_FILTERS: DirectoryFilters = {
+  q: '',
+  onlyAvailable: false,
+  wardIds: [],
+  landmarkId: null,
+  maxDistance: null,
+  priceRanges: [],
+  amenityCodes: [],
+  categoryTag: '',
+  sort: 'updated_desc',
+};
+
+function parseRouteFromLocation(): RouteView {
+  const hashPath = window.location.hash.replace(/^#/, '');
+  const raw = hashPath || window.location.pathname;
+  const clean = raw.replace(/\/+$/, '') || '/';
+  if (clean === '/phong-tro') return { name: 'directory' };
+  if (clean === '/da-luu') return { name: 'saved' };
+  if (clean === '/chu-tro') return { name: 'landlord' };
+  if (clean === '/admin') return { name: 'admin' };
+  if (clean === '/dang-nhap') return { name: 'auth', mode: 'login' };
+  if (clean === '/dang-ky') return { name: 'auth', mode: 'register' };
+  if (clean.startsWith('/phong/')) {
+    const code = decodeURIComponent(clean.slice('/phong/'.length));
+    if (code) return { name: 'detail', code };
+  }
+  return { name: 'landing' };
+}
+
+export function App() {
+  const [route, setRoute] = useState<RouteView>(() => parseRouteFromLocation());
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+
+  const [bootstrap, setBootstrap] = useState<BootstrapData | null>(null);
+  const [bootstrapError, setBootstrapError] = useState<string | null>(null);
+
+  const [filters, setFilters] = useState<DirectoryFilters>(DEFAULT_FILTERS);
+  const [directoryRooms, setDirectoryRooms] = useState<Room[]>([]);
+  const [directoryTotal, setDirectoryTotal] = useState(0);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+
+  const [detailData, setDetailData] = useState<RoomDetailResponse | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+
+  const [summary, setSummary] = useState<RoomSummaryStats>({
+    totalRooms: 0,
+    availableRooms: 0,
+    bookedRooms: 0,
+  });
+
+  const [quickZaloRoom, setQuickZaloRoom] = useState<{ room: Room; est?: number } | null>(null);
+
+  const navigate = useCallback((nextRoute: RouteView, urlPath: string) => {
+    const targetHash = `#${urlPath}`;
+    if (window.location.hash !== targetHash) {
+      window.location.hash = urlPath;
+    }
+    setRoute(nextRoute);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  useEffect(() => {
+    const onRouteSync = () => {
+      setRoute(parseRouteFromLocation());
+    };
+    window.addEventListener('hashchange', onRouteSync);
+    window.addEventListener('popstate', onRouteSync);
+    return () => {
+      window.removeEventListener('hashchange', onRouteSync);
+      window.removeEventListener('popstate', onRouteSync);
+    };
+  }, []);
+
+  const loadBootstrap = useCallback(async () => {
+    try {
+      const data = await fetchBootstrap();
+      setBootstrap(data);
+      setSummary(data.summary);
+      setBootstrapError(null);
+    } catch (err) {
+      setBootstrapError(err instanceof Error ? err.message : 'Không thể kết nối máy chủ SQL');
+    }
+  }, []);
+
+  // Restore user session on startup if token exists
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token) {
+      setAuthReady(true);
+      loadBootstrap();
+      return;
+    }
+
+    fetchCurrentUser()
+      .then((res) => setCurrentUser(res.user))
+      .catch(() => {
+        setStoredToken(null);
+        setCurrentUser(null);
+      })
+      .finally(() => {
+        setAuthReady(true);
+        loadBootstrap();
+      });
+  }, [loadBootstrap]);
+
+  const loadDirectoryRooms = useCallback(async (activeFilters: DirectoryFilters) => {
+    setDirectoryLoading(true);
+    try {
+      const res = await fetchRooms(activeFilters);
+      setDirectoryRooms(res.items);
+      setDirectoryTotal(res.totalCount);
+      setSummary(res.summary);
+    } catch {
+      // ignore transient error
+    } finally {
+      setDirectoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (route.name === 'directory') {
+      loadDirectoryRooms(filters);
+    }
+  }, [route.name, filters, loadDirectoryRooms]);
+
+  useEffect(() => {
+    if (route.name !== 'detail') return;
+    let cancelled = false;
+    setDetailLoading(true);
+    setDetailError(null);
+    fetchRoomDetail(route.code)
+      .then((res) => {
+        if (!cancelled) setDetailData(res);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setDetailData(null);
+          setDetailError(err instanceof Error ? err.message : 'Không tìm thấy phòng');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDetailLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [route]);
+
+  const handleGlobalSearch = (query: string) => {
+    const trimmed = query.trim();
+    if (/^#?P\d{2,4}$/i.test(trimmed)) {
+      const cleanCode = normalizeCodeParam(trimmed);
+      navigate({ name: 'detail', code: cleanCode }, `/phong/${cleanCode}`);
+      return;
+    }
+    setFilters({ ...DEFAULT_FILTERS, q: trimmed });
+    navigate({ name: 'directory' }, '/phong-tro');
+  };
+
+  const handleSelectLandmark = (landmarkId: number) => {
+    setFilters({ ...DEFAULT_FILTERS, landmarkId });
+    navigate({ name: 'directory' }, '/phong-tro');
+  };
+
+  const handleSelectCategoryTag = (categoryTag: CategoryTagKey) => {
+    setFilters({ ...DEFAULT_FILTERS, categoryTag });
+    navigate({ name: 'directory' }, '/phong-tro');
+  };
+
+  const handleSelectWardFromNav = (wardId: number | null) => {
+    setFilters((prev) => ({
+      ...prev,
+      wardIds: wardId === null ? [] : [wardId],
+    }));
+  };
+
+  const handleOpenDetail = (room: Room) => {
+    const cleanCode = normalizeCodeParam(room.roomCode);
+    navigate({ name: 'detail', code: cleanCode }, `/phong/${cleanCode}`);
+  };
+
+  const handleToggleSave = async (room: Room) => {
+    if (!currentUser) {
+      navigate({ name: 'auth', mode: 'login' }, '/dang-nhap');
+      return;
+    }
+    const nextSaved = !room.isSaved;
+    if (nextSaved) await saveRoom(room.roomId);
+    else await unsaveRoom(room.roomId);
+
+    // Optimistically update local views
+    setBootstrap((prev) =>
+      prev
+        ? {
+            ...prev,
+            recentAvailableRooms: prev.recentAvailableRooms.map((r) =>
+              r.roomId === room.roomId ? { ...r, isSaved: nextSaved } : r
+            ),
+          }
+        : prev
+    );
+    setDirectoryRooms((prev) =>
+      prev.map((r) => (r.roomId === room.roomId ? { ...r, isSaved: nextSaved } : r))
+    );
+    setDetailData((prev) =>
+      prev
+        ? {
+            room:
+              prev.room.roomId === room.roomId
+                ? { ...prev.room, isSaved: nextSaved }
+                : prev.room,
+            similarAvailableRooms: prev.similarAvailableRooms.map((r) =>
+              r.roomId === room.roomId ? { ...r, isSaved: nextSaved } : r
+            ),
+          }
+        : prev
+    );
+  };
+
+  const handleAuthSuccess = async (user: AuthUser) => {
+    setCurrentUser(user);
+    await loadBootstrap();
+    if (user.role === 'ADMIN') {
+      navigate({ name: 'admin' }, '/admin');
+    } else if (user.role === 'LANDLORD') {
+      navigate({ name: 'landlord' }, '/chu-tro');
+    } else {
+      navigate({ name: 'landing' }, '/');
+    }
+  };
+
+  const handleLogout = async () => {
+    setStoredToken(null);
+    setCurrentUser(null);
+    await loadBootstrap();
+    navigate({ name: 'landing' }, '/');
+  };
+
+  if (bootstrapError && !bootstrap) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-[#F8FAFC]">
+        <div className="max-w-md w-full bg-white rounded-2xl border border-[#FECACA] p-6 text-center shadow-sm">
+          <h1 className="text-lg font-extrabold text-[#0F172A]">Chưa kết nối được API máy chủ</h1>
+          <p className="mt-2 text-sm text-[#64748B]">{bootstrapError}</p>
+          <button
+            type="button"
+            onClick={loadBootstrap}
+            className="mt-4 h-10 px-5 rounded-lg bg-[#0F766E] text-white text-sm font-bold cursor-pointer"
+          >
+            Thử kết nối lại
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!authReady || !bootstrap) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]">
+        <div className="flex flex-col items-center gap-3">
+          <NexusLogo size={44} />
+          <p className="text-sm font-semibold text-[#64748B]">
+            Đang tải dữ liệu phòng trọ Biên Hòa – Vĩnh Cửu...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Protected Role Routes
+  if (route.name === 'landlord') {
+    if (!currentUser || (currentUser.role !== 'LANDLORD' && currentUser.role !== 'ADMIN')) {
+      return (
+        <AuthPage
+          initialMode="login"
+          onAuthSuccess={handleAuthSuccess}
+          onNavigateHome={() => navigate({ name: 'landing' }, '/')}
+        />
+      );
+    }
+    return (
+      <LandlordDashboardPage
+        currentUser={currentUser}
+        wards={bootstrap.wards}
+        landmarks={bootstrap.landmarks}
+        amenities={bootstrap.amenities}
+        onDataChanged={loadBootstrap}
+        onNavigateHome={() => navigate({ name: 'landing' }, '/')}
+        onViewRoom={handleOpenDetail}
+      />
+    );
+  }
+
+  if (route.name === 'admin') {
+    if (!currentUser || currentUser.role !== 'ADMIN') {
+      return (
+        <AuthPage
+          initialMode="login"
+          onAuthSuccess={handleAuthSuccess}
+          onNavigateHome={() => navigate({ name: 'landing' }, '/')}
+        />
+      );
+    }
+    return (
+      <AdminSystemPage
+        currentUser={currentUser}
+        onDataChanged={loadBootstrap}
+        onNavigateHome={() => navigate({ name: 'landing' }, '/')}
+        onViewRoom={handleOpenDetail}
+      />
+    );
+  }
+
+  if (route.name === 'auth') {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+        <Navbar
+          currentUser={currentUser}
+          wards={bootstrap.wards}
+          selectedWardId={null}
+          searchQuery={filters.q}
+          onSelectWard={handleSelectWardFromNav}
+          onSearchSubmit={handleGlobalSearch}
+          onNavigateHome={() => navigate({ name: 'landing' }, '/')}
+          onNavigateDirectory={() => navigate({ name: 'directory' }, '/phong-tro')}
+          onNavigateSaved={() => navigate({ name: 'saved' }, '/da-luu')}
+          onNavigateLandlord={() => navigate({ name: 'landlord' }, '/chu-tro')}
+          onNavigateAdmin={() => navigate({ name: 'admin' }, '/admin')}
+          onNavigateLogin={() => navigate({ name: 'auth', mode: 'login' }, '/dang-nhap')}
+          onNavigateRegister={() => navigate({ name: 'auth', mode: 'register' }, '/dang-ky')}
+          onLogout={handleLogout}
+        />
+        <AuthPage
+          initialMode={route.mode}
+          onAuthSuccess={handleAuthSuccess}
+          onNavigateHome={() => navigate({ name: 'landing' }, '/')}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+      <Navbar
+        currentUser={currentUser}
+        wards={bootstrap.wards}
+        selectedWardId={filters.wardIds.length === 1 ? filters.wardIds[0] : null}
+        searchQuery={filters.q}
+        onSelectWard={handleSelectWardFromNav}
+        onSearchSubmit={handleGlobalSearch}
+        onNavigateHome={() => navigate({ name: 'landing' }, '/')}
+        onNavigateDirectory={() => navigate({ name: 'directory' }, '/phong-tro')}
+        onNavigateSaved={() => navigate({ name: 'saved' }, '/da-luu')}
+        onNavigateLandlord={() => navigate({ name: 'landlord' }, '/chu-tro')}
+        onNavigateAdmin={() => navigate({ name: 'admin' }, '/admin')}
+        onNavigateLogin={() => navigate({ name: 'auth', mode: 'login' }, '/dang-nhap')}
+        onNavigateRegister={() => navigate({ name: 'auth', mode: 'register' }, '/dang-ky')}
+        onLogout={handleLogout}
+      />
+
+      <main className="flex-1">
+        {route.name === 'landing' && (
+          <LandingPage
+            landmarks={bootstrap.landmarks}
+            recentAvailableRooms={bootstrap.recentAvailableRooms}
+            summary={summary}
+            onSearch={handleGlobalSearch}
+            onSelectLandmark={handleSelectLandmark}
+            onSelectCategoryTag={handleSelectCategoryTag}
+            onBrowseAllAvailable={() => {
+              setFilters({ ...DEFAULT_FILTERS, onlyAvailable: true });
+              navigate({ name: 'directory' }, '/phong-tro');
+            }}
+            onBrowseAll={() => {
+              setFilters(DEFAULT_FILTERS);
+              navigate({ name: 'directory' }, '/phong-tro');
+            }}
+            onOpenDetail={handleOpenDetail}
+            onQuickZalo={(room) => setQuickZaloRoom({ room })}
+            onToggleSave={handleToggleSave}
+          />
+        )}
+
+        {route.name === 'directory' && (
+          <DirectoryPage
+            rooms={directoryRooms}
+            totalCount={directoryTotal}
+            loading={directoryLoading}
+            wards={bootstrap.wards}
+            landmarks={bootstrap.landmarks}
+            amenities={bootstrap.amenities}
+            filters={filters}
+            onChangeFilters={setFilters}
+            onResetFilters={() => setFilters(DEFAULT_FILTERS)}
+            onNavigateHome={() => navigate({ name: 'landing' }, '/')}
+            onOpenDetail={handleOpenDetail}
+            onQuickZalo={(room) => setQuickZaloRoom({ room })}
+            onToggleSave={handleToggleSave}
+          />
+        )}
+
+        {route.name === 'saved' &&
+          (currentUser ? (
+            <SavedRoomsPage
+              onNavigateHome={() => navigate({ name: 'landing' }, '/')}
+              onNavigateDirectory={() => navigate({ name: 'directory' }, '/phong-tro')}
+              onOpenDetail={handleOpenDetail}
+              onQuickZalo={(room) => setQuickZaloRoom({ room })}
+              onToggleSave={handleToggleSave}
+            />
+          ) : (
+            <AuthPage
+              initialMode="login"
+              onAuthSuccess={handleAuthSuccess}
+              onNavigateHome={() => navigate({ name: 'landing' }, '/')}
+            />
+          ))}
+
+        {route.name === 'detail' && (
+          <>
+            {detailLoading ? (
+              <div className="max-w-[1200px] mx-auto px-4 lg:px-6 py-10">
+                <div className="h-[420px] rounded-2xl bg-slate-200 animate-pulse" />
+                <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  <div className="lg:col-span-8 h-72 rounded-2xl bg-slate-200 animate-pulse" />
+                  <div className="lg:col-span-4 h-72 rounded-2xl bg-slate-200 animate-pulse" />
+                </div>
+              </div>
+            ) : detailError || !detailData ? (
+              <div className="max-w-[1200px] mx-auto px-4 lg:px-6 py-16 text-center">
+                <div className="max-w-md mx-auto bg-white rounded-2xl border border-[#E2E8F0] p-8">
+                  <h1 className="text-xl font-extrabold text-[#0F172A]">Không tìm thấy phòng trọ</h1>
+                  <p className="mt-2 text-sm text-[#64748B]">
+                    {detailError ?? 'Mã phòng bạn tìm không tồn tại hoặc đã được gỡ bỏ.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate({ name: 'directory' }, '/phong-tro')}
+                    className="mt-5 h-10 px-5 rounded-lg bg-[#0F766E] text-white text-sm font-bold cursor-pointer"
+                  >
+                    Xem danh sách phòng Biên Hòa – Vĩnh Cửu
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <RoomDetailPage
+                room={detailData.room}
+                similarAvailableRooms={detailData.similarAvailableRooms}
+                onNavigateHome={() => navigate({ name: 'landing' }, '/')}
+                onNavigateDirectory={() => navigate({ name: 'directory' }, '/phong-tro')}
+                onBrowseAvailableNearArea={() => {
+                  setFilters({
+                    ...DEFAULT_FILTERS,
+                    onlyAvailable: true,
+                    landmarkId: detailData.room.primaryLandmarkId,
+                  });
+                  navigate({ name: 'directory' }, '/phong-tro');
+                }}
+                onOpenDetail={handleOpenDetail}
+                onQuickZalo={(room, est) => setQuickZaloRoom({ room, est })}
+                onToggleSave={handleToggleSave}
+              />
+            )}
+          </>
+        )}
+      </main>
+
+      {/* Clean Minimal Footer */}
+      <footer className="bg-white border-t border-[#E2E8F0] py-6 mt-auto">
+        <div className="max-w-[1200px] mx-auto px-4 lg:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <NexusLogo size={28} />
+            <div className="text-xs text-[#64748B]">
+              <span className="font-bold text-[#0F172A]">Nexus</span> · Tìm phòng trọ xác thực khu vực Biên Hòa – Vĩnh Cửu
+            </div>
+          </div>
+
+          <div className="flex items-center gap-5 text-xs font-semibold text-[#475569]">
+            <button
+              type="button"
+              onClick={() => navigate({ name: 'directory' }, '/phong-tro')}
+              className="hover:text-[#0F766E] cursor-pointer"
+            >
+              Danh sách phòng
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate({ name: 'auth', mode: 'login' }, '/dang-nhap')}
+              className="hover:text-[#0F766E] cursor-pointer"
+            >
+              Đăng nhập
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate({ name: 'auth', mode: 'register' }, '/dang-ky')}
+              className="hover:text-[#0F766E] cursor-pointer"
+            >
+              Đăng ký chủ trọ
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      <ZaloConnectModal
+        room={quickZaloRoom?.room ?? null}
+        estimatedMonthlyTotal={quickZaloRoom?.est}
+        onClose={() => setQuickZaloRoom(null)}
+        onOpenDetail={handleOpenDetail}
+      />
+    </div>
+  );
+}
+export default App;

@@ -1,0 +1,691 @@
+import {
+  AlertTriangle,
+  ArrowLeft,
+  BadgeCheck,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  ExternalLink,
+  Flag,
+  Heart,
+  Home,
+  Images,
+  MapPin,
+  Maximize2,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { useState, type FormEvent } from 'react';
+import { logZaloInquiry, reportRoom } from '../../api';
+import { CostEstimatorCard } from '../../components/CostEstimatorCard';
+import { DynamicIcon, ZaloBadgeIcon } from '../../components/Icons';
+import { RoomCard } from '../../components/RoomCard';
+import type { Room } from '../../types';
+import {
+  buildRoomShareUrl,
+  buildZaloDeepLink,
+  buildZaloInquiryMessage,
+  computeDefaultMonthlyEstimate,
+  formatDistance,
+  formatMoney,
+  formatPriceVnd,
+  formatRelativeTime,
+} from '../../utils/format';
+
+interface RoomDetailPageProps {
+  room: Room;
+  similarAvailableRooms: Room[];
+  onNavigateHome: () => void;
+  onNavigateDirectory: () => void;
+  onBrowseAvailableNearArea: () => void;
+  onOpenDetail: (room: Room) => void;
+  onQuickZalo: (room: Room, estimatedMonthly?: number) => void;
+  onToggleSave: (room: Room) => void;
+}
+
+export function RoomDetailPage({
+  room,
+  similarAvailableRooms,
+  onNavigateHome,
+  onNavigateDirectory,
+  onBrowseAvailableNearArea,
+  onOpenDetail,
+  onQuickZalo,
+  onToggleSave,
+}: RoomDetailPageProps) {
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedMsg, setCopiedMsg] = useState(false);
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [estimatedTotal, setEstimatedTotal] = useState<number>(() =>
+    computeDefaultMonthlyEstimate(room)
+  );
+
+  // Report listing modal
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('Phòng đã cho thuê / hết phòng');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reportSent, setReportSent] = useState(false);
+
+  const isAvailable = room.status === 'AVAILABLE';
+  const images =
+    room.images.length > 0
+      ? room.images
+      : [
+          {
+            imageId: 0,
+            roomId: room.roomId,
+            imageUrl: room.primaryImageUrl,
+            caption: room.title,
+            isPrimary: true,
+            sortOrder: 1,
+          },
+        ];
+
+  const mainImage = images[0];
+  const sideImage1 = images[1] ?? images[0];
+  const sideImage2 = images[2] ?? images[0];
+  const extraCount = Math.max(0, images.length - 2);
+
+  const zaloUrl = buildZaloDeepLink(room);
+  const prefilledMsg = buildZaloInquiryMessage(room, estimatedTotal);
+  const shareUrl = buildRoomShareUrl(room);
+
+  const handleCopyCodeAndLink = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        `${room.roomCode} - ${room.title} (Dự kiến ~${formatMoney(estimatedTotal)}/tháng)\n${shareUrl}`
+      );
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2200);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleOpenZaloAndTrack = async () => {
+    try {
+      await navigator.clipboard.writeText(prefilledMsg);
+      setCopiedMsg(true);
+      setTimeout(() => setCopiedMsg(false), 3000);
+    } catch {
+      // ignore
+    }
+    logZaloInquiry(room.roomId, estimatedTotal, 'ZALO_DETAIL').catch(() => {});
+  };
+
+  const handleSubmitReport = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      await reportRoom(room.roomId, reportReason, reportDetails);
+      setReportSent(true);
+      setTimeout(() => {
+        setReportOpen(false);
+        setReportSent(false);
+        setReportDetails('');
+      }, 1600);
+    } catch {
+      // ignore
+    }
+  };
+
+  return (
+    <div className="max-w-[1200px] mx-auto px-4 lg:px-6 py-6 pb-16">
+      {/* Breadcrumb */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs sm:text-sm text-[#64748B]">
+          <button
+            type="button"
+            onClick={onNavigateHome}
+            className="inline-flex items-center gap-1 hover:text-[#0F766E] font-medium cursor-pointer"
+          >
+            <Home className="w-3.5 h-3.5" />
+            <span>Trang chủ</span>
+          </button>
+          <span>&gt;</span>
+          <button
+            type="button"
+            onClick={onNavigateDirectory}
+            className="hover:text-[#0F766E] font-medium cursor-pointer"
+          >
+            Biên Hòa – Vĩnh Cửu
+          </button>
+          <span>&gt;</span>
+          <span className="text-[#0F172A] font-bold">Phòng {room.roomCode}</span>
+        </nav>
+
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => onToggleSave(room)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+              room.isSaved
+                ? 'bg-[#FEF2F2] border-[#FECACA] text-[#DC2626]'
+                : 'bg-white border-[#E2E8F0] text-[#475569] hover:border-[#DC2626] hover:text-[#DC2626]'
+            }`}
+          >
+            <Heart className={`w-3.5 h-3.5 ${room.isSaved ? 'fill-current' : ''}`} />
+            <span>{room.isSaved ? 'Đã lưu phòng' : 'Lưu tin'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setReportOpen(true)}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-xs font-semibold text-[#64748B] cursor-pointer"
+          >
+            <Flag className="w-3.5 h-3.5" />
+            <span>Báo tin sai</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onNavigateDirectory}
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#0F766E] hover:underline cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Danh sách</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Screen 4: Booked Crimson Red Alert Banner */}
+      {!isAvailable && (
+        <div
+          role="alert"
+          className="mb-5 rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
+        >
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-[#DC2626] text-white flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-sm sm:text-[15px] font-bold text-[#991B1B]">
+                Phòng {room.roomCode} đã nhận cọc / tạm hết phòng. Vui lòng chọn phòng trống tương tự bên dưới.
+              </p>
+              <p className="text-xs text-[#B91C1C]">
+                Cập nhật lần cuối: {formatRelativeTime(room.updatedAt)} • Dữ liệu xác thực trực tiếp từ chủ trọ
+              </p>
+            </div>
+          </div>
+
+          <a
+            href="#similar-rooms"
+            className="shrink-0 h-9 px-4 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-bold inline-flex items-center justify-center transition-colors"
+          >
+            Xem phòng trống ngay
+          </a>
+        </div>
+      )}
+
+      {/* Top Photo Gallery Grid */}
+      <section className="grid grid-cols-1 md:grid-cols-12 gap-3 rounded-2xl overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setLightboxIdx(0)}
+          className="md:col-span-8 relative aspect-[16/10] md:aspect-auto md:h-[420px] bg-slate-200 overflow-hidden group cursor-pointer"
+        >
+          <img
+            src={mainImage.imageUrl}
+            alt={mainImage.caption || room.title}
+            className={`w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300 ${
+              isAvailable ? '' : 'grayscale-[25%]'
+            }`}
+          />
+          <span className="absolute bottom-3 left-3 px-3 py-1 rounded-lg bg-slate-900/75 text-white text-xs font-semibold backdrop-blur-xs">
+            {mainImage.caption || 'Không gian phòng thực tế'}
+          </span>
+        </button>
+
+        <div className="md:col-span-4 grid grid-cols-2 md:grid-cols-1 gap-3 md:h-[420px]">
+          <button
+            type="button"
+            onClick={() => setLightboxIdx(Math.min(1, images.length - 1))}
+            className="relative h-[160px] md:h-[204px] bg-slate-200 overflow-hidden group cursor-pointer"
+          >
+            <img
+              src={sideImage1.imageUrl}
+              alt={sideImage1.caption || 'Ảnh phòng 2'}
+              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLightboxIdx(Math.min(2, images.length - 1))}
+            className="relative h-[160px] md:h-[204px] bg-slate-200 overflow-hidden group cursor-pointer"
+          >
+            <img
+              src={sideImage2.imageUrl}
+              alt={sideImage2.caption || 'Ảnh phòng 3'}
+              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+            />
+            <div className="absolute inset-0 bg-slate-900/35 group-hover:bg-slate-900/45 transition-colors flex items-center justify-center">
+              <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/95 text-[#0F172A] text-sm font-bold shadow-md">
+                <Images className="w-4 h-4 text-[#0F766E]" />
+                <span>+{extraCount > 0 ? extraCount : images.length} ảnh</span>
+              </span>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      {/* Two-Column Split Below Gallery */}
+      <div className="mt-7 grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+        {/* Left Column (65%) */}
+        <div className="lg:col-span-8 space-y-6">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {isAvailable ? (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#16A34A] text-white">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                  Còn trống
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#DC2626] text-white">
+                  Đã nhận cọc
+                </span>
+              )}
+
+              <span className="px-2.5 py-1 rounded-md text-xs font-extrabold bg-[#0F172A] text-white">
+                {room.roomCode}
+              </span>
+
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#F1F5F9] text-[#334155]">
+                <Maximize2 className="w-3.5 h-3.5 text-[#0F766E]" />
+                Diện tích {room.areaSqm}m²
+              </span>
+
+              {room.ownerVerified && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1]">
+                  <BadgeCheck className="w-3.5 h-3.5" />
+                  Chủ trọ đã xác thực
+                </span>
+              )}
+
+              <span className="text-xs text-[#64748B] ml-auto">
+                {room.viewCount} lượt xem • Cập nhật {formatRelativeTime(room.updatedAt)}
+              </span>
+            </div>
+
+            <h1 className="mt-3.5 text-2xl sm:text-[26px] font-extrabold text-[#0F172A] leading-snug tracking-tight">
+              {room.title}
+            </h1>
+
+            <div className="mt-4 space-y-2.5">
+              <div className="flex items-start gap-2 text-sm text-[#334155]">
+                <MapPin className="w-4 h-4 text-[#0F766E] shrink-0 mt-0.5" />
+                <span className="font-medium">{room.address}</span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#F0FDFA] border border-[#CCFBF1] text-xs font-bold text-[#0F766E]">
+                  Cách {room.landmarkShortName} {formatDistance(room.distanceMeters)}
+                  {room.secondaryDistanceText ? ` • ${room.secondaryDistanceText}` : ''}
+                </span>
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-semibold text-[#475569]">
+                  {room.wardName}, {room.district}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-6 pt-6 border-t border-[#F1F5F9]">
+              <h2 className="text-base font-bold text-[#0F172A] mb-2.5">
+                Mô tả không gian &amp; vị trí phòng
+              </h2>
+              <p className="text-sm sm:text-[15px] text-[#334155] leading-relaxed whitespace-pre-line">
+                {room.description}
+              </p>
+            </div>
+          </div>
+
+          {/* Interactive Monthly Total Cost Estimator (Core EPICS Requirement) */}
+          <CostEstimatorCard room={room} onEstimateChange={setEstimatedTotal} />
+
+          {/* 3-Column Grid of Basic Amenity Icons */}
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-base font-bold text-[#0F172A]">Tiện ích &amp; an ninh cơ bản</h2>
+              <span className="text-xs font-medium text-[#64748B]">
+                {room.amenities.length} tiện ích đi kèm
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+              {room.amenities.map((am) => (
+                <div
+                  key={am.amenityId}
+                  className="flex items-center gap-3 p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]"
+                >
+                  <div className="w-9 h-9 rounded-lg bg-white border border-[#E2E8F0] text-[#0F766E] flex items-center justify-center shrink-0 shadow-2xs">
+                    <DynamicIcon name={am.iconName} className="w-4.5 h-4.5" />
+                  </div>
+                  <span className="text-sm font-semibold text-[#1E293B]">{am.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Sticky Contact Card (35%) */}
+        <aside className="lg:col-span-4 lg:sticky lg:top-[88px]">
+          {isAvailable ? (
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-lg shadow-slate-200/50 overflow-hidden">
+              <div className="px-5 py-4 bg-[#F0FDFA] border-b border-[#CCFBF1]">
+                <h2 className="text-base font-extrabold text-[#0F172A]">
+                  Kết nối tư vấn trực tiếp qua Zalo
+                </h2>
+                <p className="text-xs text-[#0F766E] font-medium mt-0.5">
+                  {room.contactName} • {room.inquiryCount} lượt quan tâm
+                </p>
+              </div>
+
+              <div className="p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#F1F5F9]">
+                  <div>
+                    <div className="text-xs font-semibold text-[#64748B]">Mã phòng</div>
+                    <div className="text-lg font-extrabold text-[#0F172A]">{room.roomCode}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-xs font-semibold text-[#64748B]">Giá thuê cơ bản</div>
+                    <div className="text-xl font-extrabold text-[#0F766E]">
+                      {formatPriceVnd(room.monthlyPrice)}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live synced total estimate */}
+                <div className="p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[#14532D]">Tổng dự toán đã tính:</span>
+                  <span className="text-sm font-extrabold text-[#15803D]">
+                    ~{formatMoney(estimatedTotal)}/tháng
+                  </span>
+                </div>
+
+                {/* Scannable Zalo QR Code Box */}
+                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 flex flex-col items-center text-center">
+                  <div className="bg-white p-2.5 rounded-xl border border-[#E2E8F0] shadow-xs">
+                    <QRCodeSVG value={zaloUrl} size={138} level="M" includeMargin={false} />
+                  </div>
+                  <p className="mt-2.5 text-xs font-semibold text-[#334155]">
+                    Quét mã QR bằng Zalo trên điện thoại để nhắn ngay
+                  </p>
+                  <span className="mt-0.5 text-[11px] text-[#64748B]">
+                    Zalo chủ trọ: {room.zaloPhone}
+                  </span>
+                </div>
+
+                <a
+                  href={zaloUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={handleOpenZaloAndTrack}
+                  className="w-full h-12 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white font-bold text-sm inline-flex items-center justify-center gap-2 shadow-md shadow-blue-600/20 transition-colors"
+                >
+                  <ZaloBadgeIcon className="w-5 h-5" />
+                  <span>Mở Zalo tư vấn phòng {room.roomCode}</span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+
+                {copiedMsg && (
+                  <p className="text-[11px] font-semibold text-[#16A34A] text-center">
+                    ✓ Đã tự sao chép mã {room.roomCode} + mức tổng phí dự toán để dán vào Zalo!
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleCopyCodeAndLink}
+                  className="w-full h-10 rounded-xl border border-[#E2E8F0] hover:border-[#0F766E] hover:bg-[#F0FDFA] text-[#334155] hover:text-[#0F766E] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  {copiedLink ? (
+                    <>
+                      <Check className="w-4 h-4 text-[#16A34A]" />
+                      <span className="text-[#16A34A]">Đã sao chép gửi bạn ở ghép!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4" />
+                      <span>Sao chép mã {room.roomCode} &amp; Link</span>
+                    </>
+                  )}
+                </button>
+
+                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-start gap-2.5 text-xs text-[#475569] leading-relaxed">
+                  <ShieldCheck className="w-4 h-4 text-[#0F766E] shrink-0 mt-0.5" />
+                  <span>
+                    Liên hệ Zalo để xác nhận chỉ số điện nước thực tế và chốt giờ xem phòng cùng chủ trọ.
+                  </span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-white rounded-2xl border border-[#FECACA] shadow-lg shadow-slate-200/50 overflow-hidden">
+              <div className="px-5 py-4 bg-[#FEF2F2] border-b border-[#FECACA]">
+                <h2 className="text-base font-extrabold text-[#991B1B]">
+                  Phòng {room.roomCode} đã tạm ngưng nhận khách
+                </h2>
+                <p className="text-xs text-[#B91C1C] mt-0.5">
+                  Đã có khách đặt cọc giữ phòng • Vui lòng chọn phòng trống khác
+                </p>
+              </div>
+
+              <div className="p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#F1F5F9]">
+                  <div>
+                    <div className="text-xs font-semibold text-[#64748B]">Mã phòng</div>
+                    <div className="text-lg font-extrabold text-[#64748B] line-through">
+                      {room.roomCode}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-xs font-semibold text-[#64748B]">Giá tham khảo</div>
+                    <div className="text-lg font-bold text-[#64748B]">
+                      {formatPriceVnd(room.monthlyPrice)}
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled
+                  className="w-full h-12 rounded-xl bg-slate-200 text-slate-500 font-bold text-sm inline-flex items-center justify-center gap-2 cursor-not-allowed"
+                >
+                  <span>Phòng {room.roomCode} đã có người đặt cọc</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onBrowseAvailableNearArea}
+                  className="w-full h-12 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white font-bold text-sm inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+                >
+                  <span>Xem các phòng trống gần đây</span>
+                </button>
+
+                <p className="text-xs text-[#64748B] text-center leading-relaxed">
+                  Hệ thống tự động gợi ý các phòng <strong>Còn trống</strong> tương tự gần{' '}
+                  {room.landmarkShortName} ngay bên dưới.
+                </p>
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
+
+      {/* Similar Available Rooms */}
+      {similarAvailableRooms.length > 0 && (
+        <section id="similar-rooms" className="mt-12 pt-8 border-t border-[#E2E8F0]">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-5">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-[#16A34A]">
+                Đang sẵn sàng cho thuê
+              </span>
+              <h2 className="mt-1 text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight">
+                Phòng trống tương tự gần khu vực này
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              onClick={onBrowseAvailableNearArea}
+              className="text-sm font-semibold text-[#0F766E] hover:underline cursor-pointer self-start sm:self-auto"
+            >
+              Xem tất cả phòng trống gần {room.landmarkShortName} &rarr;
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {similarAvailableRooms.map((sim) => (
+              <RoomCard
+                key={sim.roomId}
+                room={sim}
+                onOpenDetail={onOpenDetail}
+                onQuickZalo={(r) => onQuickZalo(r)}
+                onToggleSave={onToggleSave}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Photo Lightbox */}
+      {lightboxIdx !== null && (
+        <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xs flex flex-col items-center justify-center p-4">
+          <div className="w-full max-w-4xl flex items-center justify-between text-white mb-3">
+            <div className="text-sm font-semibold">
+              {room.roomCode} — {images[lightboxIdx]?.caption || room.title} · Ảnh {lightboxIdx + 1}/
+              {images.length}
+            </div>
+            <button
+              type="button"
+              onClick={() => setLightboxIdx(null)}
+              className="p-2 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
+              aria-label="Đóng thư viện ảnh"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div className="relative w-full max-w-4xl aspect-[16/10] bg-black rounded-2xl overflow-hidden flex items-center justify-center">
+            <img
+              src={images[lightboxIdx]?.imageUrl}
+              alt={images[lightboxIdx]?.caption || room.title}
+              className="max-h-full max-w-full object-contain"
+            />
+            {images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLightboxIdx((prev) => ((prev ?? 0) - 1 + images.length) % images.length)
+                  }
+                  className="absolute left-3 p-2.5 rounded-full bg-black/50 hover:bg-black/75 text-white cursor-pointer"
+                  aria-label="Ảnh trước"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLightboxIdx((prev) => ((prev ?? 0) + 1) % images.length)}
+                  className="absolute right-3 p-2.5 rounded-full bg-black/50 hover:bg-black/75 text-white cursor-pointer"
+                  aria-label="Ảnh tiếp theo"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </>
+            )}
+          </div>
+
+          <div className="mt-3 flex gap-2 overflow-x-auto max-w-4xl py-1">
+            {images.map((img, idx) => (
+              <button
+                key={img.imageId || idx}
+                type="button"
+                onClick={() => setLightboxIdx(idx)}
+                className={`w-20 h-14 rounded-lg overflow-hidden border-2 shrink-0 cursor-pointer ${
+                  idx === lightboxIdx ? 'border-[#14B8A6]' : 'border-transparent opacity-60 hover:opacity-100'
+                }`}
+              >
+                <img src={img.imageUrl} alt="" className="w-full h-full object-cover" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Report Modal */}
+      {reportOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl w-full max-w-md p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base font-extrabold text-[#0F172A]">
+                Báo cáo thông tin phòng {room.roomCode}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setReportOpen(false)}
+                className="p-1 rounded-lg hover:bg-slate-100 text-[#64748B] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {reportSent ? (
+              <div className="py-6 text-center text-sm font-bold text-[#16A34A]">
+                ✓ Đã gửi phản ánh tới Admin Nexus. Cảm ơn bạn đã giúp dữ liệu luôn chính xác!
+              </div>
+            ) : (
+              <form onSubmit={handleSubmitReport} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#334155] mb-1">Lý do</label>
+                  <select
+                    value={reportReason}
+                    onChange={(e) => setReportReason(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm bg-white"
+                  >
+                    <option value="Phòng đã cho thuê / hết phòng">Phòng đã cho thuê / hết phòng</option>
+                    <option value="Giá điện nước thực tế không đúng">
+                      Giá điện nước thực tế không đúng
+                    </option>
+                    <option value="Không liên hệ được Zalo chủ trọ">
+                      Không liên hệ được Zalo chủ trọ
+                    </option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#334155] mb-1">
+                    Ghi chú thêm
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={reportDetails}
+                    onChange={(e) => setReportDetails(e.target.value)}
+                    placeholder="VD: Mình vừa gọi nhưng chủ báo phòng vừa có bạn cọc..."
+                    className="w-full p-3 rounded-lg border border-[#E2E8F0] text-sm resize-none"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setReportOpen(false)}
+                    className="h-9 px-4 rounded-lg border border-[#E2E8F0] text-xs font-semibold text-[#475569] cursor-pointer"
+                  >
+                    Đóng
+                  </button>
+                  <button
+                    type="submit"
+                    className="h-9 px-4 rounded-lg bg-[#DC2626] text-white text-xs font-bold cursor-pointer"
+                  >
+                    Gửi báo cáo
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

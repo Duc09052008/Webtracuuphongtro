@@ -1,0 +1,265 @@
+import {
+  Bookmark,
+  Building2,
+  ChevronDown,
+  LogIn,
+  LogOut,
+  MapPin,
+  Search,
+  ShieldAlert,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import type { AuthUser, Ward } from '../types';
+import { NexusLogo } from './Icons';
+
+interface NavbarProps {
+  currentUser: AuthUser | null;
+  wards: Ward[];
+  selectedWardId: number | null;
+  searchQuery: string;
+  onSelectWard: (wardId: number | null) => void;
+  onSearchSubmit: (query: string) => void;
+  onNavigateHome: () => void;
+  onNavigateDirectory: () => void;
+  onNavigateSaved: () => void;
+  onNavigateLandlord: () => void;
+  onNavigateAdmin: () => void;
+  onNavigateLogin: () => void;
+  onNavigateRegister: () => void;
+  onLogout: () => void;
+}
+
+export function Navbar({
+  currentUser,
+  wards,
+  selectedWardId,
+  searchQuery,
+  onSelectWard,
+  onSearchSubmit,
+  onNavigateHome,
+  onNavigateDirectory,
+  onNavigateSaved,
+  onNavigateLandlord,
+  onNavigateAdmin,
+  onNavigateLogin,
+  onNavigateRegister,
+  onLogout,
+}: NavbarProps) {
+  const [localSearch, setLocalSearch] = useState(searchQuery);
+  const [areaOpen, setAreaOpen] = useState(false);
+
+  useEffect(() => {
+    setLocalSearch(searchQuery);
+  }, [searchQuery]);
+
+  const activeWardName =
+    wards.find((w) => w.wardId === selectedWardId)?.name ?? 'Biên Hòa – Vĩnh Cửu';
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    onSearchSubmit(localSearch.trim());
+  };
+
+  const roleBadgeLabel =
+    currentUser?.role === 'ADMIN'
+      ? 'Quản trị viên'
+      : currentUser?.role === 'LANDLORD'
+      ? 'Chủ trọ'
+      : 'Khách thuê';
+
+  return (
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E2E8F0]">
+      <div className="max-w-[1200px] mx-auto px-4 lg:px-6 h-[70px] flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onNavigateHome}
+          className="flex items-center gap-2.5 text-left group shrink-0 cursor-pointer"
+        >
+          <NexusLogo size={38} />
+          <div className="leading-tight">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[19px] font-extrabold tracking-tight text-[#0F172A] group-hover:text-[#0F766E] transition-colors">
+                Nexus
+              </span>
+              <span className="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1]">
+                Xác thực
+              </span>
+            </div>
+            <p className="hidden md:block text-[11px] text-[#64748B] font-medium">
+              Tìm trọ khu vực &amp; Kết nối Zalo
+            </p>
+          </div>
+        </button>
+
+        <div className="relative hidden lg:block shrink-0">
+          <button
+            type="button"
+            onClick={() => setAreaOpen((prev) => !prev)}
+            className="flex items-center gap-2 h-10 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-white hover:border-[#0F766E]/40 text-sm font-medium text-[#1E293B] transition-colors cursor-pointer"
+          >
+            <MapPin className="w-4 h-4 text-[#0F766E] shrink-0" />
+            <span className="max-w-[165px] truncate">{activeWardName}</span>
+            <ChevronDown className="w-4 h-4 text-[#64748B]" />
+          </button>
+
+          {areaOpen && (
+            <>
+              <div className="fixed inset-0 z-30" onClick={() => setAreaOpen(false)} />
+              <div className="absolute left-0 mt-2 w-64 rounded-xl bg-white border border-[#E2E8F0] shadow-xl py-1.5 z-40">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectWard(null);
+                    setAreaOpen(false);
+                    onNavigateDirectory();
+                  }}
+                  className={`w-full px-3.5 py-2 text-left text-sm flex items-center justify-between hover:bg-[#F8FAFC] cursor-pointer ${
+                    selectedWardId === null
+                      ? 'text-[#0F766E] font-semibold bg-[#F0FDFA]'
+                      : 'text-[#334155]'
+                  }`}
+                >
+                  <span>Toàn khu vực Biên Hòa – Vĩnh Cửu</span>
+                </button>
+                <div className="my-1 border-t border-[#E2E8F0]" />
+                {wards.map((ward) => (
+                  <button
+                    key={ward.wardId}
+                    type="button"
+                    onClick={() => {
+                      onSelectWard(ward.wardId);
+                      setAreaOpen(false);
+                      onNavigateDirectory();
+                    }}
+                    className={`w-full px-3.5 py-2 text-left text-sm flex items-center justify-between hover:bg-[#F8FAFC] cursor-pointer ${
+                      selectedWardId === ward.wardId
+                        ? 'text-[#0F766E] font-semibold bg-[#F0FDFA]'
+                        : 'text-[#334155]'
+                    }`}
+                  >
+                    <div>
+                      <div>{ward.name}</div>
+                      <div className="text-[11px] text-[#94A3B8]">{ward.district}</div>
+                    </div>
+                    <span className="text-xs font-semibold text-[#16A34A] bg-[#DCFCE7] px-2 py-0.5 rounded-full">
+                      {ward.availableCount} trống
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex-1 max-w-[380px]">
+          <div className="relative flex items-center">
+            <Search className="w-4 h-4 text-[#64748B] absolute left-3 pointer-events-none" />
+            <input
+              type="text"
+              value={localSearch}
+              onChange={(e) => setLocalSearch(e.target.value)}
+              placeholder="Mã phòng #P102 hoặc tên trường, KCN..."
+              className="w-full h-10 pl-9 pr-16 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15 outline-none text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-all"
+            />
+            {localSearch && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLocalSearch('');
+                  onSearchSubmit('');
+                }}
+                aria-label="Xóa tìm kiếm"
+                className="absolute right-13 p-1 text-[#94A3B8] hover:text-[#334155] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <button
+              type="submit"
+              className="absolute right-1.5 h-7 px-2.5 rounded-md bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Tìm
+            </button>
+          </div>
+        </form>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {!currentUser ? (
+            <>
+              <button
+                type="button"
+                onClick={onNavigateLogin}
+                className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-lg border border-[#0F766E] text-[#0F766E] hover:bg-[#F0FDFA] text-sm font-semibold transition-colors cursor-pointer"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Đăng nhập</span>
+              </button>
+              <button
+                type="button"
+                onClick={onNavigateRegister}
+                className="hidden sm:inline-flex items-center gap-1.5 h-10 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-semibold transition-colors cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Đăng ký</span>
+              </button>
+            </>
+          ) : (
+            <>
+              {currentUser.role === 'CUSTOMER' && (
+                <button
+                  type="button"
+                  onClick={onNavigateSaved}
+                  className="inline-flex items-center gap-1.5 h-10 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] hover:bg-[#F0FDFA] text-sm font-semibold text-[#0F766E] transition-colors cursor-pointer"
+                >
+                  <Bookmark className="w-4 h-4" />
+                  <span className="hidden sm:inline">Tin đã lưu</span>
+                </button>
+              )}
+
+              {currentUser.role === 'LANDLORD' && (
+                <button
+                  type="button"
+                  onClick={onNavigateLandlord}
+                  className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  <Building2 className="w-4 h-4" />
+                  <span>Quản lý trọ</span>
+                </button>
+              )}
+
+              {currentUser.role === 'ADMIN' && (
+                <button
+                  type="button"
+                  onClick={onNavigateAdmin}
+                  className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  <ShieldAlert className="w-4 h-4 text-[#14B8A6]" />
+                  <span>Quản trị hệ thống</span>
+                </button>
+              )}
+
+              <div className="hidden md:flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div className="leading-tight max-w-[130px]">
+                  <div className="text-xs font-bold text-[#0F172A] truncate">
+                    {currentUser.fullName}
+                  </div>
+                  <div className="text-[10px] font-semibold text-[#0F766E]">{roleBadgeLabel}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  title="Đăng xuất"
+                  className="p-1.5 rounded-md hover:bg-red-50 text-[#64748B] hover:text-[#DC2626] transition-colors cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,14 @@
+# Node / Vite
+client/node_modules/
+client/dist/
+
+# .NET build outputs
+server/bin/
+server/obj/
+server/.vs/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+*.user
+*.suo

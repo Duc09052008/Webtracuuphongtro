@@ -1,0 +1,39 @@
+using System.Data;
+using Microsoft.Data.SqlClient;
+using NexusServer.Auth;
+using NexusServer.Endpoints;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+});
+
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
+});
+
+var connectionString = builder.Configuration.GetConnectionString("NexusDb")
+    ?? throw new InvalidOperationException("Connection string 'NexusDb' not found.");
+
+builder.Services.AddScoped<IDbConnection>(_ => new SqlConnection(connectionString));
+builder.Services.AddSingleton<SecurityService>();
+
+var app = builder.Build();
+
+app.UseCors();
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+app.MapAuthEndpoints();
+app.MapPublicEndpoints();
+app.MapCustomerEndpoints();
+app.MapLandlordEndpoints();
+app.MapAdminEndpoints();
+
+app.MapFallbackToFile("index.html");
+
+app.Run();

@@ -1,0 +1,353 @@
+import { staticApi } from './fallbackStore';
+import type {
+  AdminOverviewResponse,
+  ApprovalStatus,
+  AuthResponse,
+  AuthUser,
+  BootstrapData,
+  CustomerInquiryItem,
+  DirectoryFilters,
+  LandlordInquiry,
+  Room,
+  RoomDetailResponse,
+  RoomsListResponse,
+  RoomStatus,
+  RoomSummaryStats,
+  UpsertRoomPayload,
+} from './types';
+
+const TOKEN_STORAGE_KEY = 'nexus_auth_token';
+
+// Detects whether live .NET + SQL Server backend is reachable; falls back cleanly for GitHub Pages static hosting
+let useStaticFallback =
+  typeof window !== 'undefined' &&
+  (window.location.hostname.endsWith('github.io') ||
+    window.location.hostname.endsWith('pages.dev') ||
+    window.location.protocol === 'file:');
+
+export function isStaticFallbackMode(): boolean {
+  return useStaticFallback;
+}
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_STORAGE_KEY);
+}
+
+export function setStoredToken(token: string | null): void {
+  if (token) {
+    localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  } else {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
+export function resolveAssetUrl(url: string): string {
+  if (!url) return './images/rooms/room-set-1-main.png';
+  if (url.startsWith('/images/')) return `.${url}`;
+  return url;
+}
+
+function normalizeRoomAssets(room: Room): Room {
+  return {
+    ...room,
+    primaryImageUrl: resolveAssetUrl(room.primaryImageUrl),
+    images: (room.images ?? []).map((img) => ({
+      ...img,
+      imageUrl: resolveAssetUrl(img.imageUrl),
+    })),
+  };
+}
+
+async function requestJson<T>(url: string, init: RequestInit | undefined, fallbackFn: () => T): Promise<T> {
+  const token = getStoredToken();
+  if (useStaticFallback || staticApi.isStaticToken(token)) {
+    return fallbackFn();
+  }
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...((init?.headers as Record<string, string>) ?? {}),
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  try {
+    const res = await fetch(url, { ...init, headers });
+    const contentType = res.headers.get('content-type') || '';
+
+    // If static host returns 404 HTML instead of API JSON, switch gracefully to static fallback store
+    if (!contentType.includes('application/json')) {
+      if (res.status === 404 || res.status === 405 || res.ok) {
+        useStaticFallback = true;
+        return fallbackFn();
+      }
+    }
+
+    if (!res.ok) {
+      let message = `Lỗi máy chủ (${res.status})`;
+      try {
+        const errBody = await res.json();
+        if (errBody?.message) message = errBody.message;
+      } catch {
+        // ignore
+      }
+      throw new Error(message);
+    }
+
+    return (await res.json()) as T;
+  } catch (err) {
+    // Network error (e.g. backend offline / static deploy): fallback automatically
+    if (err instanceof TypeError) {
+      useStaticFallback = true;
+      return fallbackFn();
+    }
+    throw err;
+  }
+}
+
+export function loginUser(identifier: string, password: string): Promise<AuthResponse> {
+  return requestJson<AuthResponse>(
+    '/api/auth/login',
+    { method: 'POST', body: JSON.stringify({ identifier, password }) },
+    () => staticApi.login(identifier, password)
+  );
+}
+
+export function registerUser(payload: {
+  fullName: string;
+  email: string;
+  phone: string;
+  password: string;
+  role: 'CUSTOMER' | 'LANDLORD';
+  zaloPhone?: string;
+  quickPin?: string;
+}): Promise<AuthResponse> {
+  return requestJson<AuthResponse>(
+    '/api/auth/register',
+    { method: 'POST', body: JSON.stringify(payload) },
+    () => staticApi.register(payload)
+  );
+}
+
+export function fetchCurrentUser(): Promise<{ user: AuthUser }> {
+  return requestJson<{ user: AuthUser }>(
+    '/api/auth/me',
+    undefined,
+    () => staticApi.me(getStoredToken())
+  );
+}
+
+export function verifyQuickPin(pin: string): Promise<{ valid: boolean; message: string }> {
+  return requestJson(
+    '/api/auth/verify-pin',
+    { method: 'POST', body: JSON.stringify({ pin }) },
+    () => staticApi.verifyPin(getStoredToken(), pin)
+  );
+}
+
+export async function fetchBootstrap(): Promise<BootstrapData> {
+  const data = await requestJson<BootstrapData>(
+    '/api/bootstrap',
+    undefined,
+    () => staticApi.bootstrap(getStoredToken())
+  );
+  return {
+    ...data,
+    recentAvailableRooms: data.recentAvailableRooms.map(normalizeRoomAssets),
+  };
+}
+
+export async function fetchRooms(filters: Partial<DirectoryFilters>): Promise<RoomsListResponse> {
+  const params = new URLSearchParams();
+  if (filters.q) params.set('q', filters.q);
+  if (filters.onlyAvailable) params.set('onlyAvailable', 'true');
+  if (filters.wardIds && filters.wardIds.length > 0) params.set('wardIds', filters.wardIds.join(','));
+  if (filters.landmarkId) params.set('landmarkId', String(filters.landmarkId));
+  if (filters.maxDistance) params.set('maxDistance', String(filters.maxDistance));
+  if (filters.priceRanges && filters.priceRanges.length > 0) params.set('priceRanges', filters.priceRanges.join(','));
+  if (filters.amenityCodes && filters.amenityCodes.length > 0) params.set('amenityCodes', filters.amenityCodes.join(','));
+  if (filters.categoryTag) params.set('categoryTag', filters.categoryTag);
+  if (filters.sort) params.set('sort', filters.sort);
+
+  const qs = params.toString();
+  const res = await requestJson<RoomsListResponse>(
+    `/api/rooms${qs ? `?${qs}` : ''}`,
+    undefined,
+    () => staticApi.rooms(filters, getStoredToken())
+  );
+  return {
+    ...res,
+    items: res.items.map(normalizeRoomAssets),
+  };
+}
+
+export async function fetchRoomDetail(codeOrId: string): Promise<RoomDetailResponse> {
+  const res = await requestJson<RoomDetailResponse>(
+    `/api/rooms/${encodeURIComponent(codeOrId)}`,
+    undefined,
+    () => staticApi.roomDetail(codeOrId, getStoredToken())
+  );
+  return {
+    room: normalizeRoomAssets(res.room),
+    similarAvailableRooms: res.similarAvailableRooms.map(normalizeRoomAssets),
+  };
+}
+
+export function logZaloInquiry(
+  roomId: number,
+  estimatedMonthlyTotal?: number,
+  channel = 'ZALO_WEB'
+): Promise<{ logged: boolean }> {
+  return requestJson(
+    `/api/rooms/${roomId}/inquiries`,
+    { method: 'POST', body: JSON.stringify({ estimatedMonthlyTotal, channel }) },
+    () => staticApi.logInquiry(roomId, estimatedMonthlyTotal, channel, getStoredToken())
+  );
+}
+
+export function reportRoom(
+  roomId: number,
+  reason: string,
+  details?: string
+): Promise<{ reported: boolean; message: string }> {
+  return requestJson(
+    `/api/rooms/${roomId}/reports`,
+    { method: 'POST', body: JSON.stringify({ reason, details }) },
+    () => staticApi.reportRoom(roomId, reason, details, getStoredToken())
+  );
+}
+
+export async function fetchSavedRooms(): Promise<{ items: Room[] }> {
+  const res = await requestJson<{ items: Room[] }>(
+    '/api/customer/saved',
+    undefined,
+    () => staticApi.savedRooms(getStoredToken())
+  );
+  return { items: res.items.map(normalizeRoomAssets) };
+}
+
+export function saveRoom(roomId: number): Promise<{ saved: boolean }> {
+  return requestJson(
+    `/api/customer/saved/${roomId}`,
+    { method: 'POST' },
+    () => staticApi.toggleSave(roomId, true, getStoredToken())
+  );
+}
+
+export function unsaveRoom(roomId: number): Promise<{ saved: boolean }> {
+  return requestJson(
+    `/api/customer/saved/${roomId}`,
+    { method: 'DELETE' },
+    () => staticApi.toggleSave(roomId, false, getStoredToken())
+  );
+}
+
+export function fetchCustomerInquiries(): Promise<{ items: CustomerInquiryItem[] }> {
+  return requestJson(
+    '/api/customer/inquiries',
+    undefined,
+    () => staticApi.customerInquiries(getStoredToken())
+  );
+}
+
+export async function fetchLandlordRooms(): Promise<{
+  items: Room[];
+  summary: RoomSummaryStats;
+  recentInquiries: LandlordInquiry[];
+}> {
+  const res = await requestJson<{ items: Room[]; summary: RoomSummaryStats; recentInquiries: LandlordInquiry[] }>(
+    '/api/landlord/rooms',
+    undefined,
+    () => staticApi.landlordRooms(getStoredToken())
+  );
+  return { ...res, items: res.items.map(normalizeRoomAssets) };
+}
+
+export async function toggleLandlordRoomStatus(
+  roomId: number,
+  status: RoomStatus,
+  note?: string
+): Promise<{ room: Room; summary: RoomSummaryStats }> {
+  const res = await requestJson<{ room: Room; summary: RoomSummaryStats }>(
+    `/api/landlord/rooms/${roomId}/status`,
+    { method: 'PATCH', body: JSON.stringify({ status, note }) },
+    () => staticApi.toggleLandlordStatus(roomId, status, note, getStoredToken())
+  );
+  return { ...res, room: normalizeRoomAssets(res.room) };
+}
+
+export async function createLandlordRoom(
+  payload: UpsertRoomPayload
+): Promise<{ room: Room; summary: RoomSummaryStats }> {
+  const res = await requestJson<{ room: Room; summary: RoomSummaryStats }>(
+    '/api/landlord/rooms',
+    { method: 'POST', body: JSON.stringify(payload) },
+    () => staticApi.upsertLandlordRoom(payload, undefined, getStoredToken())
+  );
+  return { ...res, room: normalizeRoomAssets(res.room) };
+}
+
+export async function updateLandlordRoom(
+  roomId: number,
+  payload: UpsertRoomPayload
+): Promise<{ room: Room; summary: RoomSummaryStats }> {
+  const res = await requestJson<{ room: Room; summary: RoomSummaryStats }>(
+    `/api/landlord/rooms/${roomId}`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    () => staticApi.upsertLandlordRoom(payload, roomId, getStoredToken())
+  );
+  return { ...res, room: normalizeRoomAssets(res.room) };
+}
+
+export function deleteLandlordRoom(
+  roomId: number
+): Promise<{ deleted: boolean; summary: RoomSummaryStats }> {
+  return requestJson(
+    `/api/landlord/rooms/${roomId}`,
+    { method: 'DELETE' },
+    () => staticApi.deleteLandlordRoom(roomId, getStoredToken())
+  );
+}
+
+export async function fetchAdminOverview(): Promise<AdminOverviewResponse> {
+  const res = await requestJson<AdminOverviewResponse>(
+    '/api/admin/overview',
+    undefined,
+    () => staticApi.adminOverview(getStoredToken())
+  );
+  return { ...res, rooms: res.rooms.map(normalizeRoomAssets) };
+}
+
+export function updateRoomApproval(
+  roomId: number,
+  approvalStatus: ApprovalStatus
+): Promise<{ roomId: number; approvalStatus: ApprovalStatus }> {
+  return requestJson(
+    `/api/admin/rooms/${roomId}/approval`,
+    { method: 'PATCH', body: JSON.stringify({ approvalStatus }) },
+    () => staticApi.updateApproval(roomId, approvalStatus, getStoredToken())
+  );
+}
+
+export function updateUserStatus(
+  userId: number,
+  payload: { isActive?: boolean; isVerified?: boolean }
+): Promise<{ updated: boolean }> {
+  return requestJson(
+    `/api/admin/users/${userId}/status`,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    () => staticApi.updateUserStatus(userId, payload, getStoredToken())
+  );
+}
+
+export function resolveReport(
+  reportId: number,
+  reportStatus: 'OPEN' | 'RESOLVED'
+): Promise<{ reportId: number; reportStatus: string }> {
+  return requestJson(
+    `/api/admin/reports/${reportId}`,
+    { method: 'PATCH', body: JSON.stringify({ reportStatus }) },
+    () => staticApi.resolveReport(reportId, reportStatus, getStoredToken())
+  );
+}

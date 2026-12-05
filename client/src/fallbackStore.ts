@@ -1,0 +1,807 @@
+import type {
+  AdminOverviewResponse,
+  ApprovalStatus,
+  AuthResponse,
+  AuthUser,
+  BootstrapData,
+  CustomerInquiryItem,
+  DirectoryFilters,
+  LandlordInquiry,
+  Room,
+  RoomDetailResponse,
+  RoomsListResponse,
+  RoomStatus,
+  RoomSummaryStats,
+  UpsertRoomPayload,
+  UserRole,
+  Ward,
+  Landmark,
+  Amenity,
+} from './types';
+
+const STORAGE_KEY = 'nexus_static_db_v2';
+const TOKEN_PREFIX = 'nexus-static-token:';
+
+interface StoredUser extends AuthUser {
+  password: string;
+  quickPin?: string | null;
+}
+
+interface StoredReport {
+  reportId: number;
+  roomId: number;
+  roomCode: string;
+  roomTitle: string;
+  reason: string;
+  details?: string | null;
+  reportStatus: 'OPEN' | 'RESOLVED';
+  createdAt: string;
+  reporterName: string;
+}
+
+interface StoredLog {
+  logId: number;
+  roomId: number;
+  roomCode: string;
+  oldStatus: string;
+  newStatus: string;
+  changedAt: string;
+  note?: string | null;
+  actorName: string;
+}
+
+interface StoredInquiry {
+  inquiryId: number;
+  roomId: number;
+  customerUserId?: number | null;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  estimatedMonthlyTotal?: number | null;
+  channel: string;
+  createdAt: string;
+}
+
+interface StaticDbState {
+  users: StoredUser[];
+  wards: Ward[];
+  landmarks: Landmark[];
+  amenities: Amenity[];
+  rooms: Room[];
+  savedByUser: Record<number, number[]>;
+  inquiries: StoredInquiry[];
+  reports: StoredReport[];
+  logs: StoredLog[];
+}
+
+function ago(minutes: number): string {
+  return new Date(Date.now() - minutes * 60_000).toISOString();
+}
+
+function makeRoomImages(roomId: number): Room['images'] {
+  const setNum = ((roomId - 1) % 4) + 1;
+  return [
+    { imageId: roomId * 10 + 1, roomId, imageUrl: `./images/rooms/room-set-${setNum}-main.png`, caption: 'Không gian chính phòng trọ thoáng sáng', isPrimary: true, sortOrder: 1 },
+    { imageId: roomId * 10 + 2, roomId, imageUrl: `./images/rooms/room-set-${setNum}-loft.png`, caption: 'Khu vực gác lửng & bàn làm việc', isPrimary: false, sortOrder: 2 },
+    { imageId: roomId * 10 + 3, roomId, imageUrl: `./images/rooms/room-set-${setNum}-kitchen.png`, caption: 'Kệ bếp nấu ăn sạch sẽ', isPrimary: false, sortOrder: 3 },
+    { imageId: roomId * 10 + 4, roomId, imageUrl: './images/rooms/room-common-wc.png', caption: 'Nhà vệ sinh khép kín sạch sẽ', isPrimary: false, sortOrder: 4 },
+    { imageId: roomId * 10 + 5, roomId, imageUrl: './images/rooms/room-common-hall.png', caption: 'Hành lang & khóa vân tay an ninh', isPrimary: false, sortOrder: 5 },
+    { imageId: roomId * 10 + 6, roomId, imageUrl: './images/rooms/room-common-parking.png', caption: 'Khu vực để xe có mái che & camera', isPrimary: false, sortOrder: 6 },
+  ];
+}
+
+function createInitialDb(): StaticDbState {
+  const wards: Ward[] = [
+    { wardId: 1, name: 'P. Bửu Long', district: 'TP. Biên Hòa', isFilterFeatured: true, sortOrder: 1, roomCount: 0, availableCount: 0 },
+    { wardId: 2, name: 'P. Tân Phong', district: 'TP. Biên Hòa', isFilterFeatured: true, sortOrder: 2, roomCount: 0, availableCount: 0 },
+    { wardId: 3, name: 'P. Long Bình', district: 'TP. Biên Hòa', isFilterFeatured: true, sortOrder: 3, roomCount: 0, availableCount: 0 },
+    { wardId: 4, name: 'Xã Thạnh Phú', district: 'H. Vĩnh Cửu', isFilterFeatured: true, sortOrder: 4, roomCount: 0, availableCount: 0 },
+    { wardId: 5, name: 'P. An Bình', district: 'TP. Biên Hòa', isFilterFeatured: false, sortOrder: 5, roomCount: 0, availableCount: 0 },
+    { wardId: 6, name: 'P. Tam Hiệp', district: 'TP. Biên Hòa', isFilterFeatured: false, sortOrder: 6, roomCount: 0, availableCount: 0 },
+  ];
+
+  const landmarks: Landmark[] = [
+    { landmarkId: 1, slug: 'dh-lac-hong', name: 'ĐH Lạc Hồng CS 1 & 2', shortName: 'ĐH Lạc Hồng', subtitle: 'P. Bửu Long • Đi bộ đến cổng trường', category: 'UNIVERSITY', iconName: 'GraduationCap', wardId: 1, wardName: 'P. Bửu Long', totalCount: 0, availableCount: 0 },
+    { landmarkId: 2, slug: 'dh-dong-nai', name: 'ĐH Đồng Nai', shortName: 'ĐH Đồng Nai', subtitle: 'P. Tân Phong • Trung tâm Biên Hòa', category: 'UNIVERSITY', iconName: 'BookOpen', wardId: 2, wardName: 'P. Tân Phong', totalCount: 0, availableCount: 0 },
+    { landmarkId: 3, slug: 'kcn-amata', name: 'KCN Amata', shortName: 'KCN Amata', subtitle: 'P. Long Bình • Bán kính dưới 2km', category: 'INDUSTRIAL_ZONE', iconName: 'Factory', wardId: 3, wardName: 'P. Long Bình', totalCount: 0, availableCount: 0 },
+    { landmarkId: 4, slug: 'kcn-bien-hoa-2', name: 'KCN Biên Hòa 2', shortName: 'KCN Biên Hòa 2', subtitle: 'P. An Bình • Gần Ngã tư Vũng Tàu', category: 'INDUSTRIAL_ZONE', iconName: 'Building2', wardId: 5, wardName: 'P. An Bình', totalCount: 0, availableCount: 0 },
+    { landmarkId: 5, slug: 'thanh-phu-vinh-cuu', name: 'Khu vực Thạnh Phú – Vĩnh Cửu', shortName: 'Thạnh Phú – Vĩnh Cửu', subtitle: 'Xã Thạnh Phú • Gần KCN Thạnh Phú', category: 'AREA', iconName: 'MapPin', wardId: 4, wardName: 'Xã Thạnh Phú', totalCount: 0, availableCount: 0 },
+  ];
+
+  const amenities: Amenity[] = [
+    { amenityId: 1, code: 'FREE_HOURS', label: 'Giờ giấc tự do', iconName: 'Clock', isFilterable: true, sortOrder: 1 },
+    { amenityId: 2, code: 'PRIVATE_ENTRANCE', label: 'Lối đi riêng', iconName: 'DoorOpen', isFilterable: true, sortOrder: 2 },
+    { amenityId: 3, code: 'EN_SUITE_WC', label: 'WC khép kín', iconName: 'Bath', isFilterable: true, sortOrder: 3 },
+    { amenityId: 4, code: 'PARKING', label: 'Chỗ để xe', iconName: 'Bike', isFilterable: true, sortOrder: 4 },
+    { amenityId: 5, code: 'FINGERPRINT_LOCK', label: 'Khóa vân tay', iconName: 'Fingerprint', isFilterable: false, sortOrder: 5 },
+    { amenityId: 6, code: 'HIGH_SPEED_WIFI', label: 'Wi-Fi tốc độ cao', iconName: 'Wifi', isFilterable: false, sortOrder: 6 },
+    { amenityId: 7, code: 'SECURITY_CAM_247', label: 'Camera an ninh 24/7', iconName: 'Cctv', isFilterable: false, sortOrder: 7 },
+    { amenityId: 8, code: 'MEZZANINE', label: 'Có gác lửng', iconName: 'Layers', isFilterable: false, sortOrder: 8 },
+  ];
+
+  const users: StoredUser[] = [
+    { userId: 1, fullName: 'Nguyễn Văn An', email: 'khach@nexus.vn', phone: '0911223344', password: 'Nexus@123', role: 'CUSTOMER', zaloPhone: '0911223344', isVerified: true, isActive: true, hasQuickPin: false },
+    { userId: 2, fullName: 'Trần Thị Lan Anh', email: 'chutro.amata@nexus.vn', phone: '0963159660', password: 'Nexus@123', role: 'LANDLORD', zaloPhone: '0963159660', quickPin: '2026', isVerified: true, isActive: true, hasQuickPin: true },
+    { userId: 3, fullName: 'Cô Lan - Nhà trọ Bửu Long', email: 'chutro.buulong@nexus.vn', phone: '0909445566', password: 'Nexus@123', role: 'LANDLORD', zaloPhone: '0909445566', quickPin: '1234', isVerified: true, isActive: true, hasQuickPin: true },
+    { userId: 4, fullName: 'Trần Nguyễn Thanh Đức', email: 'admin@nexus.vn', phone: '0901002026', password: 'Admin@2026', role: 'ADMIN', zaloPhone: '0901002026', quickPin: '2026', isVerified: true, isActive: true, hasQuickPin: true },
+  ];
+
+  const seedSpecs: {
+    code: string; ownerId: number; title: string; address: string; wardId: number; landmarkId: number;
+    dist: number; secDist: string; price: number; elec: number; water: number; waterType: 'PER_CUBIC' | 'PER_PERSON';
+    wifi: number; garbage: number; parking: number; deposit: number; notice: number; sqm: number;
+    status: RoomStatus; approval: ApprovalStatus; desc: string; minsAgo: number; amCodes: string[];
+  }[] = [
+    { code: '#P101', ownerId: 3, title: 'Phòng trọ mới sơn sửa sạch sẽ, đi bộ 5 phút tới ĐH Lạc Hồng CS1', address: 'Số 24/8 Huỳnh Văn Nghệ, P. Bửu Long, TP. Biên Hòa', wardId: 1, landmarkId: 1, dist: 450, secDist: 'ĐH Đồng Nai 4.2km', price: 1650000, elec: 3500, water: 15000, waterType: 'PER_CUBIC', wifi: 50000, garbage: 30000, parking: 0, deposit: 1650000, notice: 30, sqm: 18, status: 'AVAILABLE', approval: 'APPROVED', desc: 'Phòng nằm trong khu dân cư yên tĩnh gần ĐH Lạc Hồng Cơ sở 1, phù hợp sinh viên cần không gian học tập. Có cửa sổ thoáng đón nắng sáng, khu phơi đồ riêng có mái che.', minsAgo: 8, amCodes: ['FREE_HOURS', 'PRIVATE_ENTRANCE', 'EN_SUITE_WC', 'PARKING', 'HIGH_SPEED_WIFI', 'SECURITY_CAM_247'] },
+    { code: '#P102', ownerId: 2, title: 'Phòng trọ gác lửng thoáng mát, giờ giấc tự do gần KCN Amata', address: 'Hẻm 118 Đồng Khởi nối dài, P. Long Bình, TP. Biên Hòa', wardId: 3, landmarkId: 3, dist: 800, secDist: 'ĐH Lạc Hồng 2.5km', price: 1800000, elec: 3500, water: 15000, waterType: 'PER_CUBIC', wifi: 50000, garbage: 30000, parking: 0, deposit: 1800000, notice: 30, sqm: 20, status: 'AVAILABLE', approval: 'APPROVED', desc: 'Phòng trọ thiết kế gác lửng cao ráo 1.7m, tối ưu diện tích sinh hoạt cho 1–2 người hoặc công nhân đi làm ca tại KCN Amata. Lối đi riêng tách biệt, khóa vân tay và camera an ninh 24/7.', minsAgo: 15, amCodes: ['FREE_HOURS', 'PRIVATE_ENTRANCE', 'EN_SUITE_WC', 'PARKING', 'FINGERPRINT_LOCK', 'HIGH_SPEED_WIFI', 'SECURITY_CAM_247', 'MEZZANINE'] },
+    { code: '#P103', ownerId: 2, title: 'Phòng mini có ban công thoáng mát, hẻm an ninh P. Tân Phong', address: 'KP 4, Nguyễn Ái Quốc, P. Tân Phong, TP. Biên Hòa', wardId: 2, landmarkId: 2, dist: 700, secDist: 'KCN Amata 3.1km', price: 2100000, elec: 3800, water: 100000, waterType: 'PER_PERSON', wifi: 60000, garbage: 30000, parking: 50000, deposit: 2100000, notice: 30, sqm: 22, status: 'BOOKED', approval: 'APPROVED', desc: 'Phòng có ban công riêng hướng gió, gần chợ Tân Phong và trạm xe buýt.', minsAgo: 180, amCodes: ['FREE_HOURS', 'EN_SUITE_WC', 'PARKING', 'HIGH_SPEED_WIFI', 'SECURITY_CAM_247'] },
+    { code: '#P104', ownerId: 2, title: 'Phòng trọ gác đúc kiên cố, hẻm xe hơi an ninh sát cổng KCN Amata', address: 'Hẻm 92 Bùi Văn Hòa nhánh Amata, P. Long Bình, TP. Biên Hòa', wardId: 3, landmarkId: 3, dist: 650, secDist: 'KCN Biên Hòa 2 • 3.2km', price: 1900000, elec: 3500, water: 15000, waterType: 'PER_CUBIC', wifi: 50000, garbage: 30000, parking: 0, deposit: 1900000, notice: 30, sqm: 22, status: 'BOOKED', approval: 'APPROVED', desc: 'Phòng gác đúc bê tông chắc chắn, cách cổng KCN Amata chỉ 3 phút chạy xe.', minsAgo: 60, amCodes: ['FREE_HOURS', 'PRIVATE_ENTRANCE', 'EN_SUITE_WC', 'PARKING', 'FINGERPRINT_LOCK', 'MEZZANINE'] },
+    { code: '#P105', ownerId: 3, title: 'Phòng trọ sinh viên giá mềm, sát bên ĐH Đồng Nai giờ giấc tự do', address: 'Hẻm 45 Lê Quý Đôn, P. Tân Phong, TP. Biên Hòa', wardId: 2, landmarkId: 2, dist: 350, secDist: 'KCN Amata 3.4km', price: 1450000, elec: 3500, water: 80000, waterType: 'PER_PERSON', wifi: 40000, garbage: 20000, parking: 0, deposit: 1450000, notice: 15, sqm: 16.5, status: 'AVAILABLE', approval: 'APPROVED', desc: 'Phòng gọn gàng, sạch sẽ, tiết kiệm chi phí cho sinh viên, đi bộ 4 phút tới ĐH Đồng Nai.', minsAgo: 26, amCodes: ['FREE_HOURS', 'PRIVATE_ENTRANCE', 'EN_SUITE_WC', 'PARKING', 'HIGH_SPEED_WIFI'] },
+    { code: '#P106', ownerId: 2, title: 'Phòng gác lửng mới tinh, khóa vân tay gần ngã tư Amata', address: 'Tổ 14, KP 5, P. Long Bình, TP. Biên Hòa', wardId: 3, landmarkId: 3, dist: 950, secDist: 'KCN Biên Hòa 2 • 3km', price: 1850000, elec: 3500, water: 15000, waterType: 'PER_CUBIC', wifi: 50000, garbage: 30000, parking: 0, deposit: 1850000, notice: 30, sqm: 21, status: 'AVAILABLE', approval: 'APPROVED', desc: 'Dãy trọ mới sơn trắng sáng, có cửa sổ giếng trời, rất hợp công nhân KCN Amata.', minsAgo: 120, amCodes: ['FREE_HOURS', 'PRIVATE_ENTRANCE', 'EN_SUITE_WC', 'PARKING', 'FINGERPRINT_LOCK', 'MEZZANINE'] },
+    { code: '#P107', ownerId: 2, title: 'Phòng trọ rộng 24m² gần KCN Biên Hòa 2, đi Ngã tư Vũng Tàu', address: 'Đường Trần Quốc Toản, P. An Bình, TP. Biên Hòa', wardId: 5, landmarkId: 4, dist: 600, secDist: 'KCN Amata 3.5km', price: 2250000, elec: 3800, water: 16000, waterType: 'PER_CUBIC', wifi: 60000, garbage: 30000, parking: 50000, deposit: 2250000, notice: 30, sqm: 24, status: 'BOOKED', approval: 'APPROVED', desc: 'Phòng rộng cho gia đình nhỏ hoặc 2–3 người ở ghép, hẻm cao ráo không ngập.', minsAgo: 360, amCodes: ['FREE_HOURS', 'EN_SUITE_WC', 'PARKING', 'SECURITY_CAM_247'] },
+    { code: '#P108', ownerId: 2, title: 'Phòng trọ sạch thoáng có lối đi riêng, cách cổng Amata 1.1km', address: 'Hẻm 210 Xa lộ Hà Nội, P. Long Bình, TP. Biên Hòa', wardId: 3, landmarkId: 3, dist: 1100, secDist: 'ĐH Đồng Nai 2.9km', price: 1750000, elec: 3500, water: 14000, waterType: 'PER_CUBIC', wifi: 50000, garbage: 25000, parking: 0, deposit: 1750000, notice: 30, sqm: 19, status: 'AVAILABLE', approval: 'APPROVED', desc: 'Phòng tầng trệt mát mẻ, lối đi riêng không chung chủ, gần nhiều quán ăn bình dân.', minsAgo: 240, amCodes: ['FREE_HOURS', 'PRIVATE_ENTRANCE', 'EN_SUITE_WC', 'PARKING', 'FINGERPRINT_LOCK', 'HIGH_SPEED_WIFI'] },
+    { code: '#P109', ownerId: 3, title: 'Phòng trọ có gác gần KCN Thạnh Phú – Công ty Changshin', address: 'Ấp 2, DT768, Xã Thạnh Phú, H. Vĩnh Cửu', wardId: 4, landmarkId: 5, dist: 500, secDist: 'ĐH Lạc Hồng 6.8km', price: 1350000, elec: 3500, water: 80000, waterType: 'PER_PERSON', wifi: 40000, garbage: 20000, parking: 0, deposit: 1350000, notice: 15, sqm: 18, status: 'BOOKED', approval: 'APPROVED', desc: 'Phòng giá bình dân cho công nhân KCN Thạnh Phú, chỗ để xe trong nhà.', minsAgo: 540, amCodes: ['FREE_HOURS', 'EN_SUITE_WC', 'PARKING', 'MEZZANINE'] },
+    { code: '#P110', ownerId: 3, title: 'Phòng trọ cao cấp có máy lạnh, ban công gần ĐH Lạc Hồng CS2', address: 'Nguyễn Du nối dài, P. Bửu Long, TP. Biên Hòa', wardId: 1, landmarkId: 1, dist: 600, secDist: 'Văn miếu Trấn Biên 900m', price: 2500000, elec: 3800, water: 18000, waterType: 'PER_CUBIC', wifi: 70000, garbage: 30000, parking: 80000, deposit: 2500000, notice: 30, sqm: 25, status: 'BOOKED', approval: 'APPROVED', desc: 'Phòng rộng có sẵn máy lạnh inverter, tủ quần áo gỗ.', minsAgo: 1440, amCodes: ['FREE_HOURS', 'EN_SUITE_WC', 'PARKING', 'FINGERPRINT_LOCK', 'HIGH_SPEED_WIFI'] },
+    { code: '#P111', ownerId: 2, title: 'Phòng trọ giá rẻ cho công nhân đi làm ca tại KCN Biên Hòa 2', address: 'KP 1, P. An Bình, TP. Biên Hòa', wardId: 5, landmarkId: 4, dist: 850, secDist: 'Chợ An Bình 400m', price: 1400000, elec: 3500, water: 90000, waterType: 'PER_PERSON', wifi: 40000, garbage: 20000, parking: 0, deposit: 1400000, notice: 15, sqm: 16, status: 'BOOKED', approval: 'APPROVED', desc: 'Phòng thoáng, trần cao mát, giờ giấc tự do thẻ từ.', minsAgo: 1440, amCodes: ['FREE_HOURS', 'EN_SUITE_WC', 'PARKING'] },
+    { code: '#P112', ownerId: 3, title: 'Phòng trọ mới xây khu Thạnh Phú – Vĩnh Cửu, gần chợ chiều', address: 'Tổ 7, Ấp 1, Xã Thạnh Phú, H. Vĩnh Cửu', wardId: 4, landmarkId: 5, dist: 750, secDist: 'KCN Thạnh Phú 800m', price: 1400000, elec: 3500, water: 14000, waterType: 'PER_CUBIC', wifi: 50000, garbage: 20000, parking: 0, deposit: 1400000, notice: 30, sqm: 19.5, status: 'AVAILABLE', approval: 'APPROVED', desc: 'Dãy trọ mới thoáng gió, rất yên tĩnh sau giờ tan ca, có sẵn kệ bếp và bồn rửa chén.', minsAgo: 300, amCodes: ['FREE_HOURS', 'PRIVATE_ENTRANCE', 'EN_SUITE_WC', 'PARKING', 'FINGERPRINT_LOCK'] },
+    { code: '#P114', ownerId: 3, title: 'Phòng trọ 22m² gần ĐH Lạc Hồng CS2, có gác và khu bếp riêng', address: 'Hẻm 80 Huỳnh Văn Nghệ, P. Bửu Long, TP. Biên Hòa', wardId: 1, landmarkId: 1, dist: 850, secDist: 'Chợ Bửu Long 500m', price: 1950000, elec: 3500, water: 15000, waterType: 'PER_CUBIC', wifi: 50000, garbage: 30000, parking: 0, deposit: 1950000, notice: 30, sqm: 22, status: 'AVAILABLE', approval: 'APPROVED', desc: 'Phù hợp 2 bạn sinh viên ở ghép tiết kiệm chi phí, gác lửng rộng để được 2 nệm.', minsAgo: 420, amCodes: ['FREE_HOURS', 'PRIVATE_ENTRANCE', 'EN_SUITE_WC', 'PARKING', 'MEZZANINE'] },
+    { code: '#P115', ownerId: 2, title: 'Phòng trọ khép kín hẻm xe máy P. Tân Phong, gần siêu thị', address: 'Đồng Khởi, KP 6, P. Tân Phong, TP. Biên Hòa', wardId: 2, landmarkId: 2, dist: 1200, secDist: 'KCN Amata 2.6km', price: 1700000, elec: 3500, water: 15000, waterType: 'PER_CUBIC', wifi: 50000, garbage: 30000, parking: 0, deposit: 1700000, notice: 30, sqm: 18, status: 'BOOKED', approval: 'APPROVED', desc: 'Gần ngã tư Tân Phong, di chuyển thuận tiện trục Đồng Khởi.', minsAgo: 2880, amCodes: ['FREE_HOURS', 'EN_SUITE_WC', 'PARKING'] },
+    { code: '#P116', ownerId: 2, title: 'Phòng trọ tầng 1 thoáng sáng gần KCN Amata, lối đi riêng', address: 'Hẻm 312 Bùi Văn Hòa, P. Long Bình, TP. Biên Hòa', wardId: 3, landmarkId: 3, dist: 1400, secDist: 'Lotte Mart 2.2km', price: 1650000, elec: 3500, water: 15000, waterType: 'PER_CUBIC', wifi: 50000, garbage: 25000, parking: 0, deposit: 1650000, notice: 30, sqm: 18.5, status: 'BOOKED', approval: 'APPROVED', desc: 'Dãy trọ ít phòng, sạch sẽ, không chung chủ.', minsAgo: 2880, amCodes: ['FREE_HOURS', 'PRIVATE_ENTRANCE', 'EN_SUITE_WC', 'PARKING'] },
+    { code: '#P117', ownerId: 2, title: 'Phòng trọ có gác lửng & cửa sổ lớn gần KCN Biên Hòa 2', address: 'Hẻm 54 Lê Văn Duyệt, P. An Bình, TP. Biên Hòa', wardId: 5, landmarkId: 4, dist: 700, secDist: 'Ngã tư Vũng Tàu 1.1km', price: 2050000, elec: 3800, water: 15000, waterType: 'PER_CUBIC', wifi: 50000, garbage: 30000, parking: 0, deposit: 2050000, notice: 30, sqm: 21.5, status: 'AVAILABLE', approval: 'APPROVED', desc: 'Phòng mới sơn sửa, nhiều ánh sáng tự nhiên, thuận tiện làm việc tại KCN Biên Hòa 2.', minsAgo: 480, amCodes: ['FREE_HOURS', 'PRIVATE_ENTRANCE', 'EN_SUITE_WC', 'PARKING', 'MEZZANINE'] },
+    { code: '#P118', ownerId: 3, title: 'Phòng trọ sinh viên gọn gàng sát ĐH Đồng Nai cổng sau', address: 'Đường 30 Tháng 4 nhánh, P. Tân Phong, TP. Biên Hòa', wardId: 2, landmarkId: 2, dist: 400, secDist: 'Công viên Biên Hùng 1.5km', price: 1550000, elec: 3500, water: 90000, waterType: 'PER_PERSON', wifi: 50000, garbage: 20000, parking: 0, deposit: 1550000, notice: 15, sqm: 17, status: 'BOOKED', approval: 'APPROVED', desc: 'Vị trí đắc địa sát ĐH Đồng Nai, nhiều quán cơm sinh viên.', minsAgo: 4320, amCodes: ['FREE_HOURS', 'EN_SUITE_WC', 'PARKING'] },
+    { code: '#P119', ownerId: 3, title: 'Phòng trọ rộng rãi khu Thạnh Phú – Vĩnh Cửu cho gia đình nhỏ', address: 'Ấp 3, DT768, Xã Thạnh Phú, H. Vĩnh Cửu', wardId: 4, landmarkId: 5, dist: 1300, secDist: 'KCN Thạnh Phú 1.2km', price: 1750000, elec: 3500, water: 14000, waterType: 'PER_CUBIC', wifi: 50000, garbage: 25000, parking: 0, deposit: 1750000, notice: 30, sqm: 24, status: 'BOOKED', approval: 'APPROVED', desc: 'Không gian 24m² rộng rãi, có sân chung thoáng mát.', minsAgo: 4320, amCodes: ['FREE_HOURS', 'EN_SUITE_WC', 'PARKING'] },
+    { code: '#P120', ownerId: 3, title: 'Phòng trọ cao ráo, cửa sổ trời thoáng mát gần ĐH Lạc Hồng CS1', address: 'Hẻm 19 Huỳnh Văn Nghệ, P. Bửu Long, TP. Biên Hòa', wardId: 1, landmarkId: 1, dist: 550, secDist: 'KDL Bửu Long 1km', price: 1850000, elec: 3500, water: 15000, waterType: 'PER_CUBIC', wifi: 50000, garbage: 30000, parking: 0, deposit: 1850000, notice: 30, sqm: 20, status: 'AVAILABLE', approval: 'APPROVED', desc: 'Phòng thiết kế hiện đại, bàn học gắn tường tiện lợi cho sinh viên.', minsAgo: 660, amCodes: ['FREE_HOURS', 'PRIVATE_ENTRANCE', 'EN_SUITE_WC', 'PARKING', 'FINGERPRINT_LOCK'] },
+    { code: '#P121', ownerId: 2, title: 'Phòng trọ mới sơn sửa gần ngã tư Tam Hiệp & KCN Amata', address: 'KP 3, Phạm Văn Thuận, P. Tam Hiệp, TP. Biên Hòa', wardId: 6, landmarkId: 3, dist: 1500, secDist: 'ĐH Đồng Nai 1.8km', price: 2150000, elec: 3800, water: 16000, waterType: 'PER_CUBIC', wifi: 60000, garbage: 30000, parking: 50000, deposit: 2150000, notice: 30, sqm: 21, status: 'AVAILABLE', approval: 'PENDING', desc: 'Tin mới gửi chờ Admin kiểm duyệt hiển thị.', minsAgo: 45, amCodes: ['FREE_HOURS', 'PRIVATE_ENTRANCE', 'EN_SUITE_WC', 'PARKING'] },
+    { code: '#P122', ownerId: 3, title: 'Phòng trọ giá tiết kiệm gần Công ty Changshin – Thạnh Phú', address: 'Tổ 3, Ấp 2, Xã Thạnh Phú, H. Vĩnh Cửu', wardId: 4, landmarkId: 5, dist: 450, secDist: 'Chợ Thạnh Phú 600m', price: 1250000, elec: 3500, water: 70000, waterType: 'PER_PERSON', wifi: 40000, garbage: 20000, parking: 0, deposit: 1250000, notice: 15, sqm: 15.5, status: 'BOOKED', approval: 'APPROVED', desc: 'Phòng sạch sẽ, chi phí hợp lý cho công nhân Changshin.', minsAgo: 5760, amCodes: ['FREE_HOURS', 'EN_SUITE_WC', 'PARKING'] },
+    { code: '#P123', ownerId: 2, title: 'Phòng trọ có gác lớn 26m² khu P. Long Bình gần KCN Amata', address: 'Hẻm 155 Đồng Khởi, P. Long Bình, TP. Biên Hòa', wardId: 3, landmarkId: 3, dist: 1250, secDist: 'BV Đa khoa Đồng Nai 1.9km', price: 2350000, elec: 3800, water: 16000, waterType: 'PER_CUBIC', wifi: 60000, garbage: 30000, parking: 50000, deposit: 2350000, notice: 30, sqm: 26, status: 'BOOKED', approval: 'APPROVED', desc: 'Phòng lớn 26m² có thể ở 3 người thoải mái.', minsAgo: 7200, amCodes: ['FREE_HOURS', 'EN_SUITE_WC', 'PARKING', 'MEZZANINE'] },
+    { code: '#P124', ownerId: 2, title: 'Phòng trọ mới đẹp gần ĐH Đồng Nai, giờ giấc tự do khóa vân tay', address: 'Hẻm 12 Nguyễn Ái Quốc, P. Tân Phong, TP. Biên Hòa', wardId: 2, landmarkId: 2, dist: 600, secDist: 'Quảng trường Tỉnh 1.3km', price: 2200000, elec: 3800, water: 16000, waterType: 'PER_CUBIC', wifi: 60000, garbage: 30000, parking: 0, deposit: 2200000, notice: 30, sqm: 22.5, status: 'BOOKED', approval: 'APPROVED', desc: 'Khu trọ an ninh tuyệt đối, khóa vân tay 2 lớp.', minsAgo: 7200, amCodes: ['FREE_HOURS', 'EN_SUITE_WC', 'PARKING', 'FINGERPRINT_LOCK'] },
+    { code: '#P125', ownerId: 2, title: 'Phòng trọ thoáng mát gần cổng sau KCN Biên Hòa 2', address: 'Đường số 4, KDC An Bình, P. An Bình, TP. Biên Hòa', wardId: 5, landmarkId: 4, dist: 900, secDist: 'BigC Đồng Nai 1.4km', price: 1800000, elec: 3500, water: 15000, waterType: 'PER_CUBIC', wifi: 50000, garbage: 30000, parking: 0, deposit: 1800000, notice: 30, sqm: 19, status: 'AVAILABLE', approval: 'PENDING', desc: 'Khu dân cư đường nhựa sạch đẹp, mới gửi chờ Admin duyệt.', minsAgo: 60, amCodes: ['FREE_HOURS', 'EN_SUITE_WC', 'PARKING'] },
+  ];
+
+  const rooms: Room[] = seedSpecs.map((s, idx) => {
+    const id = idx + 1;
+    const owner = users.find((u) => u.userId === s.ownerId)!;
+    const ward = wards.find((w) => w.wardId === s.wardId)!;
+    const lm = landmarks.find((l) => l.landmarkId === s.landmarkId)!;
+    const imgs = makeRoomImages(id);
+    const ams = amenities.filter((a) => s.amCodes.includes(a.code));
+    return {
+      roomId: id,
+      roomCode: s.code,
+      ownerUserId: owner.userId,
+      ownerName: owner.fullName,
+      ownerVerified: owner.isVerified,
+      title: s.title,
+      address: s.address,
+      wardId: ward.wardId,
+      wardName: ward.name,
+      district: ward.district,
+      primaryLandmarkId: lm.landmarkId,
+      landmarkName: lm.name,
+      landmarkShortName: lm.shortName,
+      landmarkSlug: lm.slug,
+      distanceMeters: s.dist,
+      secondaryDistanceText: s.secDist,
+      monthlyPrice: s.price,
+      electricityPrice: s.elec,
+      waterPrice: s.water,
+      waterBillingType: s.waterType,
+      wifiFee: s.wifi,
+      garbageFee: s.garbage,
+      parkingFee: s.parking,
+      depositAmount: s.deposit,
+      noticeDays: s.notice,
+      areaSqm: s.sqm,
+      status: s.status,
+      approvalStatus: s.approval,
+      description: s.desc,
+      zaloPhone: owner.zaloPhone || owner.phone,
+      contactName: owner.fullName,
+      viewCount: 80 + id * 7,
+      inquiryCount: id <= 6 ? 2 : 0,
+      isSaved: false,
+      updatedAt: ago(s.minsAgo),
+      createdAt: ago(s.minsAgo + 1440 * 5),
+      primaryImageUrl: imgs[0].imageUrl,
+      images: imgs,
+      amenities: ams,
+    };
+  });
+
+  return {
+    users,
+    wards,
+    landmarks,
+    amenities,
+    rooms,
+    savedByUser: { 1: [1, 2, 6] },
+    inquiries: [
+      { inquiryId: 1, roomId: 2, customerUserId: 1, customerName: 'Nguyễn Văn An', customerPhone: '0911223344', estimatedMonthlyTotal: 2115000, channel: 'ZALO_WEB', createdAt: ago(120) },
+      { inquiryId: 2, roomId: 1, customerUserId: 1, customerName: 'Nguyễn Văn An', customerPhone: '0911223344', estimatedMonthlyTotal: 1965000, channel: 'ZALO_WEB', createdAt: ago(180) },
+      { inquiryId: 3, roomId: 5, customerUserId: null, customerName: 'Khách vãng lai', customerPhone: null, estimatedMonthlyTotal: 1765000, channel: 'ZALO_QR', createdAt: ago(300) },
+    ],
+    reports: [
+      { reportId: 1, roomId: 3, roomCode: '#P103', roomTitle: rooms[2].title, reason: 'Kiểm tra trạng thái phòng', details: 'Nhờ Admin xác minh lại phòng #P103 xem chủ đã cho thuê chưa.', reportStatus: 'OPEN', createdAt: ago(240), reporterName: 'Nguyễn Văn An' },
+    ],
+    logs: [
+      { logId: 1, roomId: 2, roomCode: '#P102', oldStatus: 'BOOKED', newStatus: 'AVAILABLE', changedAt: ago(15), note: 'Chủ trọ xác nhận phòng còn trống', actorName: 'Trần Thị Lan Anh' },
+      { logId: 2, roomId: 4, roomCode: '#P104', oldStatus: 'AVAILABLE', newStatus: 'BOOKED', changedAt: ago(60), note: 'Đã nhận cọc giữ phòng', actorName: 'Trần Thị Lan Anh' },
+    ],
+  };
+}
+
+function loadDb(): StaticDbState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw) as StaticDbState;
+  } catch {
+    // ignore corrupted storage
+  }
+  const initial = createInitialDb();
+  saveDb(initial);
+  return initial;
+}
+
+function saveDb(db: StaticDbState): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+  } catch {
+    // ignore storage quota
+  }
+}
+
+function currentStaticUser(db: StaticDbState, token: string | null): StoredUser | null {
+  if (!token || !token.startsWith(TOKEN_PREFIX)) return null;
+  const userId = Number(token.slice(TOKEN_PREFIX.length));
+  return db.users.find((u) => u.userId === userId && u.isActive) ?? null;
+}
+
+function decorateRooms(db: StaticDbState, rooms: Room[], userId?: number | null): Room[] {
+  const savedSet = new Set(userId ? db.savedByUser[userId] ?? [] : []);
+  return rooms.map((r) => ({
+    ...r,
+    inquiryCount: db.inquiries.filter((i) => i.roomId === r.roomId).length,
+    isSaved: savedSet.has(r.roomId),
+  }));
+}
+
+function computeApprovedSummary(db: StaticDbState): RoomSummaryStats {
+  const approved = db.rooms.filter((r) => r.approvalStatus === 'APPROVED');
+  return {
+    totalRooms: approved.length,
+    availableRooms: approved.filter((r) => r.status === 'AVAILABLE').length,
+    bookedRooms: approved.filter((r) => r.status === 'BOOKED').length,
+  };
+}
+
+export const staticApi = {
+  isStaticToken(token: string | null): boolean {
+    return Boolean(token && token.startsWith(TOKEN_PREFIX));
+  },
+
+  login(identifier: string, password: string): AuthResponse {
+    const db = loadDb();
+    const id = identifier.trim().toLowerCase();
+    const user = db.users.find(
+      (u) => (u.email.toLowerCase() === id || u.phone === identifier.trim()) && u.password === password
+    );
+    if (!user) throw new Error('Email/SĐT hoặc mật khẩu không chính xác.');
+    if (!user.isActive) throw new Error('Tài khoản đang bị tạm khóa.');
+    const { password: _pw, quickPin: _pin, ...dto } = user;
+    return { token: `${TOKEN_PREFIX}${user.userId}`, user: dto };
+  },
+
+  register(payload: {
+    fullName: string; email: string; phone: string; password: string;
+    role: 'CUSTOMER' | 'LANDLORD'; zaloPhone?: string; quickPin?: string;
+  }): AuthResponse {
+    const db = loadDb();
+    const email = payload.email.trim().toLowerCase();
+    const phone = payload.phone.trim();
+    if (db.users.some((u) => u.email.toLowerCase() === email || u.phone === phone)) {
+      throw new Error('Email hoặc số điện thoại này đã được đăng ký.');
+    }
+    const nextId = Math.max(0, ...db.users.map((u) => u.userId)) + 1;
+    const role: UserRole = payload.role === 'LANDLORD' ? 'LANDLORD' : 'CUSTOMER';
+    const created: StoredUser = {
+      userId: nextId,
+      fullName: payload.fullName.trim(),
+      email,
+      phone,
+      password: payload.password,
+      role,
+      zaloPhone: payload.zaloPhone || phone,
+      quickPin: role === 'LANDLORD' ? (payload.quickPin || '2026') : null,
+      isVerified: role === 'CUSTOMER',
+      isActive: true,
+      hasQuickPin: role === 'LANDLORD',
+    };
+    db.users.push(created);
+    saveDb(db);
+    const { password: _pw, quickPin: _pin, ...dto } = created;
+    return { token: `${TOKEN_PREFIX}${created.userId}`, user: dto };
+  },
+
+  me(token: string | null): { user: AuthUser } {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user) throw new Error('Phiên đăng nhập hết hạn.');
+    const { password: _pw, quickPin: _pin, ...dto } = user;
+    return { user: dto };
+  },
+
+  verifyPin(token: string | null, pin: string): { valid: boolean; message: string } {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) {
+      throw new Error('Không có quyền truy cập.');
+    }
+    if ((user.quickPin ?? '2026') !== pin.trim()) {
+      throw new Error('Mã PIN không chính xác.');
+    }
+    return { valid: true, message: 'Đã mở khóa thao tác nhanh.' };
+  },
+
+  bootstrap(token: string | null): BootstrapData {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    const approved = db.rooms.filter((r) => r.approvalStatus === 'APPROVED');
+
+    const wards = db.wards.map((w) => ({
+      ...w,
+      roomCount: approved.filter((r) => r.wardId === w.wardId).length,
+      availableCount: approved.filter((r) => r.wardId === w.wardId && r.status === 'AVAILABLE').length,
+    }));
+
+    const landmarks = db.landmarks.map((lm) => ({
+      ...lm,
+      totalCount: approved.filter((r) => r.primaryLandmarkId === lm.landmarkId).length,
+      availableCount: approved.filter((r) => r.primaryLandmarkId === lm.landmarkId && r.status === 'AVAILABLE').length,
+    }));
+
+    const recent = decorateRooms(
+      db,
+      approved
+        .filter((r) => r.status === 'AVAILABLE')
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .slice(0, 6),
+      user?.userId
+    );
+
+    return {
+      wards,
+      landmarks,
+      amenities: db.amenities,
+      summary: computeApprovedSummary(db),
+      recentAvailableRooms: recent,
+    };
+  },
+
+  rooms(filters: Partial<DirectoryFilters>, token: string | null): RoomsListResponse {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    let list = db.rooms.filter((r) => r.approvalStatus === 'APPROVED');
+
+    if (filters.onlyAvailable) list = list.filter((r) => r.status === 'AVAILABLE');
+    if (filters.categoryTag === 'mezzanine') {
+      list = list.filter((r) => r.amenities.some((a) => a.code === 'MEZZANINE'));
+    } else if (filters.categoryTag === 'budget') {
+      list = list.filter((r) => r.monthlyPrice <= 1650000);
+    } else if (filters.categoryTag === 'industrial') {
+      list = list.filter((r) => (r.primaryLandmarkId === 3 || r.primaryLandmarkId === 4) && r.distanceMeters <= 1500);
+    } else if (filters.categoryTag === 'today') {
+      const dayAgo = Date.now() - 86_400_000;
+      list = list.filter((r) => new Date(r.updatedAt).getTime() >= dayAgo);
+    }
+
+    if (filters.q) {
+      const q = filters.q.trim().toLowerCase();
+      list = list.filter(
+        (r) =>
+          r.roomCode.toLowerCase().includes(q) ||
+          r.title.toLowerCase().includes(q) ||
+          r.wardName.toLowerCase().includes(q) ||
+          r.landmarkName.toLowerCase().includes(q)
+      );
+    }
+
+    if (filters.wardIds && filters.wardIds.length > 0) {
+      list = list.filter((r) => filters.wardIds!.includes(r.wardId));
+    }
+    if (filters.landmarkId) {
+      list = list.filter((r) => r.primaryLandmarkId === filters.landmarkId);
+    }
+    if (filters.maxDistance) {
+      list = list.filter((r) => r.distanceMeters <= filters.maxDistance!);
+    }
+    if (filters.priceRanges && filters.priceRanges.length > 0) {
+      list = list.filter((r) =>
+        filters.priceRanges!.some((range) => {
+          if (range === 'under_1_5') return r.monthlyPrice < 1_500_000;
+          if (range === '1_5_to_2_2') return r.monthlyPrice >= 1_500_000 && r.monthlyPrice <= 2_200_000;
+          return r.monthlyPrice > 2_200_000;
+        })
+      );
+    }
+    if (filters.amenityCodes && filters.amenityCodes.length > 0) {
+      list = list.filter((r) =>
+        filters.amenityCodes!.every((code) => r.amenities.some((a) => a.code === code))
+      );
+    }
+
+    if (filters.sort === 'price_asc') list.sort((a, b) => a.monthlyPrice - b.monthlyPrice);
+    else if (filters.sort === 'price_desc') list.sort((a, b) => b.monthlyPrice - a.monthlyPrice);
+    else if (filters.sort === 'distance_asc') list.sort((a, b) => a.distanceMeters - b.distanceMeters);
+    else {
+      list.sort((a, b) => {
+        if (a.status !== b.status) return a.status === 'AVAILABLE' ? -1 : 1;
+        return b.updatedAt.localeCompare(a.updatedAt);
+      });
+    }
+
+    return {
+      items: decorateRooms(db, list, user?.userId),
+      totalCount: list.length,
+      summary: computeApprovedSummary(db),
+    };
+  },
+
+  roomDetail(codeOrId: string, token: string | null): RoomDetailResponse {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    const normalized = codeOrId.trim().toUpperCase();
+    const room = db.rooms.find(
+      (r) => String(r.roomId) === normalized || r.roomCode.toUpperCase() === normalized || r.roomCode.toUpperCase() === `#${normalized}`
+    );
+    if (!room) throw new Error('Không tìm thấy phòng trọ yêu cầu.');
+    room.viewCount += 1;
+    saveDb(db);
+
+    const similar = db.rooms
+      .filter((r) => r.approvalStatus === 'APPROVED' && r.status === 'AVAILABLE' && r.roomId !== room.roomId)
+      .sort((a, b) => {
+        const scoreA = a.primaryLandmarkId === room.primaryLandmarkId ? 0 : a.wardId === room.wardId ? 1 : 2;
+        const scoreB = b.primaryLandmarkId === room.primaryLandmarkId ? 0 : b.wardId === room.wardId ? 1 : 2;
+        return scoreA - scoreB || a.distanceMeters - b.distanceMeters;
+      })
+      .slice(0, 3);
+
+    return {
+      room: decorateRooms(db, [room], user?.userId)[0],
+      similarAvailableRooms: decorateRooms(db, similar, user?.userId),
+    };
+  },
+
+  logInquiry(roomId: number, estimatedMonthlyTotal: number | undefined, channel: string, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    const nextId = Math.max(0, ...db.inquiries.map((i) => i.inquiryId)) + 1;
+    db.inquiries.unshift({
+      inquiryId: nextId,
+      roomId,
+      customerUserId: user?.userId ?? null,
+      customerName: user?.fullName ?? 'Khách vãng lai',
+      customerPhone: user?.phone ?? null,
+      estimatedMonthlyTotal: estimatedMonthlyTotal ?? null,
+      channel,
+      createdAt: new Date().toISOString(),
+    });
+    saveDb(db);
+    return { logged: true };
+  },
+
+  reportRoom(roomId: number, reason: string, details: string | undefined, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    const room = db.rooms.find((r) => r.roomId === roomId);
+    const nextId = Math.max(0, ...db.reports.map((r) => r.reportId)) + 1;
+    db.reports.unshift({
+      reportId: nextId,
+      roomId,
+      roomCode: room?.roomCode ?? `#${roomId}`,
+      roomTitle: room?.title ?? '',
+      reason,
+      details,
+      reportStatus: 'OPEN',
+      createdAt: new Date().toISOString(),
+      reporterName: user?.fullName ?? 'Khách vãng lai',
+    });
+    saveDb(db);
+    return { reported: true, message: 'Đã gửi phản ánh tới Admin Nexus để kiểm tra.' };
+  },
+
+  savedRooms(token: string | null): { items: Room[] } {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user) throw new Error('Vui lòng đăng nhập.');
+    const savedIds = db.savedByUser[user.userId] ?? [];
+    const list = db.rooms.filter((r) => savedIds.includes(r.roomId));
+    return { items: decorateRooms(db, list, user.userId) };
+  },
+
+  toggleSave(roomId: number, save: boolean, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user) throw new Error('Vui lòng đăng nhập.');
+    const arr = db.savedByUser[user.userId] ?? [];
+    db.savedByUser[user.userId] = save
+      ? Array.from(new Set([...arr, roomId]))
+      : arr.filter((id) => id !== roomId);
+    saveDb(db);
+    return { saved: save };
+  },
+
+  customerInquiries(token: string | null): { items: CustomerInquiryItem[] } {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user) throw new Error('Vui lòng đăng nhập.');
+    const items = db.inquiries
+      .filter((i) => i.customerUserId === user.userId)
+      .map((i) => {
+        const room = db.rooms.find((r) => r.roomId === i.roomId);
+        return {
+          inquiryId: i.inquiryId,
+          roomId: i.roomId,
+          roomCode: room?.roomCode ?? '',
+          title: room?.title ?? '',
+          monthlyPrice: room?.monthlyPrice ?? 0,
+          status: room?.status ?? 'AVAILABLE',
+          wardName: room?.wardName ?? '',
+          estimatedMonthlyTotal: i.estimatedMonthlyTotal,
+          channel: i.channel,
+          createdAt: i.createdAt,
+        };
+      });
+    return { items };
+  },
+
+  landlordRooms(token: string | null): { items: Room[]; summary: RoomSummaryStats; recentInquiries: LandlordInquiry[] } {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) {
+      throw new Error('Không có quyền truy cập.');
+    }
+    const mine = db.rooms.filter((r) => r.ownerUserId === user.userId);
+    const myIds = new Set(mine.map((r) => r.roomId));
+    const recentInquiries = db.inquiries
+      .filter((i) => myIds.has(i.roomId))
+      .slice(0, 15)
+      .map((i) => ({
+        inquiryId: i.inquiryId,
+        roomId: i.roomId,
+        roomCode: db.rooms.find((r) => r.roomId === i.roomId)?.roomCode ?? '',
+        customerName: i.customerName,
+        customerPhone: i.customerPhone,
+        estimatedMonthlyTotal: i.estimatedMonthlyTotal,
+        channel: i.channel,
+        createdAt: i.createdAt,
+      }));
+    return {
+      items: decorateRooms(db, mine, user.userId),
+      summary: {
+        totalRooms: mine.length,
+        availableRooms: mine.filter((r) => r.status === 'AVAILABLE').length,
+        bookedRooms: mine.filter((r) => r.status === 'BOOKED').length,
+      },
+      recentInquiries,
+    };
+  },
+
+  toggleLandlordStatus(roomId: number, status: RoomStatus, note: string | undefined, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    const room = db.rooms.find((r) => r.roomId === roomId);
+    if (!room) throw new Error('Không tìm thấy phòng.');
+    if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) {
+      throw new Error('Bạn không sở hữu phòng này.');
+    }
+    const oldStatus = room.status;
+    room.status = status;
+    room.updatedAt = new Date().toISOString();
+    db.logs.unshift({
+      logId: Math.max(0, ...db.logs.map((l) => l.logId)) + 1,
+      roomId: room.roomId,
+      roomCode: room.roomCode,
+      oldStatus,
+      newStatus: status,
+      changedAt: room.updatedAt,
+      note: note ?? (status === 'AVAILABLE' ? 'Bật Còn trống' : 'Đánh dấu Đã nhận cọc'),
+      actorName: user.fullName,
+    });
+    saveDb(db);
+    const mine = db.rooms.filter((r) => r.ownerUserId === room.ownerUserId);
+    return {
+      room,
+      summary: {
+        totalRooms: mine.length,
+        availableRooms: mine.filter((r) => r.status === 'AVAILABLE').length,
+        bookedRooms: mine.filter((r) => r.status === 'BOOKED').length,
+      },
+    };
+  },
+
+  upsertLandlordRoom(payload: UpsertRoomPayload, editingRoomId: number | undefined, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    const cleanCode = payload.roomCode.trim().toUpperCase().startsWith('#')
+      ? payload.roomCode.trim().toUpperCase()
+      : `#${payload.roomCode.trim().toUpperCase()}`;
+
+    const ward = db.wards.find((w) => w.wardId === payload.wardId) ?? db.wards[0];
+    const lm = db.landmarks.find((l) => l.landmarkId === payload.primaryLandmarkId) ?? db.landmarks[0];
+    const ams = db.amenities.filter((a) => payload.amenityIds.includes(a.amenityId));
+
+    if (editingRoomId) {
+      const room = db.rooms.find((r) => r.roomId === editingRoomId);
+      if (!room) throw new Error('Không tìm thấy phòng.');
+      if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) throw new Error('Không có quyền.');
+      Object.assign(room, {
+        roomCode: cleanCode,
+        title: payload.title,
+        address: payload.address || `Khu vực ${ward.name}`,
+        wardId: ward.wardId,
+        wardName: ward.name,
+        district: ward.district,
+        primaryLandmarkId: lm.landmarkId,
+        landmarkName: lm.name,
+        landmarkShortName: lm.shortName,
+        landmarkSlug: lm.slug,
+        distanceMeters: payload.distanceMeters,
+        monthlyPrice: payload.monthlyPrice,
+        electricityPrice: payload.electricityPrice,
+        waterPrice: payload.waterPrice,
+        waterBillingType: payload.waterBillingType,
+        wifiFee: payload.wifiFee,
+        garbageFee: payload.garbageFee,
+        parkingFee: payload.parkingFee,
+        depositAmount: payload.depositAmount,
+        noticeDays: payload.noticeDays,
+        areaSqm: payload.areaSqm,
+        status: payload.status,
+        description: payload.description,
+        zaloPhone: payload.zaloPhone,
+        contactName: payload.contactName,
+        amenities: ams,
+        updatedAt: new Date().toISOString(),
+      });
+      saveDb(db);
+      const mine = db.rooms.filter((r) => r.ownerUserId === room.ownerUserId);
+      return { room, summary: { totalRooms: mine.length, availableRooms: mine.filter((r) => r.status === 'AVAILABLE').length, bookedRooms: mine.filter((r) => r.status === 'BOOKED').length } };
+    } else {
+      if (db.rooms.some((r) => r.roomCode.toUpperCase() === cleanCode)) {
+        throw new Error(`Mã phòng ${cleanCode} đã tồn tại.`);
+      }
+      const nextId = Math.max(0, ...db.rooms.map((r) => r.roomId)) + 1;
+      const imgs = makeRoomImages(nextId);
+      const newRoom: Room = {
+        roomId: nextId,
+        roomCode: cleanCode,
+        ownerUserId: user.userId,
+        ownerName: user.fullName,
+        ownerVerified: user.isVerified,
+        title: payload.title,
+        address: payload.address || `Khu vực ${ward.name}`,
+        wardId: ward.wardId,
+        wardName: ward.name,
+        district: ward.district,
+        primaryLandmarkId: lm.landmarkId,
+        landmarkName: lm.name,
+        landmarkShortName: lm.shortName,
+        landmarkSlug: lm.slug,
+        distanceMeters: payload.distanceMeters,
+        secondaryDistanceText: payload.secondaryDistanceText,
+        monthlyPrice: payload.monthlyPrice,
+        electricityPrice: payload.electricityPrice,
+        waterPrice: payload.waterPrice,
+        waterBillingType: payload.waterBillingType,
+        wifiFee: payload.wifiFee,
+        garbageFee: payload.garbageFee,
+        parkingFee: payload.parkingFee,
+        depositAmount: payload.depositAmount,
+        noticeDays: payload.noticeDays,
+        areaSqm: payload.areaSqm,
+        status: payload.status,
+        approvalStatus: user.role === 'ADMIN' || user.isVerified ? 'APPROVED' : 'PENDING',
+        description: payload.description || `Phòng trọ ${cleanCode} tại ${ward.name}.`,
+        zaloPhone: payload.zaloPhone || user.zaloPhone || user.phone,
+        contactName: payload.contactName || user.fullName,
+        viewCount: 0,
+        inquiryCount: 0,
+        isSaved: false,
+        updatedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+        primaryImageUrl: imgs[0].imageUrl,
+        images: imgs,
+        amenities: ams,
+      };
+      db.rooms.unshift(newRoom);
+      saveDb(db);
+      const mine = db.rooms.filter((r) => r.ownerUserId === user.userId);
+      return { room: newRoom, summary: { totalRooms: mine.length, availableRooms: mine.filter((r) => r.status === 'AVAILABLE').length, bookedRooms: mine.filter((r) => r.status === 'BOOKED').length } };
+    }
+  },
+
+  deleteLandlordRoom(roomId: number, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    const room = db.rooms.find((r) => r.roomId === roomId);
+    if (!room) throw new Error('Không tìm thấy phòng.');
+    if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) throw new Error('Không có quyền.');
+    db.rooms = db.rooms.filter((r) => r.roomId !== roomId);
+    saveDb(db);
+    const mine = db.rooms.filter((r) => r.ownerUserId === user.userId);
+    return { deleted: true, summary: { totalRooms: mine.length, availableRooms: mine.filter((r) => r.status === 'AVAILABLE').length, bookedRooms: mine.filter((r) => r.status === 'BOOKED').length } };
+  },
+
+  adminOverview(token: string | null): AdminOverviewResponse {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Quản trị viên.');
+    return {
+      stats: {
+        totalRooms: db.rooms.length,
+        availableApprovedRooms: db.rooms.filter((r) => r.approvalStatus === 'APPROVED' && r.status === 'AVAILABLE').length,
+        pendingRooms: db.rooms.filter((r) => r.approvalStatus === 'PENDING').length,
+        totalLandlords: db.users.filter((u) => u.role === 'LANDLORD').length,
+        totalCustomers: db.users.filter((u) => u.role === 'CUSTOMER').length,
+        totalInquiries: db.inquiries.length,
+        openReports: db.reports.filter((r) => r.reportStatus === 'OPEN').length,
+      },
+      rooms: decorateRooms(db, db.rooms, user.userId),
+      users: db.users.map((u) => ({
+        userId: u.userId,
+        fullName: u.fullName,
+        email: u.email,
+        phone: u.phone,
+        role: u.role,
+        zaloPhone: u.zaloPhone,
+        isVerified: u.isVerified,
+        isActive: u.isActive,
+        createdAt: ago(14400),
+        roomCount: db.rooms.filter((r) => r.ownerUserId === u.userId).length,
+      })),
+      reports: db.reports,
+      logs: db.logs,
+    };
+  },
+
+  updateApproval(roomId: number, approvalStatus: ApprovalStatus, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    const room = db.rooms.find((r) => r.roomId === roomId);
+    if (room) {
+      room.approvalStatus = approvalStatus;
+      room.updatedAt = new Date().toISOString();
+      saveDb(db);
+    }
+    return { roomId, approvalStatus };
+  },
+
+  updateUserStatus(userId: number, payload: { isActive?: boolean; isVerified?: boolean }, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    const target = db.users.find((u) => u.userId === userId);
+    if (target) {
+      if (payload.isActive !== undefined) target.isActive = payload.isActive;
+      if (payload.isVerified !== undefined) target.isVerified = payload.isVerified;
+      saveDb(db);
+    }
+    return { updated: true };
+  },
+
+  resolveReport(reportId: number, reportStatus: 'OPEN' | 'RESOLVED', token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    const rep = db.reports.find((r) => r.reportId === reportId);
+    if (rep) {
+      rep.reportStatus = reportStatus;
+      saveDb(db);
+    }
+    return { reportId, reportStatus };
+  },
+};

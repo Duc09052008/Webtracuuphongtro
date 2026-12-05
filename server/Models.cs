@@ -1,0 +1,161 @@
+namespace NexusServer;
+
+public sealed record AuthUserDto(
+    int UserId,
+    string FullName,
+    string Email,
+    string Phone,
+    string Role,
+    string? ZaloPhone,
+    bool IsVerified,
+    bool IsActive,
+    bool HasQuickPin
+);
+
+public sealed record LoginRequest(string Identifier, string Password);
+
+public sealed record RegisterRequest(
+    string FullName,
+    string Email,
+    string Phone,
+    string Password,
+    string Role,
+    string? ZaloPhone,
+    string? QuickPin
+);
+
+public sealed record PinVerifyRequest(string Pin);
+
+public sealed record WardDto(
+    int WardId,
+    string Name,
+    string District,
+    bool IsFilterFeatured,
+    int SortOrder,
+    int RoomCount,
+    int AvailableCount
+);
+
+public sealed record LandmarkDto(
+    int LandmarkId,
+    string Slug,
+    string Name,
+    string ShortName,
+    string Subtitle,
+    string Category,
+    string IconName,
+    int WardId,
+    string WardName,
+    int TotalCount,
+    int AvailableCount
+);
+
+public sealed record AmenityDto(
+    int AmenityId,
+    string Code,
+    string Label,
+    string IconName,
+    bool IsFilterable,
+    int SortOrder
+);
+
+public sealed record RoomImageDto(
+    int ImageId,
+    int RoomId,
+    string ImageUrl,
+    string? Caption,
+    bool IsPrimary,
+    int SortOrder
+);
+
+public sealed record RoomSummaryStats(
+    int TotalRooms,
+    int AvailableRooms,
+    int BookedRooms
+);
+
+public sealed class RoomDto
+{
+    public int RoomId { get; set; }
+    public string RoomCode { get; set; } = string.Empty;
+    public int OwnerUserId { get; set; }
+    public string OwnerName { get; set; } = string.Empty;
+    public bool OwnerVerified { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public int WardId { get; set; }
+    public string WardName { get; set; } = string.Empty;
+    public string District { get; set; } = string.Empty;
+    public int PrimaryLandmarkId { get; set; }
+    public string LandmarkName { get; set; } = string.Empty;
+    public string LandmarkShortName { get; set; } = string.Empty;
+    public string LandmarkSlug { get; set; } = string.Empty;
+    public int DistanceMeters { get; set; }
+    public string? SecondaryDistanceText { get; set; }
+    public int MonthlyPrice { get; set; }
+    public int ElectricityPrice { get; set; }
+    public int WaterPrice { get; set; }
+    public string WaterBillingType { get; set; } = "PER_CUBIC";
+    public int WifiFee { get; set; }
+    public int GarbageFee { get; set; }
+    public int ParkingFee { get; set; }
+    public int DepositAmount { get; set; }
+    public int NoticeDays { get; set; }
+    public decimal AreaSqm { get; set; }
+    public string Status { get; set; } = "AVAILABLE";
+    public string ApprovalStatus { get; set; } = "APPROVED";
+    public string Description { get; set; } = string.Empty;
+    public string ZaloPhone { get; set; } = string.Empty;
+    public string ContactName { get; set; } = string.Empty;
+    public int ViewCount { get; set; }
+    public int InquiryCount { get; set; }
+    public bool IsSaved { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string PrimaryImageUrl { get; set; } = string.Empty;
+    public List<RoomImageDto> Images { get; set; } = new();
+    public List<AmenityDto> Amenities { get; set; } = new();
+}
+
+public sealed record UpdateStatusRequest(string Status, string? Note);
+
+public sealed record UpsertRoomRequest(
+    string RoomCode,
+    string Title,
+    string? Address,
+    int WardId,
+    int PrimaryLandmarkId,
+    int DistanceMeters,
+    string? SecondaryDistanceText,
+    int MonthlyPrice,
+    int ElectricityPrice,
+    int WaterPrice,
+    string WaterBillingType,
+    int WifiFee,
+    int GarbageFee,
+    int ParkingFee,
+    int DepositAmount,
+    int NoticeDays,
+    decimal AreaSqm,
+    string Status,
+    string? Description,
+    string? ZaloPhone,
+    string? ContactName,
+    List<int>? AmenityIds
+);
+
+public sealed record InquiryLogRequest(
+    int? EstimatedMonthlyTotal,
+    string? Channel
+);
+
+public sealed record ReportRoomRequest(
+    string Reason,
+    string? Details
+);
+
+public sealed record ApprovalUpdateRequest(string ApprovalStatus);
+
+public sealed record UserStatusUpdateRequest(bool? IsActive, bool? IsVerified);
+
+public sealed record ReportStatusUpdateRequest(string ReportStatus);
