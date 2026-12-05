@@ -401,6 +401,38 @@ export function LandlordRoomModal({
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-[#334155] mb-1">
+                Tên người tư vấn / Chủ trọ
+              </label>
+              <input
+                type="text"
+                value={formState.contactName}
+                onChange={(e) => setFormState({ ...formState, contactName: e.target.value })}
+                placeholder="VD: Chị Lan Anh - Quản lý Amata"
+                className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] focus:border-[#0F766E] outline-none text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#334155] mb-1">
+                Số Zalo nhận tin &amp; tạo mã QR
+              </label>
+              <input
+                type="tel"
+                required
+                value={formState.zaloPhone}
+                onChange={(e) => setFormState({ ...formState, zaloPhone: e.target.value })}
+                placeholder="VD: 0963159660"
+                className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] focus:border-[#0068FF] outline-none text-sm font-semibold"
+              />
+              <p className="mt-1 text-[11px] text-[#64748B]">
+                Mã QR và nút Mở Zalo của phòng sẽ trỏ trực tiếp tới số này
+              </p>
+            </div>
+          </div>
+
           <div>
             <label className="block text-xs font-bold text-[#334155] mb-1">Địa chỉ chi tiết</label>
             <input
