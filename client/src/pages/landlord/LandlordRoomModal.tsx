@@ -72,8 +72,8 @@ export function LandlordRoomModal({
           areaSqm: 20,
           status: 'AVAILABLE',
           description: '',
-          zaloPhone: defaultZaloPhone || '0963159660',
-          contactName: defaultContactName || 'Chủ trọ Nexus',
+          zaloPhone: defaultZaloPhone || '0901002026',
+          contactName: defaultContactName || 'Điều phối Nexus (Pilot)',
           amenityIds: amenities.slice(0, 5).map((a) => a.amenityId),
         }
   );

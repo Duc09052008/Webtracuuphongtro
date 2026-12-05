@@ -55,7 +55,7 @@ export function Navbar({
   }, [searchQuery]);
 
   const activeWardName =
-    wards.find((w) => w.wardId === selectedWardId)?.name ?? 'Biên Hòa – Vĩnh Cửu';
+    wards.find((w) => w.wardId === selectedWardId)?.name ?? 'Đồng Nai & Lân cận';
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -107,7 +107,7 @@ export function Navbar({
           {areaOpen && (
             <>
               <div className="fixed inset-0 z-30" onClick={() => setAreaOpen(false)} />
-              <div className="absolute left-0 mt-2 w-64 rounded-xl bg-white border border-[#E2E8F0] shadow-xl py-1.5 z-40">
+              <div className="absolute left-0 mt-2 w-72 max-h-[400px] overflow-y-auto rounded-xl bg-white border border-[#E2E8F0] shadow-xl py-1.5 z-40">
                 <button
                   type="button"
                   onClick={() => {
@@ -121,7 +121,7 @@ export function Navbar({
                       : 'text-[#334155]'
                   }`}
                 >
-                  <span>Toàn khu vực Biên Hòa – Vĩnh Cửu</span>
+                  <span>Tất cả khu vực (Đồng Nai &amp; Lân cận)</span>
                 </button>
                 <div className="my-1 border-t border-[#E2E8F0]" />
                 {wards.map((ward) => (

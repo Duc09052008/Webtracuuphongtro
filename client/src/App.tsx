@@ -571,7 +571,7 @@ export function App() {
           <div className="flex items-center gap-2.5">
             <NexusLogo size={28} />
             <div className="text-xs text-[#64748B]">
-              <span className="font-bold text-[#0F172A]">Nexus</span> · Tìm phòng trọ xác thực khu vực Biên Hòa – Vĩnh Cửu
+              <span className="font-bold text-[#0F172A]">Nexus</span> · Tìm phòng trọ xác thực quanh trường &amp; KCN (Đồng Nai &amp; Vùng lân cận)
             </div>
           </div>
 

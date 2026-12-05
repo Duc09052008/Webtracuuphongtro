@@ -40,9 +40,43 @@ export function computeDefaultMonthlyEstimate(room: Room, kwh = 50, waterUnits =
   return room.monthlyPrice + elec + water + room.wifiFee + room.garbageFee + room.parkingFee;
 }
 
+const DEMO_ZALO_KEY = 'nexus_demo_zalo_override';
+
+export function getDemoZaloOverride(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return localStorage.getItem(DEMO_ZALO_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setDemoZaloOverride(phone: string): void {
+  if (typeof window === 'undefined') return;
+  const cleaned = phone.replace(/\D/g, '');
+  try {
+    if (cleaned.length >= 9) {
+      localStorage.setItem(DEMO_ZALO_KEY, cleaned);
+    } else {
+      localStorage.removeItem(DEMO_ZALO_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getEffectiveZaloPhone(room: Room): { phone: string; isOverridden: boolean } {
+  const override = getDemoZaloOverride();
+  if (override.length >= 9) {
+    return { phone: override, isOverridden: true };
+  }
+  const fallback = (room.zaloPhone || '0963159660').replace(/\D/g, '');
+  return { phone: fallback, isOverridden: false };
+}
+
 export function buildZaloDeepLink(room: Room): string {
-  const digits = (room.zaloPhone || '0963159660').replace(/\D/g, '');
-  return `https://zalo.me/${digits}`;
+  const { phone } = getEffectiveZaloPhone(room);
+  return `https://zalo.me/${phone}`;
 }
 
 export function buildZaloInquiryMessage(room: Room, estimatedMonthlyTotal?: number): string {

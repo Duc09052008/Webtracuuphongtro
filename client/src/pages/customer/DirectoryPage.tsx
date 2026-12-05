@@ -197,7 +197,7 @@ export function DirectoryPage({
           <span>Trang chủ</span>
         </button>
         <span>&gt;</span>
-        <span className="text-[#0F172A] font-semibold">Danh sách phòng trọ Biên Hòa – Vĩnh Cửu</span>
+        <span className="text-[#0F172A] font-semibold">Danh sách phòng trọ Đồng Nai &amp; Vùng lân cận</span>
       </nav>
 
       <div className="flex flex-col lg:flex-row gap-6 items-start">
@@ -294,7 +294,7 @@ export function DirectoryPage({
                 onClick={() => setShowAllWards((p) => !p)}
                 className="mt-2 text-xs font-semibold text-[#0F766E] hover:underline cursor-pointer"
               >
-                {showAllWards ? 'Thu gọn khu vực' : 'Xem thêm P. An Bình, P. Tam Hiệp'}
+                {showAllWards ? 'Thu gọn khu vực' : `Xem tất cả ${wards.length} khu vực / phường`}
               </button>
             )}
           </div>

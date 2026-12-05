@@ -1,5 +1,5 @@
 -- ============================================================================
--- NEXUS PHONG TRO - BIEN HOA & VINH CUU (v2 - Multi-Role, Cost Breakdown & Security)
+-- NEXUS PHONG TRO - DONG NAI & VUNG LAN CAN (v3 - Multi-Area Pilot, Cost & Zalo QR)
 -- SQL Server Database Schema & Realistic Seed Data
 -- Target Instance: Local SQL Server (.)
 -- ============================================================================
@@ -208,8 +208,8 @@ GO
 
 INSERT INTO dbo.AdminSettings (SettingKey, SettingValue) VALUES
 (N'ADMIN_PIN', N'2026'),
-(N'DEFAULT_ZALO_PHONE', N'0908112233'),
-(N'DEFAULT_CONTACT_NAME', N'Nexus Hỗ Trợ Tìm Phòng');
+(N'DEFAULT_ZALO_PHONE', N'0901002026'),
+(N'DEFAULT_CONTACT_NAME', N'Nexus Điều Phối Tư Vấn (Pilot)');
 GO
 
 -- Users:
@@ -217,11 +217,13 @@ GO
 --   2: Landlord 1 (Tran Thi Lan Anh - chutro.amata@nexus.vn / Nexus@123, PIN: 2026) -> Amata & Tan Phong & An Binh
 --   3: Landlord 2 (Co Lan Buu Long - chutro.buulong@nexus.vn / Nexus@123, PIN: 1234) -> Buu Long & Thanh Phu
 --   4: Admin (Tran Nguyen Thanh Duc - admin@nexus.vn / Admin@2026)
+--   5: Landlord 3 (Anh Minh - chutro.dongnai@nexus.vn / Nexus@123, PIN: 2026) -> Trang Bom, Long Thanh, Nhon Trach, Lang DH
 INSERT INTO dbo.Users (FullName, Email, Phone, PasswordHash, Role, ZaloPhone, QuickPin, IsVerified, IsActive) VALUES
 (N'Nguyễn Văn An', N'khach@nexus.vn', N'0911223344', N'eRmrckAJfkEHU2PL7q+o7w==:mhi4wucy+9oFtghzuWZhynhcge8XRf4RNNqgqJkx+0A=', N'CUSTOMER', N'0911223344', NULL, 1, 1),
-(N'Trần Thị Lan Anh', N'chutro.amata@nexus.vn', N'0963159660', N'9RWdq+zFft+qGFgwYD0GQw==:CAtbVi9EJbn7QyAXpEp9tYH3MNGyoaJiUaOgyGfq704=', N'LANDLORD', N'0963159660', N'2026', 1, 1),
+(N'Trần Thị Lan Anh (Điều phối Pilot)', N'chutro.amata@nexus.vn', N'0963159660', N'9RWdq+zFft+qGFgwYD0GQw==:CAtbVi9EJbn7QyAXpEp9tYH3MNGyoaJiUaOgyGfq704=', N'LANDLORD', N'0963159660', N'2026', 1, 1),
 (N'Cô Lan - Nhà trọ Bửu Long', N'chutro.buulong@nexus.vn', N'0909445566', N'gt373qfzJdnqrKT3fqkGDQ==:8aF6XZYGRigRiq4da1ywDcxiGznxsXBazkb58l8h1fU=', N'LANDLORD', N'0909445566', N'1234', 1, 1),
-(N'Trần Nguyễn Thanh Đức', N'admin@nexus.vn', N'0901002026', N'q153Ba6vfscyr83xuJOB6Q==:ySYlo1zM8laANO8t6/Axzmd/4L7cLZkTgHi0ztIKkkU=', N'ADMIN', N'0901002026', N'2026', 1, 1);
+(N'Trần Nguyễn Thanh Đức', N'admin@nexus.vn', N'0901002026', N'q153Ba6vfscyr83xuJOB6Q==:ySYlo1zM8laANO8t6/Axzmd/4L7cLZkTgHi0ztIKkkU=', N'ADMIN', N'0901002026', N'2026', 1, 1),
+(N'Anh Minh - Điều phối Cụm KCN', N'chutro.dongnai@nexus.vn', N'0905667788', N'9RWdq+zFft+qGFgwYD0GQw==:CAtbVi9EJbn7QyAXpEp9tYH3MNGyoaJiUaOgyGfq704=', N'LANDLORD', N'0905667788', N'2026', 1, 1);
 GO
 
 INSERT INTO dbo.Wards (Name, District, IsFilterFeatured, SortOrder) VALUES
@@ -230,7 +232,11 @@ INSERT INTO dbo.Wards (Name, District, IsFilterFeatured, SortOrder) VALUES
 (N'P. Long Bình', N'TP. Biên Hòa', 1, 3),
 (N'Xã Thạnh Phú', N'H. Vĩnh Cửu', 1, 4),
 (N'P. An Bình', N'TP. Biên Hòa', 0, 5),
-(N'P. Tam Hiệp', N'TP. Biên Hòa', 0, 6);
+(N'P. Tam Hiệp', N'TP. Biên Hòa', 0, 6),
+(N'TT. Trảng Bom', N'H. Trảng Bom', 1, 7),
+(N'Xã Tam An', N'H. Long Thành', 1, 8),
+(N'P. Hiệp Phước', N'H. Nhơn Trạch', 0, 9),
+(N'P. Đông Hòa', N'TP. Dĩ An (Giáp ranh)', 1, 10);
 GO
 
 INSERT INTO dbo.Landmarks (Slug, Name, ShortName, Subtitle, Category, IconName, WardId, SortOrder) VALUES
@@ -238,7 +244,10 @@ INSERT INTO dbo.Landmarks (Slug, Name, ShortName, Subtitle, Category, IconName, 
 (N'dh-dong-nai', N'ĐH Đồng Nai', N'ĐH Đồng Nai', N'P. Tân Phong • Trung tâm Biên Hòa', N'UNIVERSITY', N'BookOpen', 2, 2),
 (N'kcn-amata', N'KCN Amata', N'KCN Amata', N'P. Long Bình • Bán kính dưới 2km', N'INDUSTRIAL_ZONE', N'Factory', 3, 3),
 (N'kcn-bien-hoa-2', N'KCN Biên Hòa 2', N'KCN Biên Hòa 2', N'P. An Bình • Gần Ngã tư Vũng Tàu', N'INDUSTRIAL_ZONE', N'Building2', 5, 4),
-(N'thanh-phu-vinh-cuu', N'Khu vực Thạnh Phú – Vĩnh Cửu', N'Thạnh Phú – Vĩnh Cửu', N'Xã Thạnh Phú • Gần KCN Thạnh Phú', N'AREA', N'MapPin', 4, 5);
+(N'thanh-phu-vinh-cuu', N'Khu vực Thạnh Phú – Vĩnh Cửu', N'Thạnh Phú – Vĩnh Cửu', N'Xã Thạnh Phú • Gần KCN Thạnh Phú', N'AREA', N'MapPin', 4, 5),
+(N'kcn-bau-xeo', N'KCN Bàu Xéo – Trảng Bom', N'KCN Bàu Xéo', N'TT. Trảng Bom • Cụm KCN & ĐH Lâm Nghiệp', N'INDUSTRIAL_ZONE', N'Factory', 7, 6),
+(N'kcn-long-thanh', N'KCN Long Thành – QL51', N'KCN Long Thành', N'Tam An – Long Thành • Gần cao tốc & sân bay', N'INDUSTRIAL_ZONE', N'Building2', 8, 7),
+(N'lang-dh-thu-duc', N'Làng ĐH Quốc Gia – Dĩ An', N'Làng ĐH – Dĩ An', N'Giáp ranh Biên Hòa • KTX ĐHQG & Bến xe MĐ mới', N'UNIVERSITY', N'GraduationCap', 10, 8);
 GO
 
 INSERT INTO dbo.Amenities (Code, Label, IconName, IsFilterable, SortOrder) VALUES
@@ -276,7 +285,7 @@ VALUES
  1800000, 3500, 15000, N'PER_CUBIC', 50000, 30000, 0, 1800000, 30,
  20.0, N'AVAILABLE', N'APPROVED',
  N'Phòng trọ thiết kế gác lửng cao ráo (1.7m), không đụng đầu, tối ưu diện tích sinh hoạt cho 1–2 người hoặc công nhân đi làm ca tại KCN Amata. Lối đi riêng hoàn toàn tách biệt với chủ, cổng ra vào sử dụng khóa vân tay và camera an ninh giám sát 24/7. Có kệ bếp nấu ăn lát đá sạch sẽ, WC khép kín có vòi sen nóng lạnh chờ sẵn.',
- N'0963159660', N'Chị Lan Anh - Quản lý Amata', 284, DATEADD(MINUTE, -15, @Now), DATEADD(DAY, -15, @Now)),
+ N'0963159660', N'Lan Anh - Điều phối (Pilot) Amata', 284, DATEADD(MINUTE, -15, @Now), DATEADD(DAY, -15, @Now)),
 
 -- 3. #P103 (Owner 2)
 (N'#P103', 2, N'Phòng mini có ban công thoáng mát, hẻm an ninh P. Tân Phong',
@@ -285,7 +294,7 @@ VALUES
  2100000, 3800, 100000, N'PER_PERSON', 60000, 30000, 50000, 2100000, 30,
  22.0, N'BOOKED', N'APPROVED',
  N'Phòng trọ có ban công riêng hướng gió, gạch men ốp tường cao 1.6m dễ vệ sinh. Gần chợ Tân Phong và bến xe buýt số 2, thuận tiện cho sinh viên ĐH Đồng Nai.',
- N'0963159660', N'Chị Lan Anh - Quản lý Tân Phong', 96, DATEADD(HOUR, -3, @Now), DATEADD(DAY, -20, @Now)),
+ N'0963159660', N'Lan Anh - Điều phối (Pilot) Tân Phong', 96, DATEADD(HOUR, -3, @Now), DATEADD(DAY, -20, @Now)),
 
 -- 4. #P104 (Owner 2 - Booked edge case showcase)
 (N'#P104', 2, N'Phòng trọ gác đúc kiên cố, hẻm xe hơi an ninh sát cổng KCN Amata',
@@ -294,7 +303,7 @@ VALUES
  1900000, 3500, 15000, N'PER_CUBIC', 50000, 30000, 0, 1900000, 30,
  22.0, N'BOOKED', N'APPROVED',
  N'Phòng gác đúc bê tông chắc chắn, cách cổng KCN Amata chỉ 3 phút chạy xe. Khu trọ văn minh, không tụ tập ồn ào, có bãi để xe miễn phí rộng rãi và hệ thống PCCC đạt chuẩn.',
- N'0963159660', N'Chị Lan Anh - Quản lý Amata', 198, DATEADD(HOUR, -1, @Now), DATEADD(DAY, -18, @Now)),
+ N'0963159660', N'Lan Anh - Điều phối (Pilot) Amata', 198, DATEADD(HOUR, -1, @Now), DATEADD(DAY, -18, @Now)),
 
 -- 5. #P105 (Owner 3)
 (N'#P105', 3, N'Phòng trọ sinh viên giá mềm, sát bên ĐH Đồng Nai giờ giấc tự do',
@@ -312,7 +321,7 @@ VALUES
  1850000, 3500, 15000, N'PER_CUBIC', 50000, 30000, 0, 1850000, 30,
  21.0, N'AVAILABLE', N'APPROVED',
  N'Dãy trọ mới hoàn thiện tường sơn trắng sáng, gác gỗ ép công nghiệp chống ẩm, có cửa sổ thông gió ra giếng trời. Rất phù hợp công nhân KCN Amata hoặc cặp vợ chồng trẻ.',
- N'0963159660', N'Chị Lan Anh - Quản lý Amata', 173, DATEADD(HOUR, -2, @Now), DATEADD(DAY, -9, @Now)),
+ N'0963159660', N'Lan Anh - Điều phối (Pilot) Amata', 173, DATEADD(HOUR, -2, @Now), DATEADD(DAY, -9, @Now)),
 
 -- 7. #P107 (Owner 2)
 (N'#P107', 2, N'Phòng trọ rộng 24m² gần KCN Biên Hòa 2, thuận tiện đi Ngã tư Vũng Tàu',
@@ -321,7 +330,7 @@ VALUES
  2250000, 3800, 16000, N'PER_CUBIC', 60000, 30000, 50000, 2250000, 30,
  24.0, N'BOOKED', N'APPROVED',
  N'Phòng diện tích rộng cho gia đình nhỏ hoặc 2–3 người ở ghép. Đường trước nhà 5m không ngập nước mùa mưa.',
- N'0963159660', N'Chị Lan Anh - Quản lý An Bình', 84, DATEADD(HOUR, -6, @Now), DATEADD(DAY, -25, @Now)),
+ N'0963159660', N'Lan Anh - Điều phối (Pilot) An Bình', 84, DATEADD(HOUR, -6, @Now), DATEADD(DAY, -25, @Now)),
 
 -- 8. #P108 (Owner 2)
 (N'#P108', 2, N'Phòng trọ sạch thoáng có lối đi riêng, cách cổng Amata chỉ 1.1km',
@@ -330,7 +339,7 @@ VALUES
  1750000, 3500, 14000, N'PER_CUBIC', 50000, 25000, 0, 1750000, 30,
  19.0, N'AVAILABLE', N'APPROVED',
  N'Phòng tầng trệt mát mẻ, nền gạch nhám chống trơn, lối đi riêng không chung chủ. Khu vực nhiều hàng quán ăn uống bình dân và tiệm tạp hóa sát bên.',
- N'0963159660', N'Chị Lan Anh - Quản lý Amata', 129, DATEADD(HOUR, -4, @Now), DATEADD(DAY, -8, @Now)),
+ N'0963159660', N'Lan Anh - Điều phối (Pilot) Amata', 129, DATEADD(HOUR, -4, @Now), DATEADD(DAY, -8, @Now)),
 
 -- 9. #P109 (Owner 3)
 (N'#P109', 3, N'Phòng trọ có gác gần KCN Thạnh Phú – Công ty Changshin',
@@ -357,7 +366,7 @@ VALUES
  1400000, 3500, 90000, N'PER_PERSON', 40000, 20000, 0, 1400000, 15,
  16.0, N'BOOKED', N'APPROVED',
  N'Phòng thoáng, trần cao mát, giờ giấc tự do về khuya thoải mái bằng thẻ từ.',
- N'0963159660', N'Chị Lan Anh - Quản lý An Bình', 77, DATEADD(DAY, -1, @Now), DATEADD(DAY, -28, @Now)),
+ N'0963159660', N'Lan Anh - Điều phối (Pilot) An Bình', 77, DATEADD(DAY, -1, @Now), DATEADD(DAY, -28, @Now)),
 
 -- 12. #P112 (Owner 3)
 (N'#P112', 3, N'Phòng trọ mới xây khu Thạnh Phú – Vĩnh Cửu, gần chợ chiều',
@@ -384,7 +393,7 @@ VALUES
  1700000, 3500, 15000, N'PER_CUBIC', 50000, 30000, 0, 1700000, 30,
  18.0, N'BOOKED', N'APPROVED',
  N'Gần ngã tư Tân Phong, đi lại thuận tiện qua các trục đường lớn Đồng Khởi và Nguyễn Ái Quốc.',
- N'0963159660', N'Chị Lan Anh - Quản lý Tân Phong', 63, DATEADD(DAY, -2, @Now), DATEADD(DAY, -21, @Now)),
+ N'0963159660', N'Lan Anh - Điều phối (Pilot) Tân Phong', 63, DATEADD(DAY, -2, @Now), DATEADD(DAY, -21, @Now)),
 
 -- 15. #P116 (Owner 2)
 (N'#P116', 2, N'Phòng trọ tầng 1 thoáng sáng gần KCN Amata, lối đi riêng',
@@ -393,7 +402,7 @@ VALUES
  1650000, 3500, 15000, N'PER_CUBIC', 50000, 25000, 0, 1650000, 30,
  18.5, N'BOOKED', N'APPROVED',
  N'Dãy trọ ít phòng, sạch sẽ, không chung chủ, có chỗ phơi đồ riêng trước hiên.',
- N'0963159660', N'Chị Lan Anh - Quản lý Amata', 71, DATEADD(DAY, -2, @Now), DATEADD(DAY, -19, @Now)),
+ N'0963159660', N'Lan Anh - Điều phối (Pilot) Amata', 71, DATEADD(DAY, -2, @Now), DATEADD(DAY, -19, @Now)),
 
 -- 16. #P117 (Owner 2)
 (N'#P117', 2, N'Phòng trọ có gác lửng & cửa sổ lớn gần KCN Biên Hòa 2',
@@ -402,7 +411,7 @@ VALUES
  2050000, 3800, 15000, N'PER_CUBIC', 50000, 30000, 0, 2050000, 30,
  21.5, N'AVAILABLE', N'APPROVED',
  N'Phòng mới sơn sửa, nhiều ánh sáng tự nhiên, cực kỳ thuận tiện cho anh chị em làm việc tại KCN Biên Hòa 2 hoặc KCN Loteco.',
- N'0963159660', N'Chị Lan Anh - Quản lý An Bình', 132, DATEADD(HOUR, -8, @Now), DATEADD(DAY, -5, @Now)),
+ N'0963159660', N'Lan Anh - Điều phối (Pilot) An Bình', 132, DATEADD(HOUR, -8, @Now), DATEADD(DAY, -5, @Now)),
 
 -- 17. #P118 (Owner 3)
 (N'#P118', 3, N'Phòng trọ sinh viên gọn gàng sát ĐH Đồng Nai cổng sau',
@@ -438,7 +447,7 @@ VALUES
  2150000, 3800, 16000, N'PER_CUBIC', 60000, 30000, 50000, 2150000, 30,
  21.0, N'AVAILABLE', N'PENDING',
  N'Nằm giữa trục Amata và ĐH Đồng Nai, thích hợp người đi làm văn phòng hoặc sinh viên năm cuối. Tin mới gửi chờ Admin xác thực ảnh thực tế.',
- N'0963159660', N'Chị Lan Anh - Quản lý Tam Hiệp', 12, DATEADD(MINUTE, -45, @Now), DATEADD(HOUR, -2, @Now)),
+ N'0963159660', N'Lan Anh - Điều phối (Pilot) Tam Hiệp', 12, DATEADD(MINUTE, -45, @Now), DATEADD(HOUR, -2, @Now)),
 
 -- 21. #P122 (Owner 3)
 (N'#P122', 3, N'Phòng trọ giá tiết kiệm gần Công ty Changshin – Thạnh Phú',
@@ -456,7 +465,7 @@ VALUES
  2350000, 3800, 16000, N'PER_CUBIC', 60000, 30000, 50000, 2350000, 30,
  26.0, N'BOOKED', N'APPROVED',
  N'Phòng lớn hiếm có gần KCN Amata, có thể ở 3 người thoải mái, sân để xe rộng.',
- N'0963159660', N'Chị Lan Anh - Quản lý Amata', 102, DATEADD(DAY, -5, @Now), DATEADD(DAY, -31, @Now)),
+ N'0963159660', N'Lan Anh - Điều phối (Pilot) Amata', 102, DATEADD(DAY, -5, @Now), DATEADD(DAY, -31, @Now)),
 
 -- 23. #P124 (Owner 2)
 (N'#P124', 2, N'Phòng trọ mới đẹp gần ĐH Đồng Nai, giờ giấc tự do khóa vân tay',
@@ -465,7 +474,7 @@ VALUES
  2200000, 3800, 16000, N'PER_CUBIC', 60000, 30000, 0, 2200000, 30,
  22.5, N'BOOKED', N'APPROVED',
  N'Khu trọ an ninh tuyệt đối, khóa vân tay 2 lớp, có máy giặt chung sân thượng.',
- N'0963159660', N'Chị Lan Anh - Quản lý Tân Phong', 88, DATEADD(DAY, -5, @Now), DATEADD(DAY, -33, @Now)),
+ N'0963159660', N'Lan Anh - Điều phối (Pilot) Tân Phong', 88, DATEADD(DAY, -5, @Now), DATEADD(DAY, -33, @Now)),
 
 -- 24. #P125 (Owner 2 - PENDING approval example 2)
 (N'#P125', 2, N'Phòng trọ thoáng mát gần cổng sau KCN Biên Hòa 2',
@@ -474,7 +483,115 @@ VALUES
  1800000, 3500, 15000, N'PER_CUBIC', 50000, 30000, 0, 1800000, 30,
  19.0, N'AVAILABLE', N'PENDING',
  N'Khu dân cư quy hoạch đường nhựa sạch đẹp, nhiều cây xanh, mát mẻ quanh năm. Mới đăng chờ Admin duyệt hiển thị.',
- N'0963159660', N'Chị Lan Anh - Quản lý An Bình', 9, DATEADD(HOUR, -1, @Now), DATEADD(HOUR, -3, @Now));
+ N'0963159660', N'Lan Anh - Điều phối An Bình (Pilot)', 9, DATEADD(HOUR, -1, @Now), DATEADD(HOUR, -3, @Now)),
+
+-- 25. #P126 (Owner 5 - Trang Bom / KCN Bau Xeo)
+(N'#P126', 5, N'Phòng trọ mới xây gác lửng, giờ giấc tự do gần cổng KCN Bàu Xéo',
+ N'Đường Võ Nguyên Giáp nhánh, TT. Trảng Bom, H. Trảng Bom, Đồng Nai',
+ 7, 6, 550, N'ĐH Lâm Nghiệp CS2 1.2km',
+ 1550000, 3500, 14000, N'PER_CUBIC', 50000, 25000, 0, 1550000, 30,
+ 20.0, N'AVAILABLE', N'APPROVED',
+ N'Phòng mới xây cao ráo gần KCN Bàu Xéo, thuận tiện công nhân đi làm ca và sinh viên ĐH Lâm Nghiệp. Lối đi riêng, khóa vân tay, bãi xe rộng có mái che.',
+ N'0905667788', N'Anh Minh - Điều phối Trảng Bom', 118, DATEADD(MINUTE, -22, @Now), DATEADD(DAY, -4, @Now)),
+
+-- 26. #P127 (Owner 5 - Trang Bom / DH Lam Nghiep CS2)
+(N'#P127', 5, N'Phòng trọ sinh viên giá mềm sát ĐH Lâm Nghiệp CS2 – Trảng Bom',
+ N'Đường 30 Tháng 4, KP 2, TT. Trảng Bom, H. Trảng Bom, Đồng Nai',
+ 7, 6, 400, N'KCN Bàu Xéo 1.6km',
+ 1350000, 3500, 80000, N'PER_PERSON', 40000, 20000, 0, 1350000, 15,
+ 17.5, N'AVAILABLE', N'APPROVED',
+ N'Phòng giá sinh viên siêu tiết kiệm đi bộ ra ĐH Lâm Nghiệp CS2. Có sẵn bàn học, kệ bếp nhỏ, wifi cáp quang ổn định.',
+ N'0905667788', N'Anh Minh - Điều phối Trảng Bom', 94, DATEADD(HOUR, -2, @Now), DATEADD(DAY, -6, @Now)),
+
+-- 27. #P128 (Owner 5 - Trang Bom Booked)
+(N'#P128', 5, N'Phòng trọ rộng 22m² có lối đi riêng khu phố 3 Trảng Bom',
+ N'Khu phố 3, TT. Trảng Bom, H. Trảng Bom, Đồng Nai',
+ 7, 6, 900, N'Chợ Trảng Bom 500m',
+ 1700000, 3500, 15000, N'PER_CUBIC', 50000, 25000, 0, 1700000, 30,
+ 22.0, N'BOOKED', N'APPROVED',
+ N'Khu dân cư yên tĩnh, đường bê tông xe hơi vào tận nơi, gần chợ Trảng Bom.',
+ N'0905667788', N'Anh Minh - Điều phối Trảng Bom', 67, DATEADD(DAY, -2, @Now), DATEADD(DAY, -16, @Now)),
+
+-- 28. #P129 (Owner 5 - Long Thanh / Tam An)
+(N'#P129', 5, N'Phòng trọ khép kín mới tinh gần KCN Long Thành, đi làm ca thoải mái',
+ N'Tổ 5, Ấp 2, Xã Tam An, H. Long Thành, Đồng Nai',
+ 8, 7, 650, N'Quốc lộ 51 • 900m',
+ 1750000, 3500, 15000, N'PER_CUBIC', 50000, 25000, 0, 1750000, 30,
+ 20.5, N'AVAILABLE', N'APPROVED',
+ N'Cách cổng KCN Long Thành chỉ 3 phút chạy xe, phù hợp công nhân và nhân viên văn phòng. Giờ giấc tự do 24/7, camera an ninh hành lang.',
+ N'0905667788', N'Anh Minh - Điều phối Long Thành', 143, DATEADD(MINUTE, -35, @Now), DATEADD(DAY, -5, @Now)),
+
+-- 29. #P130 (Owner 5 - Long Thanh / Nga 3 Thai Lan)
+(N'#P130', 5, N'Phòng trọ gác đúc thoáng mát gần Ngã 3 Thái Lan & KCN Long Thành',
+ N'Đường ĐT777B, Xã Tam An, H. Long Thành, Đồng Nai',
+ 8, 7, 1100, N'Ngã 3 Thái Lan 1.4km',
+ 1950000, 3600, 15000, N'PER_CUBIC', 50000, 30000, 0, 1950000, 30,
+ 23.0, N'AVAILABLE', N'APPROVED',
+ N'Gác đúc kiên cố thoáng mát, có cửa sổ giếng trời đón gió. Rất thuận tiện di chuyển ra QL51 về Biên Hòa hoặc Vũng Tàu.',
+ N'0905667788', N'Anh Minh - Điều phối Long Thành', 105, DATEADD(HOUR, -3, @Now), DATEADD(DAY, -7, @Now)),
+
+-- 30. #P131 (Owner 5 - Long Thanh Booked)
+(N'#P131', 5, N'Phòng trọ máy lạnh tiện nghi cho kỹ sư làm việc tại KCN Long Thành',
+ N'Khu dân cư Tam An, H. Long Thành, Đồng Nai',
+ 8, 7, 800, N'Cao tốc Long Thành 2.1km',
+ 2450000, 3800, 18000, N'PER_CUBIC', 70000, 30000, 50000, 2450000, 30,
+ 25.0, N'BOOKED', N'APPROVED',
+ N'Phòng đầy đủ máy lạnh, tủ lạnh mini, giường nệm sạch đẹp khu vực an ninh cao.',
+ N'0905667788', N'Anh Minh - Điều phối Long Thành', 81, DATEADD(DAY, -1, @Now), DATEADD(DAY, -19, @Now)),
+
+-- 31. #P132 (Owner 5 - Nhon Trach)
+(N'#P132', 5, N'Phòng trọ công nhân giá tiết kiệm gần KCN Nhơn Trạch 2 & 3',
+ N'Đường Tôn Đức Thắng, P. Hiệp Phước, H. Nhơn Trạch, Đồng Nai',
+ 9, 7, 1400, N'KCN Nhơn Trạch 2 • 600m',
+ 1450000, 3500, 90000, N'PER_PERSON', 40000, 20000, 0, 1450000, 15,
+ 18.0, N'AVAILABLE', N'APPROVED',
+ N'Phòng sạch sẽ thoáng mát sát cụm KCN Nhơn Trạch 2 và 3, điện nước giá bình dân, lối đi riêng không chung chủ.',
+ N'0905667788', N'Anh Minh - Điều phối Nhơn Trạch', 112, DATEADD(HOUR, -6, @Now), DATEADD(DAY, -5, @Now)),
+
+-- 32. #P133 (Owner 5 - Nhon Trach PENDING)
+(N'#P133', 5, N'Phòng trọ có gác lửng an ninh cao gần chợ Hiệp Phước – Nhơn Trạch',
+ N'Khu phố Phước Mỹ, P. Hiệp Phước, H. Nhơn Trạch, Đồng Nai',
+ 9, 7, 1600, N'Chợ Hiệp Phước 350m',
+ 1650000, 3500, 14000, N'PER_CUBIC', 50000, 25000, 0, 1650000, 30,
+ 20.0, N'AVAILABLE', N'PENDING',
+ N'Gần chợ Hiệp Phước và tuyến xe buýt công nhân, chờ Admin duyệt hình ảnh thực tế.',
+ N'0905667788', N'Anh Minh - Điều phối Nhơn Trạch', 14, DATEADD(MINUTE, -50, @Now), DATEADD(HOUR, -4, @Now)),
+
+-- 33. #P134 (Owner 5 - Lang DH Quoc Gia / Dong Hoa Di An)
+(N'#P134', 5, N'Phòng trọ sinh viên có gác gần KTX Khu B – Làng ĐH Quốc Gia',
+ N'Đường Tô Vĩnh Diện, P. Đông Hòa, TP. Dĩ An (Giáp ranh Biên Hòa)',
+ 10, 8, 500, N'Bến xe Miền Đông mới 1.5km',
+ 2150000, 3800, 16000, N'PER_CUBIC', 60000, 30000, 0, 2150000, 30,
+ 21.0, N'AVAILABLE', N'APPROVED',
+ N'Phòng có gác lửng rộng cho 2 sinh viên ở ghép, đi bộ ra cụm trường ĐHQG và trạm xe buýt cực tiện. Khóa vân tay, giờ giấc tự do.',
+ N'0905667788', N'Anh Minh - Điều phối Làng ĐH', 196, DATEADD(MINUTE, -18, @Now), DATEADD(DAY, -3, @Now)),
+
+-- 34. #P135 (Owner 5 - Lang DH / Metro Suoi Tien)
+(N'#P135', 5, N'Phòng mini mới 23m² khóa vân tay, đi bộ ra Trạm Metro & Làng ĐH',
+ N'Đường Thống Nhất nối dài, P. Đông Hòa, TP. Dĩ An (Giáp ranh Biên Hòa)',
+ 10, 8, 750, N'Ga Metro Suối Tiên 1.8km',
+ 2500000, 3800, 18000, N'PER_CUBIC', 70000, 30000, 50000, 2500000, 30,
+ 23.0, N'AVAILABLE', N'APPROVED',
+ N'Căn hộ mini mới bàn giao, có ban công thoáng mát, WC khép kín nước nóng lạnh, phù hợp sinh viên năm cuối hoặc người đi làm tuyến Biên Hòa – Thủ Đức.',
+ N'0905667788', N'Anh Minh - Điều phối Làng ĐH', 161, DATEADD(HOUR, -1, @Now), DATEADD(DAY, -4, @Now)),
+
+-- 35. #P136 (Owner 5 - Lang DH Booked)
+(N'#P136', 5, N'Phòng trọ ở ghép 2–3 sinh viên rộng rãi sát ĐH Bách Khoa CS2',
+ N'Khu phố Tân Lập, P. Đông Hòa, TP. Dĩ An (Giáp ranh Biên Hòa)',
+ 10, 8, 450, N'BigC Dĩ An 1.4km',
+ 2300000, 3800, 16000, N'PER_CUBIC', 60000, 30000, 0, 2300000, 30,
+ 24.5, N'BOOKED', N'APPROVED',
+ N'Diện tích rộng rãi ở nhóm 2–3 bạn thoải mái, sát tuyến xe buýt số 8, 19, 53.',
+ N'0905667788', N'Anh Minh - Điều phối Làng ĐH', 93, DATEADD(DAY, -2, @Now), DATEADD(DAY, -14, @Now)),
+
+-- 36. #P137 (Owner 5 - Trang Bom / Bau Xeo)
+(N'#P137', 5, N'Phòng trọ thoáng mát gần cổng sau KCN Bàu Xéo, bãi xe miễn phí',
+ N'Đường Sông Mây, TT. Trảng Bom, H. Trảng Bom, Đồng Nai',
+ 7, 6, 700, N'KCN Sông Mây 2.8km',
+ 1500000, 3500, 14000, N'PER_CUBIC', 50000, 20000, 0, 1500000, 30,
+ 19.0, N'AVAILABLE', N'APPROVED',
+ N'Phòng thoáng mát hướng gió, giữ xe miễn phí, khu vực an ninh có camera giám sát 24/7.',
+ N'0905667788', N'Anh Minh - Điều phối Trảng Bom', 88, DATEADD(HOUR, -5, @Now), DATEADD(DAY, -5, @Now));
 GO
 
 -- Seed RoomImages (6 images per room)
@@ -508,8 +625,8 @@ CROSS JOIN dbo.Amenities a
 WHERE
     a.Code IN (N'FREE_HOURS', N'EN_SUITE_WC', N'HIGH_SPEED_WIFI', N'SECURITY_CAM_247', N'PARKING')
     OR (a.Code = N'FINGERPRINT_LOCK' AND r.RoomId % 2 = 0)
-    OR (a.Code = N'PRIVATE_ENTRANCE' AND (r.RoomCode IN (N'#P101', N'#P102', N'#P104', N'#P105', N'#P106', N'#P108', N'#P112', N'#P114', N'#P116', N'#P117', N'#P120', N'#P121')))
-    OR (a.Code = N'MEZZANINE' AND (r.RoomCode IN (N'#P102', N'#P104', N'#P106', N'#P109', N'#P114', N'#P117', N'#P123')));
+    OR (a.Code = N'PRIVATE_ENTRANCE' AND (r.RoomCode IN (N'#P101', N'#P102', N'#P104', N'#P105', N'#P106', N'#P108', N'#P112', N'#P114', N'#P116', N'#P117', N'#P120', N'#P121', N'#P126', N'#P128', N'#P129', N'#P130', N'#P132', N'#P134', N'#P135', N'#P137')))
+    OR (a.Code = N'MEZZANINE' AND (r.RoomCode IN (N'#P102', N'#P104', N'#P106', N'#P109', N'#P114', N'#P117', N'#P123', N'#P126', N'#P130', N'#P133', N'#P134')));
 GO
 
 -- Seed RoomLandmarks
@@ -539,7 +656,7 @@ SELECT r.RoomId, 1, N'Nguyễn Văn An', N'0911223344', r.MonthlyPrice + 350000,
 FROM dbo.Rooms r WHERE r.RoomCode IN (N'#P101');
 INSERT INTO dbo.ZaloInquiries (RoomId, CustomerUserId, CustomerName, CustomerPhone, EstimatedMonthlyTotal, Channel, LeadStatus, AppointmentNote, CreatedAt)
 SELECT r.RoomId, NULL, N'Khách vãng lai', NULL, r.MonthlyPrice + 320000, N'ZALO_QR', N'NEW', N'Quét mã QR từ trang chi tiết', DATEADD(HOUR, -5, SYSDATETIME())
-FROM dbo.Rooms r WHERE r.RoomCode IN (N'#P105', N'#P106', N'#P108');
+FROM dbo.Rooms r WHERE r.RoomCode IN (N'#P105', N'#P106', N'#P108', N'#P126', N'#P134');
 GO
 
 -- Seed 1 sample RoomReport for Admin moderation demo

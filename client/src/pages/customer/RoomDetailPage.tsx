@@ -14,6 +14,7 @@ import {
   MapPin,
   Maximize2,
   ShieldCheck,
+  Smartphone,
   X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -32,6 +33,9 @@ import {
   formatMoney,
   formatPriceVnd,
   formatRelativeTime,
+  getDemoZaloOverride,
+  getEffectiveZaloPhone,
+  setDemoZaloOverride,
 } from '../../utils/format';
 
 interface RoomDetailPageProps {
@@ -61,6 +65,9 @@ export function RoomDetailPage({
   const [estimatedTotal, setEstimatedTotal] = useState<number>(() =>
     computeDefaultMonthlyEstimate(room)
   );
+  const [editingTestPhone, setEditingTestPhone] = useState(false);
+  const [testPhoneInput, setTestPhoneInput] = useState(() => getDemoZaloOverride());
+  const [, setQrVersion] = useState(0);
 
   // Report listing modal
   const [reportOpen, setReportOpen] = useState(false);
@@ -88,6 +95,7 @@ export function RoomDetailPage({
   const sideImage2 = images[2] ?? images[0];
   const extraCount = Math.max(0, images.length - 2);
 
+  const { phone: effectiveZaloPhone, isOverridden } = getEffectiveZaloPhone(room);
   const zaloUrl = buildZaloDeepLink(room);
   const prefilledMsg = buildZaloInquiryMessage(room, estimatedTotal);
   const shareUrl = buildRoomShareUrl(room);
@@ -149,7 +157,7 @@ export function RoomDetailPage({
             onClick={onNavigateDirectory}
             className="hover:text-[#0F766E] font-medium cursor-pointer"
           >
-            Biên Hòa – Vĩnh Cửu
+            {room.district}
           </button>
           <span>&gt;</span>
           <span className="text-[#0F172A] font-bold">Phòng {room.roomCode}</span>
@@ -372,9 +380,14 @@ export function RoomDetailPage({
           {isAvailable ? (
             <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-lg shadow-slate-200/50 overflow-hidden">
               <div className="px-5 py-4 bg-[#F0FDFA] border-b border-[#CCFBF1]">
-                <h2 className="text-base font-extrabold text-[#0F172A]">
-                  Kết nối tư vấn trực tiếp qua Zalo
-                </h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base font-extrabold text-[#0F172A]">
+                    Kết nối tư vấn trực tiếp qua Zalo
+                  </h2>
+                  <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-[#0F766E] border border-[#CCFBF1]">
+                    Pilot
+                  </span>
+                </div>
                 <p className="text-xs text-[#0F766E] font-medium mt-0.5">
                   {room.contactName} • {room.inquiryCount} lượt quan tâm
                 </p>
@@ -408,11 +421,63 @@ export function RoomDetailPage({
                     <QRCodeSVG value={zaloUrl} size={138} level="M" includeMargin={false} />
                   </div>
                   <p className="mt-2.5 text-xs font-semibold text-[#334155]">
-                    Quét mã QR bằng Zalo trên điện thoại để nhắn ngay
+                    Quét mã QR bằng Zalo để nhắn ngay ({effectiveZaloPhone})
                   </p>
                   <span className="mt-0.5 text-[11px] text-[#64748B]">
-                    Zalo chủ trọ: {room.zaloPhone}
+                    {isOverridden
+                      ? `Đang dùng SĐT test của bạn (mẫu gốc: ${room.zaloPhone})`
+                      : 'Kênh điều phối Zalo mẫu (Pilot) — tự đính kèm mã phòng'}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => setEditingTestPhone((p) => !p)}
+                    className="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-[#E2E8F0] hover:border-[#0068FF] text-[11px] font-semibold text-[#334155] cursor-pointer"
+                  >
+                    <Smartphone className="w-3 h-3 text-[#0068FF]" />
+                    <span>{isOverridden ? 'Đổi SĐT test QR khác' : 'Demo 1 mình? Đổi SĐT nhận Zalo test'}</span>
+                  </button>
+
+                  {editingTestPhone && (
+                    <div className="mt-2.5 w-full p-2.5 rounded-lg bg-white border border-[#CBD5E1] text-left space-y-2">
+                      <label className="block text-[11px] font-bold text-[#334155]">
+                        SĐT Zalo của bạn để test quét QR:
+                      </label>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="tel"
+                          value={testPhoneInput}
+                          onChange={(e) => setTestPhoneInput(e.target.value)}
+                          placeholder="090xxxxxxx"
+                          className="flex-1 h-8 px-2.5 rounded-md border border-[#CBD5E1] text-xs outline-none focus:border-[#0068FF]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDemoZaloOverride(testPhoneInput);
+                            setQrVersion((v) => v + 1);
+                            setEditingTestPhone(false);
+                          }}
+                          className="h-8 px-2.5 rounded-md bg-[#0068FF] text-white text-xs font-bold cursor-pointer"
+                        >
+                          Lưu
+                        </button>
+                        {isOverridden && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDemoZaloOverride('');
+                              setTestPhoneInput('');
+                              setQrVersion((v) => v + 1);
+                              setEditingTestPhone(false);
+                            }}
+                            className="h-8 px-2 rounded-md border border-[#E2E8F0] text-xs font-semibold text-[#475569] cursor-pointer"
+                          >
+                            Gốc
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <a

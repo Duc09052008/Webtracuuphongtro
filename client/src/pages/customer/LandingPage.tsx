@@ -81,7 +81,7 @@ export function LandingPage({
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/12 border border-white/25 text-xs font-semibold tracking-wide text-emerald-100 mb-4 backdrop-blur-md">
                 <span className="w-2 h-2 rounded-full bg-[#4ADE80] animate-pulse" />
                 <span>
-                  Xác thực trực tiếp {summary.availableRooms}/{summary.totalRooms} phòng còn trống tại Biên Hòa – Vĩnh Cửu
+                  Xác thực trực tiếp {summary.availableRooms}/{summary.totalRooms} phòng còn trống • Đồng Nai &amp; Vùng lân cận
                 </span>
               </div>
 
@@ -104,7 +104,7 @@ export function LandingPage({
                     type="text"
                     value={heroQuery}
                     onChange={(e) => setHeroQuery(e.target.value)}
-                    placeholder="Nhập mã phòng #P102, ĐH Lạc Hồng, ĐH Đồng Nai hoặc KCN Amata..."
+                    placeholder="Nhập mã #P102, ĐH Lạc Hồng, KCN Amata, Long Thành hoặc Làng ĐH..."
                     className="w-full h-12 pl-11 pr-4 text-sm sm:text-[15px] text-[#0F172A] placeholder:text-[#94A3B8] bg-transparent outline-none"
                   />
                 </div>
@@ -131,7 +131,7 @@ export function LandingPage({
               {/* Quick Suggestion Chips */}
               <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-teal-100/85 font-medium">Tìm nhanh:</span>
-                {['#P102', '#P101', '#P104', 'KCN Amata', 'ĐH Lạc Hồng'].map((chip) => (
+                {['#P102', 'ĐH Lạc Hồng', 'KCN Amata', 'KCN Long Thành', 'Làng ĐH – Dĩ An'].map((chip) => (
                   <button
                     key={chip}
                     type="button"
@@ -242,7 +242,7 @@ export function LandingPage({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {landmarks.map((lm) => (
               <button
                 key={lm.landmarkId}
