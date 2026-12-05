@@ -544,6 +544,7 @@ export function App() {
               </div>
             ) : (
               <RoomDetailPage
+                key={detailData.room.roomId}
                 room={detailData.room}
                 similarAvailableRooms={detailData.similarAvailableRooms}
                 onNavigateHome={() => navigate({ name: 'landing' }, '/')}

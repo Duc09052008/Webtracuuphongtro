@@ -148,11 +148,14 @@ export function LandlordDashboardPage({
   };
 
   const handleDuplicateRoom = (room: Room) => {
-    const nextNum = rooms.length + 126;
+    const maxCodeNum = rooms.reduce((max, r) => {
+      const n = Number(r.roomCode.replace(/\D/g, ''));
+      return Number.isFinite(n) ? Math.max(max, n) : max;
+    }, 137);
     const cloned: Room = {
       ...room,
       roomId: 0,
-      roomCode: `#P${nextNum}`,
+      roomCode: `#P${Math.max(138, maxCodeNum + 1)}`,
       title: `${room.title} (Phòng mới)`,
       status: 'AVAILABLE',
     };

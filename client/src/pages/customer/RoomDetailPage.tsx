@@ -197,6 +197,21 @@ export function RoomDetailPage({
         </div>
       </div>
 
+      {/* Pending / Rejected Preview Banner for Landlord/Admin */}
+      {room.approvalStatus !== 'APPROVED' && (
+        <div
+          role="status"
+          className="mb-4 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 flex items-center gap-3 text-xs sm:text-sm text-amber-900"
+        >
+          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>
+            Tin phòng <strong>{room.roomCode}</strong> đang ở trạng thái{' '}
+            <strong>{room.approvalStatus === 'PENDING' ? 'Chờ Admin kiểm duyệt' : 'Từ chối hiển thị'}</strong>{' '}
+            — chưa xuất hiện công khai trong danh sách tìm kiếm.
+          </span>
+        </div>
+      )}
+
       {/* Screen 4: Booked Crimson Red Alert Banner */}
       {!isAvailable && (
         <div
@@ -348,7 +363,7 @@ export function RoomDetailPage({
           </div>
 
           {/* Interactive Monthly Total Cost Estimator (Core EPICS Requirement) */}
-          <CostEstimatorCard room={room} onEstimateChange={setEstimatedTotal} />
+          <CostEstimatorCard key={room.roomId} room={room} onEstimateChange={setEstimatedTotal} />
 
           {/* 3-Column Grid of Basic Amenity Icons */}
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6">

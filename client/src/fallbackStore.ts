@@ -422,7 +422,10 @@ export const staticApi = {
     } else if (filters.categoryTag === 'budget') {
       list = list.filter((r) => r.monthlyPrice <= 1650000);
     } else if (filters.categoryTag === 'industrial') {
-      list = list.filter((r) => (r.primaryLandmarkId === 3 || r.primaryLandmarkId === 4) && r.distanceMeters <= 1500);
+      const industrialLandmarkIds = new Set(
+        db.landmarks.filter((l) => l.category === 'INDUSTRIAL_ZONE').map((l) => l.landmarkId)
+      );
+      list = list.filter((r) => industrialLandmarkIds.has(r.primaryLandmarkId) && r.distanceMeters <= 1500);
     } else if (filters.categoryTag === 'today') {
       const dayAgo = Date.now() - 86_400_000;
       list = list.filter((r) => new Date(r.updatedAt).getTime() >= dayAgo);
@@ -434,8 +437,11 @@ export const staticApi = {
         (r) =>
           r.roomCode.toLowerCase().includes(q) ||
           r.title.toLowerCase().includes(q) ||
+          r.address.toLowerCase().includes(q) ||
           r.wardName.toLowerCase().includes(q) ||
-          r.landmarkName.toLowerCase().includes(q)
+          r.district.toLowerCase().includes(q) ||
+          r.landmarkName.toLowerCase().includes(q) ||
+          r.landmarkShortName.toLowerCase().includes(q)
       );
     }
 
@@ -681,6 +687,10 @@ export const staticApi = {
       const room = db.rooms.find((r) => r.roomId === editingRoomId);
       if (!room) throw new Error('Không tìm thấy phòng.');
       if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) throw new Error('Không có quyền.');
+      if (db.rooms.some((r) => r.roomCode.toUpperCase() === cleanCode && r.roomId !== editingRoomId)) {
+        throw new Error(`Mã phòng ${cleanCode} đã được sử dụng cho phòng khác.`);
+      }
+      const oldStatus = room.status;
       Object.assign(room, {
         roomCode: cleanCode,
         title: payload.title,
@@ -693,6 +703,7 @@ export const staticApi = {
         landmarkShortName: lm.shortName,
         landmarkSlug: lm.slug,
         distanceMeters: payload.distanceMeters,
+        secondaryDistanceText: payload.secondaryDistanceText,
         monthlyPrice: payload.monthlyPrice,
         electricityPrice: payload.electricityPrice,
         waterPrice: payload.waterPrice,
@@ -710,6 +721,18 @@ export const staticApi = {
         amenities: ams,
         updatedAt: new Date().toISOString(),
       });
+      if (oldStatus !== payload.status) {
+        db.logs.unshift({
+          logId: Math.max(0, ...db.logs.map((l) => l.logId)) + 1,
+          roomId: room.roomId,
+          roomCode: room.roomCode,
+          oldStatus,
+          newStatus: payload.status,
+          changedAt: room.updatedAt,
+          note: 'Cập nhật từ form chủ trọ',
+          actorName: user.fullName,
+        });
+      }
       saveDb(db);
       const mine = db.rooms.filter((r) => r.ownerUserId === room.ownerUserId);
       return { room, summary: { totalRooms: mine.length, availableRooms: mine.filter((r) => r.status === 'AVAILABLE').length, bookedRooms: mine.filter((r) => r.status === 'BOOKED').length } };
@@ -868,6 +891,16 @@ export const staticApi = {
     if (room) {
       room.approvalStatus = approvalStatus;
       room.updatedAt = new Date().toISOString();
+      db.logs.unshift({
+        logId: Math.max(0, ...db.logs.map((l) => l.logId)) + 1,
+        roomId: room.roomId,
+        roomCode: room.roomCode,
+        oldStatus: room.status,
+        newStatus: room.status,
+        changedAt: room.updatedAt,
+        note: `Admin cập nhật kiểm duyệt: ${approvalStatus}`,
+        actorName: user.fullName,
+      });
       saveDb(db);
     }
     return { roomId, approvalStatus };

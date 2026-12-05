@@ -122,7 +122,7 @@ public static class LandlordEndpoints
             // Verified landlords/admins get auto-approved; newly registered unverified landlords go PENDING for Admin check
             var approvalStatus = (user.Role == "ADMIN" || ownerInfo.IsVerified) ? "APPROVED" : "PENDING";
 
-            var wardName = await db.QuerySingleOrDefaultAsync<string>("SELECT Name FROM dbo.Wards WHERE WardId = @WardId", new { req.WardId }) ?? "Biên Hòa";
+            var wardName = await db.QuerySingleOrDefaultAsync<string>("SELECT Name FROM dbo.Wards WHERE WardId = @WardId", new { req.WardId }) ?? "Đồng Nai";
             var address = string.IsNullOrWhiteSpace(req.Address) ? $"Khu vực {wardName}, Đồng Nai" : req.Address.Trim();
 
             var newId = await db.QuerySingleAsync<int>("""
@@ -215,8 +215,8 @@ public static class LandlordEndpoints
             var err = security.RequireRole(ctx, out var user, "LANDLORD", "ADMIN");
             if (err is not null) return err;
 
-            var existing = await db.QuerySingleOrDefaultAsync<(int RoomId, int OwnerUserId, string Status)?>(
-                "SELECT RoomId, OwnerUserId, Status FROM dbo.Rooms WHERE RoomId = @RoomId", new { RoomId = roomId });
+            var existing = await db.QuerySingleOrDefaultAsync<(int RoomId, int OwnerUserId, string Status, int PrimaryLandmarkId)?>(
+                "SELECT RoomId, OwnerUserId, Status, PrimaryLandmarkId FROM dbo.Rooms WHERE RoomId = @RoomId", new { RoomId = roomId });
 
             if (existing is null)
             {
@@ -239,7 +239,7 @@ public static class LandlordEndpoints
 
             var newStatus = req.Status?.Trim().ToUpperInvariant() == "BOOKED" ? "BOOKED" : "AVAILABLE";
             var waterType = req.WaterBillingType?.Trim().ToUpperInvariant() == "PER_PERSON" ? "PER_PERSON" : "PER_CUBIC";
-            var wardName = await db.QuerySingleOrDefaultAsync<string>("SELECT Name FROM dbo.Wards WHERE WardId = @WardId", new { req.WardId }) ?? "Biên Hòa";
+            var wardName = await db.QuerySingleOrDefaultAsync<string>("SELECT Name FROM dbo.Wards WHERE WardId = @WardId", new { req.WardId }) ?? "Đồng Nai";
 
             await db.ExecuteAsync("""
                 UPDATE dbo.Rooms
@@ -303,6 +303,20 @@ public static class LandlordEndpoints
                         new { RoomId = roomId, AmenityId = amId });
                 }
             }
+
+            if (existing.Value.PrimaryLandmarkId != req.PrimaryLandmarkId)
+            {
+                await db.ExecuteAsync(
+                    "DELETE FROM dbo.RoomLandmarks WHERE RoomId = @RoomId AND LandmarkId = @OldLmId",
+                    new { RoomId = roomId, OldLmId = existing.Value.PrimaryLandmarkId });
+            }
+            await db.ExecuteAsync("""
+                IF EXISTS (SELECT 1 FROM dbo.RoomLandmarks WHERE RoomId = @RoomId AND LandmarkId = @LmId)
+                    UPDATE dbo.RoomLandmarks SET DistanceMeters = @Dist WHERE RoomId = @RoomId AND LandmarkId = @LmId
+                ELSE
+                    INSERT INTO dbo.RoomLandmarks (RoomId, LandmarkId, DistanceMeters) VALUES (@RoomId, @LmId, @Dist)
+                """,
+                new { RoomId = roomId, LmId = req.PrimaryLandmarkId, Dist = Math.Max(50, req.DistanceMeters) });
 
             if (existing.Value.Status != newStatus)
             {
