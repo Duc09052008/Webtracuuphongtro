@@ -757,6 +757,7 @@ export const staticApi = {
         phone: u.phone,
         role: u.role,
         zaloPhone: u.zaloPhone,
+        quickPin: u.quickPin ?? null,
         isVerified: u.isVerified,
         isActive: u.isActive,
         createdAt: ago(14400),
@@ -791,6 +792,101 @@ export const staticApi = {
       saveDb(db);
     }
     return { updated: true };
+  },
+
+  adminCreateUser(
+    payload: {
+      fullName: string;
+      email: string;
+      phone: string;
+      password: string;
+      role: UserRole;
+      zaloPhone?: string;
+      quickPin?: string;
+      isVerified: boolean;
+    },
+    token: string | null
+  ) {
+    const db = loadDb();
+    const actor = currentStaticUser(db, token);
+    if (!actor || actor.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    const email = payload.email.trim().toLowerCase();
+    const phone = payload.phone.trim();
+    if (db.users.some((u) => u.email.toLowerCase() === email || u.phone === phone)) {
+      throw new Error('Email hoặc số điện thoại này đã tồn tại.');
+    }
+    const nextId = Math.max(0, ...db.users.map((u) => u.userId)) + 1;
+    db.users.push({
+      userId: nextId,
+      fullName: payload.fullName.trim(),
+      email,
+      phone,
+      password: payload.password,
+      role: payload.role,
+      zaloPhone: payload.zaloPhone?.trim() || phone,
+      quickPin: payload.role !== 'CUSTOMER' ? payload.quickPin || '2026' : null,
+      isVerified: payload.isVerified,
+      isActive: true,
+      hasQuickPin: payload.role !== 'CUSTOMER',
+    });
+    saveDb(db);
+    return { userId: nextId };
+  },
+
+  adminUpdateUser(
+    userId: number,
+    payload: {
+      fullName: string;
+      email: string;
+      phone: string;
+      role: UserRole;
+      zaloPhone?: string;
+      quickPin?: string;
+      isVerified: boolean;
+      isActive: boolean;
+    },
+    token: string | null
+  ) {
+    const db = loadDb();
+    const actor = currentStaticUser(db, token);
+    if (!actor || actor.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    const target = db.users.find((u) => u.userId === userId);
+    if (!target) throw new Error('Không tìm thấy tài khoản.');
+    const email = payload.email.trim().toLowerCase();
+    const phone = payload.phone.trim();
+    if (db.users.some((u) => (u.email.toLowerCase() === email || u.phone === phone) && u.userId !== userId)) {
+      throw new Error('Email hoặc SĐT đã thuộc về tài khoản khác.');
+    }
+    Object.assign(target, {
+      fullName: payload.fullName.trim(),
+      email,
+      phone,
+      role: payload.role,
+      zaloPhone: payload.zaloPhone?.trim() || phone,
+      quickPin: payload.quickPin?.trim().length === 4 ? payload.quickPin.trim() : target.quickPin,
+      isVerified: payload.isVerified,
+      isActive: payload.isActive,
+    });
+    saveDb(db);
+    return { updated: true };
+  },
+
+  adminResetPassword(
+    userId: number,
+    payload: { newPassword: string; newQuickPin?: string },
+    token: string | null
+  ) {
+    const db = loadDb();
+    const actor = currentStaticUser(db, token);
+    if (!actor || actor.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    const target = db.users.find((u) => u.userId === userId);
+    if (!target) throw new Error('Không tìm thấy tài khoản.');
+    target.password = payload.newPassword;
+    if (payload.newQuickPin && payload.newQuickPin.trim().length === 4) {
+      target.quickPin = payload.newQuickPin.trim();
+    }
+    saveDb(db);
+    return { updated: true, message: 'Đã cập nhật mật khẩu mới thành công.' };
   },
 
   resolveReport(reportId: number, reportStatus: 'OPEN' | 'RESOLVED', token: string | null) {

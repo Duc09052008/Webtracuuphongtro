@@ -33,7 +33,7 @@ public static class AdminEndpoints
 
             var users = (await db.QueryAsync("""
                 SELECT
-                    u.UserId, u.FullName, u.Email, u.Phone, u.Role, u.ZaloPhone,
+                    u.UserId, u.FullName, u.Email, u.Phone, u.Role, u.ZaloPhone, u.QuickPin,
                     u.IsVerified, u.IsActive, u.CreatedAt,
                     (SELECT COUNT(*) FROM dbo.Rooms r WHERE r.OwnerUserId = u.UserId) AS RoomCount
                 FROM dbo.Users u
@@ -117,6 +117,152 @@ public static class AdminEndpoints
                 new { req.IsActive, req.IsVerified, UserId = userId });
 
             return Results.Ok(new { updated = true });
+        });
+
+        group.MapPost("/users", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            AdminCreateUserRequest req) =>
+        {
+            var err = security.RequireRole(ctx, out _, "ADMIN");
+            if (err is not null) return err;
+
+            var fullName = (req.FullName ?? string.Empty).Trim();
+            var email = (req.Email ?? string.Empty).Trim().ToLowerInvariant();
+            var phone = (req.Phone ?? string.Empty).Trim();
+            var role = (req.Role ?? "CUSTOMER").Trim().ToUpperInvariant();
+            if (role != "CUSTOMER" && role != "LANDLORD" && role != "ADMIN") role = "CUSTOMER";
+
+            if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(phone) || (req.Password?.Length ?? 0) < 6)
+            {
+                return Results.BadRequest(new { message = "Vui lòng nhập đầy đủ họ tên, email, SĐT và mật khẩu tối thiểu 6 ký tự." });
+            }
+
+            var dup = await db.QuerySingleAsync<int>(
+                "SELECT COUNT(1) FROM dbo.Users WHERE LOWER(Email) = @Email OR Phone = @Phone",
+                new { Email = email, Phone = phone });
+            if (dup > 0)
+            {
+                return Results.Conflict(new { message = "Email hoặc số điện thoại này đã tồn tại." });
+            }
+
+            var hash = SecurityService.HashPassword(req.Password!);
+            var pin = (role == "LANDLORD" || role == "ADMIN")
+                ? (!string.IsNullOrWhiteSpace(req.QuickPin) && req.QuickPin.Trim().Length == 4 ? req.QuickPin.Trim() : "2026")
+                : null;
+
+            var newId = await db.QuerySingleAsync<int>("""
+                INSERT INTO dbo.Users (FullName, Email, Phone, PasswordHash, Role, ZaloPhone, QuickPin, IsVerified, IsActive)
+                OUTPUT INSERTED.UserId
+                VALUES (@FullName, @Email, @Phone, @PasswordHash, @Role, @ZaloPhone, @QuickPin, @IsVerified, 1)
+                """,
+                new
+                {
+                    FullName = fullName,
+                    Email = email,
+                    Phone = phone,
+                    PasswordHash = hash,
+                    Role = role,
+                    ZaloPhone = string.IsNullOrWhiteSpace(req.ZaloPhone) ? phone : req.ZaloPhone.Trim(),
+                    QuickPin = pin,
+                    req.IsVerified
+                });
+
+            return Results.Created($"/api/admin/users/{newId}", new { userId = newId });
+        });
+
+        group.MapPut("/users/{userId:int}", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int userId,
+            AdminUpdateUserRequest req) =>
+        {
+            var err = security.RequireRole(ctx, out var actor, "ADMIN");
+            if (err is not null) return err;
+
+            var fullName = (req.FullName ?? string.Empty).Trim();
+            var email = (req.Email ?? string.Empty).Trim().ToLowerInvariant();
+            var phone = (req.Phone ?? string.Empty).Trim();
+            var role = (req.Role ?? "CUSTOMER").Trim().ToUpperInvariant();
+            if (role != "CUSTOMER" && role != "LANDLORD" && role != "ADMIN") role = "CUSTOMER";
+
+            if (actor!.UserId == userId && (!req.IsActive || role != "ADMIN"))
+            {
+                return Results.BadRequest(new { message = "Không thể tự khóa hoặc hạ quyền Admin đang đăng nhập." });
+            }
+
+            var dup = await db.QuerySingleAsync<int>(
+                "SELECT COUNT(1) FROM dbo.Users WHERE (LOWER(Email) = @Email OR Phone = @Phone) AND UserId <> @UserId",
+                new { Email = email, Phone = phone, UserId = userId });
+            if (dup > 0)
+            {
+                return Results.Conflict(new { message = "Email hoặc SĐT đã thuộc về tài khoản khác." });
+            }
+
+            var pin = !string.IsNullOrWhiteSpace(req.QuickPin) && req.QuickPin.Trim().Length == 4
+                ? req.QuickPin.Trim()
+                : null;
+
+            await db.ExecuteAsync("""
+                UPDATE dbo.Users
+                SET FullName = @FullName,
+                    Email = @Email,
+                    Phone = @Phone,
+                    Role = @Role,
+                    ZaloPhone = @ZaloPhone,
+                    QuickPin = COALESCE(@QuickPin, QuickPin),
+                    IsVerified = @IsVerified,
+                    IsActive = @IsActive
+                WHERE UserId = @UserId
+                """,
+                new
+                {
+                    UserId = userId,
+                    FullName = fullName,
+                    Email = email,
+                    Phone = phone,
+                    Role = role,
+                    ZaloPhone = string.IsNullOrWhiteSpace(req.ZaloPhone) ? phone : req.ZaloPhone.Trim(),
+                    QuickPin = pin,
+                    req.IsVerified,
+                    req.IsActive
+                });
+
+            return Results.Ok(new { updated = true });
+        });
+
+        group.MapPatch("/users/{userId:int}/password", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int userId,
+            AdminResetPasswordRequest req) =>
+        {
+            var err = security.RequireRole(ctx, out _, "ADMIN");
+            if (err is not null) return err;
+
+            if (string.IsNullOrWhiteSpace(req.NewPassword) || req.NewPassword.Length < 6)
+            {
+                return Results.BadRequest(new { message = "Mật khẩu mới phải có ít nhất 6 ký tự." });
+            }
+
+            var hash = SecurityService.HashPassword(req.NewPassword);
+            var pin = !string.IsNullOrWhiteSpace(req.NewQuickPin) && req.NewQuickPin.Trim().Length == 4
+                ? req.NewQuickPin.Trim()
+                : null;
+
+            var rows = await db.ExecuteAsync("""
+                UPDATE dbo.Users
+                SET PasswordHash = @Hash,
+                    QuickPin = COALESCE(@QuickPin, QuickPin)
+                WHERE UserId = @UserId
+                """,
+                new { Hash = hash, QuickPin = pin, UserId = userId });
+
+            if (rows == 0) return Results.NotFound(new { message = "Không tìm thấy tài khoản." });
+            return Results.Ok(new { updated = true, message = "Đã cập nhật mật khẩu mới thành công." });
         });
 
         group.MapPatch("/reports/{reportId:int}", async (

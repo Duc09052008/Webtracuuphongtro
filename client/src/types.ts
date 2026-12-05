@@ -211,6 +211,7 @@ export interface AdminOverviewResponse {
     phone: string;
     role: UserRole;
     zaloPhone?: string | null;
+    quickPin?: string | null;
     isVerified: boolean;
     isActive: boolean;
     createdAt: string;

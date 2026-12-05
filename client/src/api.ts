@@ -14,6 +14,7 @@ import type {
   RoomStatus,
   RoomSummaryStats,
   UpsertRoomPayload,
+  UserRole,
 } from './types';
 
 const TOKEN_STORAGE_KEY = 'nexus_auth_token';
@@ -338,6 +339,54 @@ export function updateUserStatus(
     `/api/admin/users/${userId}/status`,
     { method: 'PATCH', body: JSON.stringify(payload) },
     () => staticApi.updateUserStatus(userId, payload, getStoredToken())
+  );
+}
+
+export function adminCreateUser(payload: {
+  fullName: string;
+  email: string;
+  phone: string;
+  password: string;
+  role: UserRole;
+  zaloPhone?: string;
+  quickPin?: string;
+  isVerified: boolean;
+}): Promise<{ userId: number }> {
+  return requestJson(
+    '/api/admin/users',
+    { method: 'POST', body: JSON.stringify(payload) },
+    () => staticApi.adminCreateUser(payload, getStoredToken())
+  );
+}
+
+export function adminUpdateUser(
+  userId: number,
+  payload: {
+    fullName: string;
+    email: string;
+    phone: string;
+    role: UserRole;
+    zaloPhone?: string;
+    quickPin?: string;
+    isVerified: boolean;
+    isActive: boolean;
+  }
+): Promise<{ updated: boolean }> {
+  return requestJson(
+    `/api/admin/users/${userId}`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    () => staticApi.adminUpdateUser(userId, payload, getStoredToken())
+  );
+}
+
+export function adminResetPassword(
+  userId: number,
+  payload: { newPassword: string; newQuickPin?: string }
+): Promise<{ updated: boolean; message: string }> {
+  return requestJson(
+    `/api/admin/users/${userId}/password`,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    () => staticApi.adminResetPassword(userId, payload, getStoredToken())
   );
 }
 

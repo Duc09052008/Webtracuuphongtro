@@ -5,14 +5,21 @@ import {
   CheckCircle2,
   ClipboardList,
   Eye,
+  EyeOff,
   Flag,
+  KeyRound,
   MessageCircle,
+  Pencil,
   ShieldAlert,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
+  adminCreateUser,
+  adminResetPassword,
+  adminUpdateUser,
   fetchAdminOverview,
   resolveReport,
   toggleLandlordRoomStatus,
@@ -20,7 +27,7 @@ import {
   updateUserStatus,
 } from '../../api';
 import { NexusLogo } from '../../components/Icons';
-import type { AdminOverviewResponse, ApprovalStatus, AuthUser, Room } from '../../types';
+import type { AdminOverviewResponse, ApprovalStatus, AuthUser, Room, UserRole } from '../../types';
 import { formatPriceVnd, formatRelativeTime } from '../../utils/format';
 
 interface AdminSystemPageProps {
@@ -43,6 +50,31 @@ export function AdminSystemPage({
   const [tab, setTab] = useState<AdminTab>('rooms');
   const [approvalFilter, setApprovalFilter] = useState<'ALL' | ApprovalStatus>('ALL');
   const [toast, setToast] = useState<string | null>(null);
+
+  // User Create/Edit Modal
+  const [userModalOpen, setUserModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<AdminOverviewResponse['users'][number] | null>(null);
+  const [userFormError, setUserFormError] = useState<string | null>(null);
+  const [savingUser, setSavingUser] = useState(false);
+  const [userForm, setUserForm] = useState({
+    fullName: '',
+    email: '',
+    phone: '',
+    password: '',
+    role: 'LANDLORD' as UserRole,
+    zaloPhone: '',
+    quickPin: '2026',
+    isVerified: true,
+    isActive: true,
+  });
+
+  // Reset Password Modal
+  const [pwModalUser, setPwModalUser] = useState<AdminOverviewResponse['users'][number] | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [newQuickPin, setNewQuickPin] = useState('');
+  const [showPw, setShowPw] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [savingPw, setSavingPw] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -96,6 +128,107 @@ export function AdminSystemPage({
     await resolveReport(reportId, 'RESOLVED');
     await loadOverview();
     showToast('Đã đánh dấu xử lý báo cáo');
+  };
+
+  const openCreateUserModal = () => {
+    setEditingUser(null);
+    setUserFormError(null);
+    setUserForm({
+      fullName: '',
+      email: '',
+      phone: '',
+      password: '',
+      role: 'LANDLORD',
+      zaloPhone: '',
+      quickPin: '2026',
+      isVerified: true,
+      isActive: true,
+    });
+    setUserModalOpen(true);
+  };
+
+  const openEditUserModal = (u: AdminOverviewResponse['users'][number]) => {
+    setEditingUser(u);
+    setUserFormError(null);
+    setUserForm({
+      fullName: u.fullName,
+      email: u.email,
+      phone: u.phone,
+      password: '',
+      role: u.role,
+      zaloPhone: u.zaloPhone || u.phone,
+      quickPin: u.quickPin || '2026',
+      isVerified: u.isVerified,
+      isActive: u.isActive,
+    });
+    setUserModalOpen(true);
+  };
+
+  const handleSaveUser = async (e: FormEvent) => {
+    e.preventDefault();
+    setUserFormError(null);
+    setSavingUser(true);
+    try {
+      if (editingUser) {
+        await adminUpdateUser(editingUser.userId, {
+          fullName: userForm.fullName,
+          email: userForm.email,
+          phone: userForm.phone,
+          role: userForm.role,
+          zaloPhone: userForm.zaloPhone,
+          quickPin: userForm.quickPin,
+          isVerified: userForm.isVerified,
+          isActive: userForm.isActive,
+        });
+        showToast(`Đã cập nhật tài khoản ${userForm.fullName}`);
+      } else {
+        await adminCreateUser({
+          fullName: userForm.fullName,
+          email: userForm.email,
+          phone: userForm.phone,
+          password: userForm.password,
+          role: userForm.role,
+          zaloPhone: userForm.zaloPhone,
+          quickPin: userForm.quickPin,
+          isVerified: userForm.isVerified,
+        });
+        showToast(`Đã tạo tài khoản ${userForm.fullName}`);
+      }
+      setUserModalOpen(false);
+      await Promise.all([loadOverview(), onDataChanged()]);
+    } catch (err) {
+      setUserFormError(err instanceof Error ? err.message : 'Lỗi lưu tài khoản');
+    } finally {
+      setSavingUser(false);
+    }
+  };
+
+  const openResetPwModal = (u: AdminOverviewResponse['users'][number]) => {
+    setPwModalUser(u);
+    setNewPassword('');
+    setNewQuickPin(u.quickPin || '');
+    setShowPw(false);
+    setPwError(null);
+  };
+
+  const handleResetPasswordSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!pwModalUser) return;
+    setPwError(null);
+    setSavingPw(true);
+    try {
+      await adminResetPassword(pwModalUser.userId, {
+        newPassword,
+        newQuickPin: newQuickPin.trim().length === 4 ? newQuickPin.trim() : undefined,
+      });
+      setPwModalUser(null);
+      await loadOverview();
+      showToast(`Đã đổi mật khẩu cho ${pwModalUser.fullName}`);
+    } catch (err) {
+      setPwError(err instanceof Error ? err.message : 'Không thể đổi mật khẩu');
+    } finally {
+      setSavingPw(false);
+    }
   };
 
   if (loading || !data) {
@@ -326,9 +459,28 @@ export function AdminSystemPage({
           </section>
         )}
 
-        {/* TAB 2: USERS & LANDLORD VERIFICATION */}
+        {/* TAB 2: USERS, ACCOUNTS & PASSWORDS */}
         {tab === 'users' && (
           <section className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
+            <div className="p-4 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-extrabold text-[#0F172A]">
+                  Quản lý tài khoản, phân quyền &amp; mật khẩu
+                </h2>
+                <p className="text-xs text-[#64748B]">
+                  Lưu trữ trực tiếp trong SQL Server, hỗ trợ tạo mới, đổi mật khẩu và cấp PIN nhanh ngay trên web
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openCreateUserModal}
+                className="h-9 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Tạo tài khoản mới</span>
+              </button>
+            </div>
+
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
@@ -338,7 +490,8 @@ export function AdminSystemPage({
                     <th className="py-3 px-4">Vai trò</th>
                     <th className="py-3 px-4">Số phòng</th>
                     <th className="py-3 px-4">Xác thực</th>
-                    <th className="py-3 px-4 text-right">Trạng thái TK</th>
+                    <th className="py-3 px-4">Trạng thái TK</th>
+                    <th className="py-3 px-4 text-right">Quản lý TK &amp; Mật khẩu</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F1F5F9]">
@@ -381,7 +534,7 @@ export function AdminSystemPage({
                           <span className="text-xs text-[#94A3B8]">—</span>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-3 px-4">
                         <button
                           type="button"
                           disabled={u.userId === currentUser.userId}
@@ -394,6 +547,27 @@ export function AdminSystemPage({
                         >
                           {u.isActive ? 'Đang hoạt động' : 'Đã khóa'}
                         </button>
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openResetPwModal(u)}
+                            className="h-8 px-2.5 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] hover:text-[#0F766E] text-xs font-bold text-[#334155] inline-flex items-center gap-1 cursor-pointer"
+                            title="Đổi mật khẩu hoặc mã PIN"
+                          >
+                            <KeyRound className="w-3.5 h-3.5" />
+                            <span>Đổi MK</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditUserModal(u)}
+                            className="p-1.5 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] hover:text-[#0F766E] text-[#475569] cursor-pointer"
+                            title="Chỉnh sửa thông tin tài khoản"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -470,6 +644,258 @@ export function AdminSystemPage({
           </section>
         )}
       </main>
+
+      {/* Modal: Create / Edit User */}
+      {userModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-lg overflow-hidden">
+            <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-[#0F172A]">
+                {editingUser ? `Cập nhật tài khoản: ${editingUser.fullName}` : 'Tạo tài khoản mới'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setUserModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-200/70 text-[#64748B] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveUser} className="p-6 space-y-4">
+              {userFormError && (
+                <div className="p-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-xs font-semibold text-[#B91C1C]">
+                  {userFormError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#334155] mb-1">Họ và tên</label>
+                  <input
+                    type="text"
+                    required
+                    value={userForm.fullName}
+                    onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })}
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#334155] mb-1">Vai trò</label>
+                  <select
+                    value={userForm.role}
+                    onChange={(e) => setUserForm({ ...userForm, role: e.target.value as UserRole })}
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm bg-white"
+                  >
+                    <option value="CUSTOMER">Khách thuê</option>
+                    <option value="LANDLORD">Chủ nhà trọ</option>
+                    <option value="ADMIN">Quản trị viên</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#334155] mb-1">Email</label>
+                  <input
+                    type="email"
+                    required
+                    value={userForm.email}
+                    onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#334155] mb-1">Số điện thoại</label>
+                  <input
+                    type="tel"
+                    required
+                    value={userForm.phone}
+                    onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })}
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#334155] mb-1">Số Zalo liên hệ</label>
+                  <input
+                    type="tel"
+                    value={userForm.zaloPhone}
+                    onChange={(e) => setUserForm({ ...userForm, zaloPhone: e.target.value })}
+                    placeholder="Mặc định giống SĐT"
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                  />
+                </div>
+
+                {!editingUser ? (
+                  <div>
+                    <label className="block text-xs font-bold text-[#334155] mb-1">
+                      Mật khẩu khởi tạo
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      minLength={6}
+                      value={userForm.password}
+                      onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
+                      placeholder="Tối thiểu 6 ký tự"
+                      className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-bold text-[#334155] mb-1">
+                      Mã PIN 4 số
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={4}
+                      value={userForm.quickPin}
+                      onChange={(e) =>
+                        setUserForm({ ...userForm, quickPin: e.target.value.replace(/\D/g, '') })
+                      }
+                      className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-bold"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-5 pt-1 text-xs font-semibold text-[#334155]">
+                <label className="inline-flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={userForm.isVerified}
+                    onChange={(e) => setUserForm({ ...userForm, isVerified: e.target.checked })}
+                    className="accent-[#0F766E]"
+                  />
+                  <span>Đã xác thực uy tín</span>
+                </label>
+
+                {editingUser && (
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={userForm.isActive}
+                      onChange={(e) => setUserForm({ ...userForm, isActive: e.target.checked })}
+                      className="accent-[#0F766E]"
+                    />
+                    <span>Cho phép đăng nhập</span>
+                  </label>
+                )}
+              </div>
+
+              <div className="pt-3 border-t border-[#E2E8F0] flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setUserModalOpen(false)}
+                  className="h-10 px-4 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-[#475569] cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingUser}
+                  className="h-10 px-5 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-bold cursor-pointer"
+                >
+                  {savingUser ? 'Đang lưu...' : editingUser ? 'Lưu thay đổi' : 'Tạo tài khoản'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Reset Password & Quick PIN */}
+      {pwModalUser && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-extrabold text-[#0F172A]">
+                  Đặt lại mật khẩu &amp; PIN
+                </h3>
+                <p className="text-xs text-[#64748B]">
+                  {pwModalUser.fullName} · {pwModalUser.email}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPwModalUser(null)}
+                className="p-1.5 rounded-lg hover:bg-slate-200/70 text-[#64748B] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleResetPasswordSubmit} className="p-6 space-y-4">
+              {pwError && (
+                <div className="p-3 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-xs font-semibold text-[#B91C1C]">
+                  {pwError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">
+                  Mật khẩu mới · tối thiểu 6 ký tự
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPw ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Nhập mật khẩu mới"
+                    className="w-full h-10 pl-3 pr-10 rounded-lg border border-[#E2E8F0] text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPw((p) => !p)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] cursor-pointer"
+                  >
+                    {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              {pwModalUser.role !== 'CUSTOMER' && (
+                <div>
+                  <label className="block text-xs font-bold text-[#334155] mb-1">
+                    Mã PIN 4 số mới
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={4}
+                    value={newQuickPin}
+                    onChange={(e) => setNewQuickPin(e.target.value.replace(/\D/g, ''))}
+                    placeholder="VD: 2026"
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-bold"
+                  />
+                </div>
+              )}
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPwModalUser(null)}
+                  className="h-10 px-4 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-[#475569] cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPw}
+                  className="h-10 px-5 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-bold cursor-pointer"
+                >
+                  {savingPw ? 'Đang cập nhật...' : 'Lưu mật khẩu mới'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

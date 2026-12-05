@@ -158,4 +158,31 @@ public sealed record ApprovalUpdateRequest(string ApprovalStatus);
 
 public sealed record UserStatusUpdateRequest(bool? IsActive, bool? IsVerified);
 
+public sealed record AdminCreateUserRequest(
+    string FullName,
+    string Email,
+    string Phone,
+    string Password,
+    string Role,
+    string? ZaloPhone,
+    string? QuickPin,
+    bool IsVerified
+);
+
+public sealed record AdminUpdateUserRequest(
+    string FullName,
+    string Email,
+    string Phone,
+    string Role,
+    string? ZaloPhone,
+    string? QuickPin,
+    bool IsVerified,
+    bool IsActive
+);
+
+public sealed record AdminResetPasswordRequest(
+    string NewPassword,
+    string? NewQuickPin
+);
+
 public sealed record ReportStatusUpdateRequest(string ReportStatus);
