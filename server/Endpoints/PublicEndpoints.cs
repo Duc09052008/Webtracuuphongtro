@@ -343,7 +343,80 @@ public static class PublicEndpoints
                     Details = req.Details?.Trim()
                 });
 
-            return Results.Ok(new { reported = true, message = "Đã gửi phản ánh tới Admin Nexus để kiểm tra." });
+            var openCount = await db.QuerySingleAsync<int>(
+                "SELECT COUNT(*) FROM dbo.RoomReports WHERE RoomId = @RoomId AND ReportStatus = N'OPEN'",
+                new { RoomId = roomId });
+
+            if (openCount >= 2)
+            {
+                await db.ExecuteAsync("""
+                    INSERT INTO dbo.StatusChangeLogs (RoomId, ActorUserId, OldStatus, NewStatus, Note)
+                    SELECT RoomId, @ActorId, Status, Status, @Note FROM dbo.Rooms WHERE RoomId = @RoomId
+                    """,
+                    new
+                    {
+                        RoomId = roomId,
+                        ActorId = tokenUser?.UserId,
+                        Note = $"Cảnh báo tự động: Phòng có {openCount} phản ánh sai thông tin cần Admin xác minh"
+                    });
+            }
+
+            return Results.Ok(new
+            {
+                reported = true,
+                openReportCount = openCount,
+                message = "Đã gửi phản ánh tới Admin Nexus để kiểm tra & bảo vệ quyền lợi người thuê."
+            });
+        });
+
+        // Customer community verification: confirm room info & prices match real life
+        app.MapPost("/api/rooms/{roomId:int}/verify", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int roomId,
+            VerifyRoomRequest req) =>
+        {
+            var room = await db.QuerySingleOrDefaultAsync<(int RoomId, string Status)?>(
+                "SELECT RoomId, Status FROM dbo.Rooms WHERE RoomId = @RoomId",
+                new { RoomId = roomId });
+            if (room is null)
+            {
+                return Results.NotFound(new { message = "Không tìm thấy phòng trọ." });
+            }
+
+            var tokenUser = security.ValidateToken(ctx);
+            await db.ExecuteAsync("""
+                INSERT INTO dbo.RoomVerifications (RoomId, VerifierUserId, IsAccurate, Note)
+                VALUES (@RoomId, @VerifierUserId, @IsAccurate, @Note)
+                """,
+                new
+                {
+                    RoomId = roomId,
+                    VerifierUserId = tokenUser?.UserId,
+                    req.IsAccurate,
+                    Note = string.IsNullOrWhiteSpace(req.Note)
+                        ? "Người xem xác nhận giá phòng & điện nước đúng tin đăng"
+                        : req.Note.Trim()
+                });
+
+            if (req.IsAccurate && room.Value.Status == "AVAILABLE")
+            {
+                await db.ExecuteAsync(
+                    "UPDATE dbo.Rooms SET UpdatedAt = SYSDATETIME() WHERE RoomId = @RoomId",
+                    new { RoomId = roomId });
+            }
+
+            var updated = await db.QuerySingleAsync<RoomDto>(
+                RoomQueries.RoomSelectBase + " WHERE r.RoomId = @RoomId",
+                new { RoomId = roomId });
+
+            return Results.Ok(new
+            {
+                verifiedMatchCount = updated.VerifiedMatchCount,
+                ownerTrustScore = updated.OwnerTrustScore,
+                message = "Cảm ơn bạn đã xác nhận tin đúng thực tế!"
+            });
         });
     }
 }

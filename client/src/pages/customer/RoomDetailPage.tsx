@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Copy,
   ExternalLink,
+  FileCheck2,
   Flag,
   Heart,
   Home,
@@ -15,11 +16,13 @@ import {
   Maximize2,
   ShieldCheck,
   Smartphone,
+  ThumbsUp,
   X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useState, type FormEvent } from 'react';
-import { logZaloInquiry, reportRoom } from '../../api';
+import { logZaloInquiry, reportRoom, verifyRoomAccuracy } from '../../api';
+import { CommitmentReceiptModal } from '../../components/CommitmentReceiptModal';
 import { CostEstimatorCard } from '../../components/CostEstimatorCard';
 import { DynamicIcon, ZaloBadgeIcon } from '../../components/Icons';
 import { RoomCard } from '../../components/RoomCard';
@@ -69,11 +72,18 @@ export function RoomDetailPage({
   const [testPhoneInput, setTestPhoneInput] = useState(() => getDemoZaloOverride());
   const [, setQrVersion] = useState(0);
 
-  // Report listing modal
+  // Report listing & community verification
   const [reportOpen, setReportOpen] = useState(false);
-  const [reportReason, setReportReason] = useState('Phòng đã cho thuê / hết phòng');
+  const [reportReason, setReportReason] = useState('Giá thuê thực tế cao hơn tin đăng');
   const [reportDetails, setReportDetails] = useState('');
   const [reportSent, setReportSent] = useState(false);
+
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [verifiedCount, setVerifiedCount] = useState(room.verifiedMatchCount ?? 0);
+  const [openReportsLocal, setOpenReportsLocal] = useState(room.openReportCount ?? 0);
+  const [ownerTrustLocal, setOwnerTrustLocal] = useState(room.ownerTrustScore ?? 95);
+  const [verifying, setVerifying] = useState(false);
+  const [verifiedJustNow, setVerifiedJustNow] = useState(false);
 
   const isAvailable = room.status === 'AVAILABLE';
   const images =
@@ -126,7 +136,12 @@ export function RoomDetailPage({
   const handleSubmitReport = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      await reportRoom(room.roomId, reportReason, reportDetails);
+      const res = await reportRoom(room.roomId, reportReason, reportDetails);
+      if (res.openReportCount !== undefined) {
+        setOpenReportsLocal(res.openReportCount);
+      } else {
+        setOpenReportsLocal((c) => c + 1);
+      }
       setReportSent(true);
       setTimeout(() => {
         setReportOpen(false);
@@ -135,6 +150,21 @@ export function RoomDetailPage({
       }, 1600);
     } catch {
       // ignore
+    }
+  };
+
+  const handleConfirmAccurate = async () => {
+    if (verifying || verifiedJustNow) return;
+    setVerifying(true);
+    try {
+      const res = await verifyRoomAccuracy(room.roomId);
+      setVerifiedCount(res.verifiedMatchCount);
+      setOwnerTrustLocal(res.ownerTrustScore);
+      setVerifiedJustNow(true);
+    } catch {
+      // ignore
+    } finally {
+      setVerifying(false);
     }
   };
 
@@ -209,6 +239,29 @@ export function RoomDetailPage({
             <strong>{room.approvalStatus === 'PENDING' ? 'Chờ Admin kiểm duyệt' : 'Từ chối hiển thị'}</strong>{' '}
             — chưa xuất hiện công khai trong danh sách tìm kiếm.
           </span>
+        </div>
+      )}
+
+      {/* Community Caution Alert if room has unresolved reports */}
+      {openReportsLocal > 0 && (
+        <div
+          role="alert"
+          className="mb-4 rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-[#991B1B]"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-5 h-5 text-[#DC2626] shrink-0 mt-0.5" />
+            <span>
+              <strong>Cảnh báo xác minh:</strong> Phòng {room.roomCode} hiện có{' '}
+              <strong>{openReportsLocal} phản ánh</strong> cần kiểm tra lại giá/tình trạng thực tế. Hãy xuất Phiếu Cam Kết Giá và yêu cầu chủ xác nhận qua Zalo trước khi đặt cọc.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setReceiptOpen(true)}
+            className="h-9 px-3.5 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-bold shrink-0 cursor-pointer"
+          >
+            Xem Phiếu bảo vệ cọc
+          </button>
         </div>
       )}
 
@@ -377,6 +430,119 @@ export function RoomDetailPage({
           {/* Interactive Monthly Total Cost Estimator (Core EPICS Requirement) */}
           <CostEstimatorCard key={room.roomId} room={room} onEstimateChange={setEstimatedTotal} />
 
+          {/* Anti-Bait-and-Switch Community Verification & Trust Section */}
+          <section className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#F1F5F9]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-lg bg-[#F0FDFA] border border-[#CCFBF1] text-[#0F766E] flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-extrabold text-[#0F172A]">
+                    Kiểm chứng thực tế &amp; Chống báo sai giá
+                  </h2>
+                  <p className="text-xs text-[#64748B]">
+                    Đối chiếu từ người đi xem trước đó và cơ chế khóa giá trước khi đặt cọc
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold ${
+                  openReportsLocal > 0
+                    ? 'bg-amber-100 text-amber-800'
+                    : 'bg-[#DCFCE7] text-[#15803D]'
+                }`}
+              >
+                <BadgeCheck className="w-3.5 h-3.5" />
+                Uy tín chủ trọ: {ownerTrustLocal}/100
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3.5 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0]">
+                <div className="text-[11px] font-bold text-[#15803D] uppercase">
+                  Xác nhận đúng thực tế
+                </div>
+                <div className="mt-1 text-xl font-extrabold text-[#14532D]">
+                  {verifiedCount} lượt
+                </div>
+                <p className="text-[11px] text-[#166534] mt-0.5">
+                  Khách đã gọi/xem &amp; khớp giá
+                </p>
+              </div>
+              <div
+                className={`p-3.5 rounded-xl border ${
+                  openReportsLocal > 0
+                    ? 'bg-[#FEF2F2] border-[#FECACA]'
+                    : 'bg-[#F8FAFC] border-[#E2E8F0]'
+                }`}
+              >
+                <div
+                  className={`text-[11px] font-bold uppercase ${
+                    openReportsLocal > 0 ? 'text-[#DC2626]' : 'text-[#64748B]'
+                  }`}
+                >
+                  Phản ánh sai lệch mở
+                </div>
+                <div
+                  className={`mt-1 text-xl font-extrabold ${
+                    openReportsLocal > 0 ? 'text-[#991B1B]' : 'text-[#0F172A]'
+                  }`}
+                >
+                  {openReportsLocal} tin
+                </div>
+                <p className="text-[11px] text-[#64748B] mt-0.5">
+                  {(room.ownerPenaltyCount ?? 0) > 0
+                    ? `Chủ từng bị phạt ${room.ownerPenaltyCount} lần`
+                    : 'Chưa ghi nhận chủ báo sai giá'}
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[#F0FDFA] border border-[#CCFBF1] flex flex-col justify-between">
+                <div className="text-[11px] font-bold text-[#0F766E] uppercase">
+                  Bằng chứng chốt giá
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReceiptOpen(true)}
+                  className="mt-2 h-9 w-full rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <FileCheck2 className="w-3.5 h-3.5" />
+                  <span>Lấy Phiếu Chốt Giá</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-1 flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="button"
+                disabled={verifying || verifiedJustNow}
+                onClick={handleConfirmAccurate}
+                className={`flex-1 h-10 px-4 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                  verifiedJustNow
+                    ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]'
+                    : 'bg-white border-[#16A34A] text-[#15803D] hover:bg-[#F0FDF4]'
+                }`}
+              >
+                <ThumbsUp className="w-4 h-4" />
+                <span>
+                  {verifiedJustNow
+                    ? '✓ Cảm ơn! Đã ghi nhận tin đúng thực tế'
+                    : verifying
+                    ? 'Đang ghi nhận...'
+                    : 'Tôi đã hỏi/xem: Đúng giá & Đúng tin'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setReportOpen(true)}
+                className="flex-1 h-10 px-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-red-100 text-[#DC2626] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <AlertTriangle className="w-4 h-4" />
+                <span>Chủ báo khác thực tế? Tố cáo ngay</span>
+              </button>
+            </div>
+          </section>
+
           {/* 3-Column Grid of Basic Amenity Icons */}
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6">
             <div className="flex items-center justify-between mb-4">
@@ -525,28 +691,38 @@ export function RoomDetailPage({
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  onClick={handleCopyCodeAndLink}
-                  className="w-full h-10 rounded-xl border border-[#E2E8F0] hover:border-[#0F766E] hover:bg-[#F0FDFA] text-[#334155] hover:text-[#0F766E] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  {copiedLink ? (
-                    <>
-                      <Check className="w-4 h-4 text-[#16A34A]" />
-                      <span className="text-[#16A34A]">Đã sao chép gửi bạn ở ghép!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-4 h-4" />
-                      <span>Sao chép mã {room.roomCode} &amp; Link</span>
-                    </>
-                  )}
-                </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReceiptOpen(true)}
+                    className="h-10 rounded-xl border border-[#0F766E]/40 bg-[#F0FDFA] hover:bg-[#CCFBF1]/70 text-[#0F766E] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <FileCheck2 className="w-4 h-4" />
+                    <span>Phiếu chốt giá cọc</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyCodeAndLink}
+                    className="h-10 rounded-xl border border-[#E2E8F0] hover:border-[#0F766E] hover:bg-[#F0FDFA] text-[#334155] hover:text-[#0F766E] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    {copiedLink ? (
+                      <>
+                        <Check className="w-4 h-4 text-[#16A34A]" />
+                        <span className="text-[#16A34A]">Đã chép link!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4" />
+                        <span>Chép mã &amp; Link</span>
+                      </>
+                    )}
+                  </button>
+                </div>
 
                 <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-start gap-2.5 text-xs text-[#475569] leading-relaxed">
                   <ShieldCheck className="w-4 h-4 text-[#0F766E] shrink-0 mt-0.5" />
                   <span>
-                    Liên hệ Zalo để xác nhận chỉ số điện nước thực tế và chốt giờ xem phòng cùng chủ trọ.
+                    Không chuyển cọc trước khi xem phòng. Hãy xuất <strong>Phiếu chốt giá</strong> gửi Zalo để đối chiếu nếu chủ báo tăng giá sau này.
                   </span>
                 </div>
               </div>
@@ -735,9 +911,20 @@ export function RoomDetailPage({
                     onChange={(e) => setReportReason(e.target.value)}
                     className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm bg-white"
                   >
-                    <option value="Phòng đã cho thuê / hết phòng">Phòng đã cho thuê / hết phòng</option>
-                    <option value="Giá điện nước thực tế không đúng">
-                      Giá điện nước thực tế không đúng
+                    <option value="Giá thuê thực tế cao hơn tin đăng">
+                      Giá thuê thực tế cao hơn tin đăng
+                    </option>
+                    <option value="Giá điện, nước hoặc phụ phí thu cao hơn">
+                      Giá điện, nước hoặc phụ phí thu cao hơn
+                    </option>
+                    <option value="Đòi tiền cọc hoặc điều kiện hoàn cọc khác cam kết">
+                      Đòi tiền cọc hoặc hoàn cọc khác cam kết
+                    </option>
+                    <option value="Phòng đã cho thuê / hết phòng nhưng vẫn treo tin">
+                      Phòng đã cho thuê / hết phòng nhưng vẫn treo tin
+                    </option>
+                    <option value="Hình ảnh hoặc diện tích không đúng thực tế">
+                      Hình ảnh hoặc diện tích không đúng thực tế
                     </option>
                     <option value="Không liên hệ được Zalo chủ trọ">
                       Không liên hệ được Zalo chủ trọ
@@ -753,7 +940,7 @@ export function RoomDetailPage({
                     rows={3}
                     value={reportDetails}
                     onChange={(e) => setReportDetails(e.target.value)}
-                    placeholder="VD: Mình vừa gọi nhưng chủ báo phòng vừa có bạn cọc..."
+                    placeholder="VD: Tin ghi 1,8tr nhưng gọi hỏi chủ báo 2,1tr / điện 4.500đ..."
                     className="w-full p-3 rounded-lg border border-[#E2E8F0] text-sm resize-none"
                   />
                 </div>
@@ -777,6 +964,16 @@ export function RoomDetailPage({
             )}
           </div>
         </div>
+      )}
+
+      {receiptOpen && (
+        <CommitmentReceiptModal
+          room={room}
+          estimatedTotal={estimatedTotal}
+          zaloPhone={effectiveZaloPhone}
+          onClose={() => setReceiptOpen(false)}
+          onOpenReport={() => setReportOpen(true)}
+        />
       )}
     </div>
   );

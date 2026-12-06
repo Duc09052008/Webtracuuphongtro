@@ -18,6 +18,22 @@ public static class RoomQueries
             r.AreaSqm, r.Status, r.ApprovalStatus,
             r.Description, r.ZaloPhone, r.ContactName, r.ViewCount,
             (SELECT COUNT(*) FROM dbo.ZaloInquiries zi WHERE zi.RoomId = r.RoomId) AS InquiryCount,
+            (SELECT COUNT(*) FROM dbo.RoomVerifications rv WHERE rv.RoomId = r.RoomId AND rv.IsAccurate = 1) AS VerifiedMatchCount,
+            (SELECT COUNT(*) FROM dbo.RoomReports rep WHERE rep.RoomId = r.RoomId AND rep.ReportStatus = N'OPEN') AS OpenReportCount,
+            u.PenaltyCount AS OwnerPenaltyCount,
+            (
+                SELECT CASE
+                    WHEN v.Score > 100 THEN 100
+                    WHEN v.Score < 20 THEN 20
+                    ELSE v.Score
+                END
+                FROM (
+                    SELECT 92
+                        + (SELECT COUNT(*) FROM dbo.RoomVerifications rv2 INNER JOIN dbo.Rooms r2 ON r2.RoomId = rv2.RoomId WHERE r2.OwnerUserId = u.UserId AND rv2.IsAccurate = 1) * 2
+                        - u.PenaltyCount * 15
+                        - (SELECT COUNT(*) FROM dbo.RoomReports rep2 INNER JOIN dbo.Rooms r3 ON r3.RoomId = rep2.RoomId WHERE r3.OwnerUserId = u.UserId AND rep2.ReportStatus = N'OPEN') * 6 AS Score
+                ) v
+            ) AS OwnerTrustScore,
             r.UpdatedAt, r.CreatedAt
         FROM dbo.Rooms r
         INNER JOIN dbo.Users u ON u.UserId = r.OwnerUserId

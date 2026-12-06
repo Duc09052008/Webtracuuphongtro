@@ -282,10 +282,17 @@ export function AdminSystemPage({
     }
   };
 
-  const handleResolveReport = async (reportId: number) => {
-    await resolveReport(reportId, 'RESOLVED');
+  const handleResolveReport = async (
+    reportId: number,
+    options?: { confirmViolation?: boolean; hideRoom?: boolean }
+  ) => {
+    await resolveReport(reportId, 'RESOLVED', options);
     await loadOverview();
-    showToast('Đã đánh dấu xử lý báo cáo');
+    showToast(
+      options?.confirmViolation
+        ? 'Đã xác nhận chủ báo sai tin (-15đ uy tín chủ trọ)'
+        : 'Đã xác minh tin đúng thực tế & đóng báo cáo'
+    );
   };
 
   const handleCreateWardSubmit = async (e: FormEvent) => {
@@ -1103,6 +1110,17 @@ export function AdminSystemPage({
                         <span className="ml-2 text-xs font-semibold text-[#475569]">
                           {u.roomCount} phòng
                         </span>
+                        {u.role === 'LANDLORD' && (
+                          <span
+                            className={`ml-2 text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                              (u.penaltyCount ?? 0) > 0
+                                ? 'bg-red-50 text-[#DC2626]'
+                                : 'bg-emerald-50 text-[#15803D]'
+                            }`}
+                          >
+                            {(u.penaltyCount ?? 0) > 0 ? `Phạt ${u.penaltyCount} lần` : `✓ ${u.verifiedMatchCount ?? 0} xác nhận`}
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
                         {u.role === 'LANDLORD' ? (
@@ -1241,42 +1259,43 @@ export function AdminSystemPage({
                       </div>
                       <p className="mt-1 text-xs text-[#475569]">{rep.details || rep.roomTitle}</p>
                       <p className="mt-0.5 text-[11px] text-[#94A3B8]">
-                        Người báo: {rep.reporterName} • {formatRelativeTime(rep.createdAt)}
+                        Chủ trọ: <strong className="text-[#475569]">{rep.ownerName || '—'}</strong> • Người báo: {rep.reporterName} • {formatRelativeTime(rep.createdAt)}
+                        {rep.resolutionType === 'VIOLATION_PENALIZED' && (
+                          <span className="ml-2 font-bold text-[#DC2626]">• Đã xử phạt -15đ uy tín</span>
+                        )}
                       </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       {targetRoom && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingRoom(targetRoom);
+                            setRoomModalOpen(true);
+                          }}
+                          className="h-9 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-xs font-bold text-[#334155] cursor-pointer"
+                        >
+                          Sửa phòng {rep.roomCode}
+                        </button>
+                      )}
+                      {rep.reportStatus === 'OPEN' && (
                         <>
                           <button
                             type="button"
-                            onClick={() => {
-                              setEditingRoom(targetRoom);
-                              setRoomModalOpen(true);
-                            }}
-                            className="h-9 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-xs font-bold text-[#334155] cursor-pointer"
+                            onClick={() => handleResolveReport(rep.reportId, { confirmViolation: false })}
+                            className="h-9 px-3 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold cursor-pointer"
                           >
-                            Sửa phòng {rep.roomCode}
+                            Tin đúng (Đóng)
                           </button>
-                          {targetRoom.approvalStatus !== 'REJECTED' && (
-                            <button
-                              type="button"
-                              onClick={() => handleApproval(targetRoom.roomId, 'REJECTED')}
-                              className="h-9 px-3 rounded-lg border border-[#FECACA] hover:bg-[#FEF2F2] text-xs font-bold text-[#DC2626] cursor-pointer"
-                            >
-                              Ẩn tin ngay
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleResolveReport(rep.reportId, { confirmViolation: true, hideRoom: true })}
+                            className="h-9 px-3 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-bold cursor-pointer"
+                          >
+                            Phạt sai tin (-15đ &amp; Ẩn)
+                          </button>
                         </>
-                      )}
-                      {rep.reportStatus === 'OPEN' && (
-                        <button
-                          type="button"
-                          onClick={() => handleResolveReport(rep.reportId)}
-                          className="h-9 px-4 rounded-lg bg-[#0F766E] text-white text-xs font-bold cursor-pointer"
-                        >
-                          Đánh dấu đã xử lý
-                        </button>
                       )}
                     </div>
                   </div>

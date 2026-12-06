@@ -123,7 +123,7 @@ export function RoomCard({
           <span className="shrink-0 text-[#64748B]">{room.wardName}</span>
         </div>
 
-        {/* Feature Pills */}
+        {/* Feature Pills + Community Verification Cue */}
         <div className="mt-3 flex flex-wrap gap-1.5 min-h-[26px]">
           {room.amenities.slice(0, 3).map((am) => (
             <span
@@ -134,6 +134,23 @@ export function RoomCard({
             </span>
           ))}
         </div>
+
+        {(room.openReportCount ?? 0) > 0 ? (
+          <div className="mt-2 text-[11px] font-bold text-[#DC2626] flex items-center gap-1">
+            <span>⚠ Đang kiểm chứng ({room.openReportCount} phản ánh)</span>
+          </div>
+        ) : (
+          <div className="mt-2 text-[11px] font-semibold text-[#0F766E] flex items-center justify-between gap-2">
+            <span>
+              {(room.verifiedMatchCount ?? 0) > 0
+                ? `✓ ${room.verifiedMatchCount} người xác nhận đúng tin`
+                : '✓ Cam kết đúng giá niêm yết'}
+            </span>
+            <span className="text-[#64748B] font-bold">
+              Uy tín {room.ownerTrustScore ?? 95}/100
+            </span>
+          </div>
+        )}
 
         {/* Bottom CTA + Clean Compare Button */}
         <div className="mt-4 pt-3 border-t border-[#F1F5F9] flex items-center gap-2">

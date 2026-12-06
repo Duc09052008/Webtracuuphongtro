@@ -39,6 +39,7 @@ import type {
   AuthUser,
   Landmark,
   LandlordInquiry,
+  LandlordTrustStats,
   LeadStatus,
   Room,
   RoomStatus,
@@ -79,6 +80,7 @@ export function LandlordDashboardPage({
     bookedRooms: 0,
   });
   const [inquiries, setInquiries] = useState<LandlordInquiry[]>([]);
+  const [trustStats, setTrustStats] = useState<LandlordTrustStats | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [activeTab, setActiveTab] = useState<'rooms' | 'inquiries'>('rooms');
@@ -135,6 +137,7 @@ export function LandlordDashboardPage({
       setRooms(res.items);
       setSummary(res.summary);
       setInquiries(res.recentInquiries);
+      setTrustStats(res.trustStats ?? null);
     } finally {
       setLoading(false);
     }
@@ -449,6 +452,35 @@ export function LandlordDashboardPage({
                 </button>
               )}
             </div>
+          )}
+          {/* Landlord Trust & Accuracy Accountability Strip */}
+          {trustStats && currentUser.role === 'LANDLORD' && (
+            <section
+              className={`rounded-xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${
+                trustStats.openReportCount > 0
+                  ? 'bg-[#FEF2F2] border-[#FECACA]'
+                  : 'bg-[#F0FDFA] border-[#CCFBF1]'
+              }`}
+            >
+              <div className="flex items-center gap-3 text-xs sm:text-sm">
+                <span className="px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0] font-extrabold text-[#0F766E]">
+                  Uy tín Chủ trọ: {trustStats.trustScore}/100
+                </span>
+                <span className="text-[#334155]">
+                  <strong>{trustStats.verifiedMatchCount}</strong> lượt khách xác nhận đúng tin •{' '}
+                  <strong>{trustStats.penaltyCount}</strong> lần bị trừ uy tín
+                </span>
+              </div>
+              {trustStats.openReportCount > 0 ? (
+                <span className="text-xs font-extrabold text-[#DC2626]">
+                  ⚠ Có {trustStats.openReportCount} phòng đang bị khách báo sai giá/trạng thái — hãy kiểm tra &amp; cập nhật ngay!
+                </span>
+              ) : (
+                <span className="text-xs font-bold text-[#15803D]">
+                  ✓ Dữ liệu sạch — duy trì cập nhật đúng giá &amp; trạng thái để giữ điểm uy tín cao
+                </span>
+              )}
+            </section>
           )}
           {/* KPI Summary (2x2 on mobile, 4-col on desktop) */}
           <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">

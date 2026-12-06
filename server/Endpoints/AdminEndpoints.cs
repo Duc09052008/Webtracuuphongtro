@@ -34,19 +34,23 @@ public static class AdminEndpoints
             var users = (await db.QueryAsync("""
                 SELECT
                     u.UserId, u.FullName, u.Email, u.Phone, u.Role, u.ZaloPhone, u.QuickPin,
-                    u.IsVerified, u.IsActive, u.CreatedAt,
-                    (SELECT COUNT(*) FROM dbo.Rooms r WHERE r.OwnerUserId = u.UserId) AS RoomCount
+                    u.IsVerified, u.IsActive, u.PenaltyCount, u.CreatedAt,
+                    (SELECT COUNT(*) FROM dbo.Rooms r WHERE r.OwnerUserId = u.UserId) AS RoomCount,
+                    (SELECT COUNT(*) FROM dbo.RoomVerifications rv INNER JOIN dbo.Rooms r2 ON r2.RoomId = rv.RoomId WHERE r2.OwnerUserId = u.UserId AND rv.IsAccurate = 1) AS VerifiedMatchCount,
+                    (SELECT COUNT(*) FROM dbo.RoomReports rep INNER JOIN dbo.Rooms r3 ON r3.RoomId = rep.RoomId WHERE r3.OwnerUserId = u.UserId AND rep.ReportStatus = N'OPEN') AS OpenReportCount
                 FROM dbo.Users u
                 ORDER BY CASE u.Role WHEN N'ADMIN' THEN 0 WHEN N'LANDLORD' THEN 1 ELSE 2 END, u.UserId
                 """)).ToList();
 
             var reports = (await db.QueryAsync("""
                 SELECT
-                    rep.ReportId, rep.RoomId, r.RoomCode, r.Title AS RoomTitle,
-                    rep.Reason, rep.Details, rep.ReportStatus, rep.CreatedAt,
+                    rep.ReportId, rep.RoomId, r.RoomCode, r.Title AS RoomTitle, r.OwnerUserId,
+                    owner.FullName AS OwnerName, owner.PenaltyCount AS OwnerPenaltyCount,
+                    rep.Reason, rep.Details, rep.ReportStatus, rep.ResolutionType, rep.CreatedAt,
                     ISNULL(u.FullName, N'Khách vãng lai') AS ReporterName
                 FROM dbo.RoomReports rep
                 INNER JOIN dbo.Rooms r ON r.RoomId = rep.RoomId
+                INNER JOIN dbo.Users owner ON owner.UserId = r.OwnerUserId
                 LEFT JOIN dbo.Users u ON u.UserId = rep.ReporterUserId
                 ORDER BY CASE rep.ReportStatus WHEN N'OPEN' THEN 0 ELSE 1 END, rep.CreatedAt DESC
                 """)).ToList();
@@ -352,15 +356,55 @@ public static class AdminEndpoints
             int reportId,
             ReportStatusUpdateRequest req) =>
         {
-            var err = security.RequireRole(ctx, out _, "ADMIN");
+            var err = security.RequireRole(ctx, out var admin, "ADMIN");
             if (err is not null) return err;
 
-            var next = req.ReportStatus?.Trim().ToUpperInvariant() == "RESOLVED" ? "RESOLVED" : "OPEN";
-            await db.ExecuteAsync(
-                "UPDATE dbo.RoomReports SET ReportStatus = @Status WHERE ReportId = @ReportId",
-                new { Status = next, ReportId = reportId });
+            var reportInfo = await db.QuerySingleOrDefaultAsync<(int ReportId, int RoomId, int OwnerUserId, string ReportStatus, string RoomCode)?>(
+                """
+                SELECT rep.ReportId, rep.RoomId, r.OwnerUserId, rep.ReportStatus, r.RoomCode
+                FROM dbo.RoomReports rep
+                INNER JOIN dbo.Rooms r ON r.RoomId = rep.RoomId
+                WHERE rep.ReportId = @ReportId
+                """,
+                new { ReportId = reportId });
 
-            return Results.Ok(new { reportId, reportStatus = next });
+            if (reportInfo is null) return Results.NotFound(new { message = "Không tìm thấy báo cáo." });
+
+            var next = req.ReportStatus?.Trim().ToUpperInvariant() == "RESOLVED" ? "RESOLVED" : "OPEN";
+            var resolutionType = next == "RESOLVED"
+                ? (req.ConfirmViolation == true ? "VIOLATION_PENALIZED" : "VERIFIED_VALID")
+                : null;
+
+            await db.ExecuteAsync(
+                "UPDATE dbo.RoomReports SET ReportStatus = @Status, ResolutionType = @ResolutionType WHERE ReportId = @ReportId",
+                new { Status = next, ResolutionType = resolutionType, ReportId = reportId });
+
+            if (next == "RESOLVED" && req.ConfirmViolation == true && reportInfo.Value.ReportStatus != "RESOLVED")
+            {
+                await db.ExecuteAsync(
+                    "UPDATE dbo.Users SET PenaltyCount = PenaltyCount + 1 WHERE UserId = @OwnerId",
+                    new { OwnerId = reportInfo.Value.OwnerUserId });
+
+                if (req.HideRoom == true)
+                {
+                    await db.ExecuteAsync(
+                        "UPDATE dbo.Rooms SET ApprovalStatus = N'REJECTED', UpdatedAt = SYSDATETIME() WHERE RoomId = @RoomId",
+                        new { RoomId = reportInfo.Value.RoomId });
+                }
+
+                await db.ExecuteAsync(
+                    "INSERT INTO dbo.StatusChangeLogs (RoomId, ActorUserId, OldStatus, NewStatus, Note) SELECT RoomId, @ActorId, Status, Status, @Note FROM dbo.Rooms WHERE RoomId = @RoomId",
+                    new
+                    {
+                        RoomId = reportInfo.Value.RoomId,
+                        ActorId = admin!.UserId,
+                        Note = req.HideRoom == true
+                            ? $"Admin xác nhận chủ báo sai tin ({reportInfo.Value.RoomCode}) → Trừ 15đ uy tín & ẩn tin"
+                            : $"Admin xác nhận phản ánh sai tin ({reportInfo.Value.RoomCode}) → Trừ 15đ uy tín chủ trọ"
+                    });
+            }
+
+            return Results.Ok(new { reportId, reportStatus = next, resolutionType });
         });
 
         group.MapPost("/wards", async (

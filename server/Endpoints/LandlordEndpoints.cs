@@ -35,7 +35,27 @@ public static class LandlordEndpoints
                 """,
                 new { OwnerId = user.UserId })).ToList();
 
-            return Results.Ok(new { items = rooms, summary, recentInquiries });
+            var penaltyCount = await db.QuerySingleAsync<int>(
+                "SELECT PenaltyCount FROM dbo.Users WHERE UserId = @OwnerId",
+                new { OwnerId = user.UserId });
+
+            var verifiedMatchCount = rooms.Sum(r => r.VerifiedMatchCount);
+            var openReportCount = rooms.Sum(r => r.OpenReportCount);
+            var trustScore = Math.Clamp(92 + verifiedMatchCount * 2 - penaltyCount * 15 - openReportCount * 6, 20, 100);
+
+            return Results.Ok(new
+            {
+                items = rooms,
+                summary,
+                recentInquiries,
+                trustStats = new
+                {
+                    trustScore,
+                    verifiedMatchCount,
+                    openReportCount,
+                    penaltyCount
+                }
+            });
         });
 
         group.MapPatch("/rooms/{roomId:int}/status", async (

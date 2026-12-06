@@ -8,6 +8,7 @@ import type {
   CustomerInquiryItem,
   DirectoryFilters,
   LandlordInquiry,
+  LandlordTrustStats,
   LeadStatus,
   Room,
   RoomDetailResponse,
@@ -237,11 +238,22 @@ export function reportRoom(
   roomId: number,
   reason: string,
   details?: string
-): Promise<{ reported: boolean; message: string }> {
+): Promise<{ reported: boolean; openReportCount?: number; message: string }> {
   return requestJson(
     `/api/rooms/${roomId}/reports`,
     { method: 'POST', body: JSON.stringify({ reason, details }) },
     () => staticApi.reportRoom(roomId, reason, details, getStoredToken())
+  );
+}
+
+export function verifyRoomAccuracy(
+  roomId: number,
+  note?: string
+): Promise<{ verifiedMatchCount: number; ownerTrustScore: number; message: string }> {
+  return requestJson(
+    `/api/rooms/${roomId}/verify`,
+    { method: 'POST', body: JSON.stringify({ isAccurate: true, note }) },
+    () => staticApi.verifyRoomAccuracy(roomId, note, getStoredToken())
   );
 }
 
@@ -282,8 +294,14 @@ export async function fetchLandlordRooms(): Promise<{
   items: Room[];
   summary: RoomSummaryStats;
   recentInquiries: LandlordInquiry[];
+  trustStats?: LandlordTrustStats;
 }> {
-  const res = await requestJson<{ items: Room[]; summary: RoomSummaryStats; recentInquiries: LandlordInquiry[] }>(
+  const res = await requestJson<{
+    items: Room[];
+    summary: RoomSummaryStats;
+    recentInquiries: LandlordInquiry[];
+    trustStats?: LandlordTrustStats;
+  }>(
     '/api/landlord/rooms',
     undefined,
     () => staticApi.landlordRooms(getStoredToken())
@@ -453,12 +471,20 @@ export function adminDeleteUser(userId: number): Promise<{ deleted: boolean }> {
 
 export function resolveReport(
   reportId: number,
-  reportStatus: 'OPEN' | 'RESOLVED'
-): Promise<{ reportId: number; reportStatus: string }> {
+  reportStatus: 'OPEN' | 'RESOLVED',
+  options?: { confirmViolation?: boolean; hideRoom?: boolean }
+): Promise<{ reportId: number; reportStatus: string; resolutionType?: string | null }> {
   return requestJson(
     `/api/admin/reports/${reportId}`,
-    { method: 'PATCH', body: JSON.stringify({ reportStatus }) },
-    () => staticApi.resolveReport(reportId, reportStatus, getStoredToken())
+    {
+      method: 'PATCH',
+      body: JSON.stringify({
+        reportStatus,
+        confirmViolation: options?.confirmViolation ?? false,
+        hideRoom: options?.hideRoom ?? false,
+      }),
+    },
+    () => staticApi.resolveReport(reportId, reportStatus, getStoredToken(), options)
   );
 }
 

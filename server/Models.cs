@@ -109,6 +109,10 @@ public sealed class RoomDto
     public string ContactName { get; set; } = string.Empty;
     public int ViewCount { get; set; }
     public int InquiryCount { get; set; }
+    public int VerifiedMatchCount { get; set; }
+    public int OpenReportCount { get; set; }
+    public int OwnerPenaltyCount { get; set; }
+    public int OwnerTrustScore { get; set; } = 95;
     public bool IsSaved { get; set; }
     public DateTime UpdatedAt { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -159,6 +163,11 @@ public sealed record ReportRoomRequest(
     string? Details
 );
 
+public sealed record VerifyRoomRequest(
+    bool IsAccurate,
+    string? Note
+);
+
 public sealed record ApprovalUpdateRequest(string ApprovalStatus);
 
 public sealed record UserStatusUpdateRequest(bool? IsActive, bool? IsVerified);
@@ -195,7 +204,11 @@ public sealed record UpdateInquiryLeadRequest(
     string? AppointmentNote
 );
 
-public sealed record ReportStatusUpdateRequest(string ReportStatus);
+public sealed record ReportStatusUpdateRequest(
+    string ReportStatus,
+    bool? ConfirmViolation = null,
+    bool? HideRoom = null
+);
 
 public sealed record ProfileUpdateRequest(
     string? FullName,

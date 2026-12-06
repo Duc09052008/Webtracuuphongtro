@@ -96,6 +96,10 @@ export interface Room {
   contactName: string;
   viewCount: number;
   inquiryCount: number;
+  verifiedMatchCount?: number;
+  openReportCount?: number;
+  ownerPenaltyCount?: number;
+  ownerTrustScore?: number;
   isSaved: boolean;
   updatedAt: string;
   createdAt: string;
@@ -201,6 +205,13 @@ export interface CustomerInquiryItem {
   createdAt: string;
 }
 
+export interface LandlordTrustStats {
+  trustScore: number;
+  verifiedMatchCount: number;
+  openReportCount: number;
+  penaltyCount: number;
+}
+
 export interface AdminOverviewResponse {
   stats: {
     totalRooms: number;
@@ -224,15 +235,22 @@ export interface AdminOverviewResponse {
     isActive: boolean;
     createdAt: string;
     roomCount: number;
+    penaltyCount?: number;
+    verifiedMatchCount?: number;
+    openReportCount?: number;
   }[];
   reports: {
     reportId: number;
     roomId: number;
     roomCode: string;
     roomTitle: string;
+    ownerUserId?: number;
+    ownerName?: string;
+    ownerPenaltyCount?: number;
     reason: string;
     details?: string | null;
     reportStatus: 'OPEN' | 'RESOLVED';
+    resolutionType?: string | null;
     createdAt: string;
     reporterName: string;
   }[];
