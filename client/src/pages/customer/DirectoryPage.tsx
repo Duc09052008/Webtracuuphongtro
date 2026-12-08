@@ -1,4 +1,24 @@
-import { ChevronLeft, ChevronRight, Home, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
+import {
+  Bath,
+  Bike,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  DoorOpen,
+  Filter,
+  Home,
+  Layers,
+  LayoutGrid,
+  List,
+  Plus,
+  RotateCcw,
+  ShieldCheck,
+  SlidersHorizontal,
+  Snowflake,
+  Wifi,
+  X,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { RoomCard } from '../../components/RoomCard';
 import type {
@@ -30,14 +50,9 @@ interface DirectoryPageProps {
 }
 
 const PRICE_OPTIONS: { key: PriceRangeKey; label: string }[] = [
-  { key: 'under_1_5', label: 'Dưới 1.5 triệu' },
-  { key: '1_5_to_2_2', label: '1.5 - 2.2 triệu' },
-  { key: 'over_2_2', label: 'Trên 2.2 triệu' },
-];
-
-const DISTANCE_OPTIONS: { meters: number; label: string }[] = [
-  { meters: 1000, label: 'Cách trường/KCN < 1km' },
-  { meters: 2000, label: 'Cách trường/KCN < 2km' },
+  { key: 'under_1_5', label: 'Dưới 1.5 tr' },
+  { key: '1_5_to_2_2', label: '1.5 - 2.2 tr' },
+  { key: 'over_2_2', label: 'Trên 2.2 tr' },
 ];
 
 const CATEGORY_TABS: { key: CategoryTagKey; label: string }[] = [
@@ -49,6 +64,21 @@ const CATEGORY_TABS: { key: CategoryTagKey; label: string }[] = [
 ];
 
 const PAGE_SIZE = 6;
+
+function getAmenityIcon(code: string) {
+  const upper = code.toUpperCase();
+  if (upper.includes('TIME') || upper.includes('24')) return Clock;
+  if (upper.includes('WC') || upper.includes('BATH')) return Bath;
+  if (upper.includes('LOFT') || upper.includes('GAC')) return Layers;
+  if (upper.includes('AC') || upper.includes('AIR') || upper.includes('LANH')) return Snowflake;
+  if (upper.includes('PARK') || upper.includes('XE') || upper.includes('BIKE')) return Bike;
+  if (upper.includes('WIFI')) return Wifi;
+  if (upper.includes('SEC') || upper.includes('CAM') || upper.includes('FINGER') || upper.includes('VAN')) {
+    return ShieldCheck;
+  }
+  if (upper.includes('ENTRY') || upper.includes('LOI')) return DoorOpen;
+  return Check;
+}
 
 export function DirectoryPage({
   rooms,
@@ -68,17 +98,29 @@ export function DirectoryPage({
   onToggleCompare,
 }: DirectoryPageProps) {
   const [page, setPage] = useState(1);
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [showAllWards, setShowAllWards] = useState(false);
+  const [showAllLandmarks, setShowAllLandmarks] = useState(false);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   const featuredWards = useMemo(
-    () => (showAllWards ? wards : wards.filter((w) => w.isFilterFeatured)),
+    () => (showAllWards ? wards : wards.filter((w) => w.isFilterFeatured).slice(0, 5)),
     [wards, showAllWards]
+  );
+
+  const visibleLandmarks = useMemo(
+    () => (showAllLandmarks ? landmarks : landmarks.slice(0, 4)),
+    [landmarks, showAllLandmarks]
   );
 
   const filterableAmenities = useMemo(
     () => amenities.filter((a) => a.isFilterable),
     [amenities]
+  );
+
+  const totalWardRooms = useMemo(
+    () => wards.reduce((sum, w) => sum + (w.roomCount || 0), 0),
+    [wards]
   );
 
   const totalPages = Math.max(1, Math.ceil(rooms.length / PAGE_SIZE));
@@ -148,7 +190,7 @@ export function DirectoryPage({
       activeChips.push({
         id: `lm-${lm.landmarkId}`,
         label: `Gần ${lm.shortName}`,
-        onRemove: () => updateFilters({ landmarkId: null }),
+        onRemove: () => updateFilters({ landmarkId: null, maxDistance: null }),
       });
     }
   }
@@ -165,7 +207,7 @@ export function DirectoryPage({
   if (filters.maxDistance) {
     activeChips.push({
       id: 'dist',
-      label: filters.maxDistance === 1000 ? '< 1km' : '< 2km',
+      label: filters.maxDistance <= 1000 ? '< 1km' : '< 2km',
       onRemove: () => updateFilters({ maxDistance: null }),
     });
   }
@@ -190,61 +232,93 @@ export function DirectoryPage({
     }
   });
 
+  const selectedAreaHeading = useMemo(() => {
+    if (filters.wardIds.length === 1) {
+      const w = wards.find((item) => item.wardId === filters.wardIds[0]);
+      if (w) return w.name;
+    }
+    if (filters.landmarkId) {
+      const lm = landmarks.find((item) => item.landmarkId === filters.landmarkId);
+      if (lm) return `Gần ${lm.shortName}`;
+    }
+    return 'Biên Hòa – Đồng Nai';
+  }, [filters.wardIds, filters.landmarkId, wards, landmarks]);
+
+  const applyAndScrollToResults = () => {
+    setShowMobileFilters(false);
+    document.getElementById('directory-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
-    <div className="max-w-[1200px] mx-auto px-4 lg:px-6 py-6 pb-14">
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs sm:text-sm text-[#64748B] mb-5">
-        <button
-          type="button"
-          onClick={onNavigateHome}
-          className="inline-flex items-center gap-1 hover:text-[#0F766E] font-medium cursor-pointer"
-        >
-          <Home className="w-3.5 h-3.5" />
-          <span>Trang chủ</span>
-        </button>
-        <span>&gt;</span>
-        <span className="text-[#0F172A] font-semibold">Danh sách phòng trọ Đồng Nai &amp; Vùng lân cận</span>
-      </nav>
+    <div className="max-w-[1240px] mx-auto px-4 lg:px-6 py-5 pb-14">
+      {/* Top Breadcrumb + Realtime Verified Status Pill */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs sm:text-sm text-[#64748B]">
+          <button
+            type="button"
+            onClick={onNavigateHome}
+            className="inline-flex items-center gap-1 hover:text-[#0F766E] font-medium cursor-pointer"
+          >
+            <Home className="w-3.5 h-3.5" />
+            <span>Nexus Trọ</span>
+          </button>
+          <span className="text-[#CBD5E1]">/</span>
+          <span>Đồng Nai</span>
+          <span className="text-[#CBD5E1]">/</span>
+          <span className="text-[#0F766E] font-semibold">{selectedAreaHeading}</span>
+        </nav>
+
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-[11px] sm:text-xs font-semibold text-[#15803D]">
+          <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse" />
+          <span>Cập nhật phòng chính chủ mỗi 15 phút</span>
+        </div>
+      </div>
 
       <div className="flex flex-col lg:flex-row gap-6 items-start">
-        {/* Left Sidebar (25%) */}
+        {/* Mobile Filter Trigger */}
         <div className="w-full lg:hidden">
           <button
             type="button"
             onClick={() => setShowMobileFilters((p) => !p)}
-            className="w-full h-11 px-4 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between text-sm font-bold text-[#0F172A] cursor-pointer"
+            className="w-full h-11 px-4 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between text-sm font-bold text-[#0F172A] cursor-pointer shadow-2xs"
           >
             <span className="inline-flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4 text-[#0F766E]" />
-              <span>Bộ lọc khu vực &amp; giá {activeChips.length > 0 ? `(${activeChips.length} đang chọn)` : ''}</span>
+              <span>Bộ lọc tìm kiếm {activeChips.length > 0 ? `(${activeChips.length} đang chọn)` : ''}</span>
             </span>
             <span className="text-xs text-[#0F766E]">{showMobileFilters ? 'Thu gọn' : 'Mở bộ lọc'}</span>
           </button>
         </div>
-        <aside className={`${showMobileFilters ? 'block' : 'hidden'} lg:block w-full lg:w-[280px] shrink-0 bg-white rounded-xl border border-[#E2E8F0] p-5 lg:sticky lg:top-[88px]`}>
+
+        {/* Left Sidebar */}
+        <aside
+          className={`${
+            showMobileFilters ? 'block' : 'hidden'
+          } lg:block w-full lg:w-[285px] shrink-0 bg-white rounded-2xl border border-[#E2E8F0] p-5 lg:sticky lg:top-[84px] shadow-2xs`}
+        >
           <div className="flex items-center justify-between pb-3.5 border-b border-[#E2E8F0]">
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="w-4 h-4 text-[#0F766E]" />
-              <h2 className="text-[15px] font-bold text-[#0F172A]">Bộ lọc khu vực</h2>
+              <h2 className="text-[15px] font-extrabold text-[#0F172A]">Bộ lọc tìm kiếm</h2>
             </div>
-            {activeChips.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setPage(1);
-                  onResetFilters();
-                }}
-                className="text-xs font-semibold text-[#0F766E] hover:underline inline-flex items-center gap-1 cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" />
-                Đặt lại
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                setPage(1);
+                onResetFilters();
+              }}
+              className="text-xs font-semibold text-[#64748B] hover:text-[#0F766E] inline-flex items-center gap-1 cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Thiết lập lại
+            </button>
           </div>
 
+          {/* Only Available Switch */}
           <div className="mt-4 p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-between gap-2">
             <div>
               <div className="text-[13px] font-bold text-[#14532D]">Chỉ hiện phòng còn trống</div>
-              <div className="text-[11px] text-[#15803D]">Ẩn phòng đã nhận cọc</div>
+              <div className="text-[11px] text-[#15803D]">Ẩn các phòng đã nhận cọc</div>
             </div>
             <button
               type="button"
@@ -263,134 +337,223 @@ export function DirectoryPage({
             </button>
           </div>
 
+          {/* Khu vực & Phường xã */}
           <div className="mt-5 pt-4 border-t border-[#F1F5F9]">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#475569] mb-2.5">
-              Điểm mốc ĐH / KCN
-            </h3>
-            <select
-              value={filters.landmarkId ?? ''}
-              onChange={(e) =>
-                updateFilters({ landmarkId: e.target.value ? Number(e.target.value) : null })
-              }
-              className="w-full h-9 px-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-medium text-[#0F172A] outline-none focus:border-[#0F766E]"
-            >
-              <option value="">Tất cả trường ĐH &amp; KCN</option>
-              {landmarks.map((lm) => (
-                <option key={lm.landmarkId} value={lm.landmarkId}>
-                  {lm.name} ({lm.availableCount} trống)
-                </option>
-              ))}
-            </select>
-          </div>
+            <div className="flex items-center justify-between mb-2.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F172A]">
+                Khu vực &amp; Phường xã
+              </h3>
+              <span className="text-[11px] font-medium text-[#94A3B8]">Đồng Nai</span>
+            </div>
 
-          <div className="mt-5 pt-4 border-t border-[#F1F5F9]">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#475569] mb-2.5">
-              Khu vực / Phường
-            </h3>
             <div className="space-y-2">
+              <label className="flex items-center justify-between text-sm text-[#334155] cursor-pointer hover:text-[#0F172A]">
+                <span className="flex items-center gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={filters.wardIds.length === 0}
+                    onChange={() => updateFilters({ wardIds: [] })}
+                    className="w-4 h-4 rounded border-[#CBD5E1] accent-[#0F766E]"
+                  />
+                  <span className="font-semibold">Tất cả khu vực</span>
+                </span>
+                <span className="text-xs font-semibold text-[#94A3B8]">{totalWardRooms}</span>
+              </label>
+
               {featuredWards.map((ward) => (
                 <label
                   key={ward.wardId}
-                  className="flex items-center justify-between gap-2 text-sm text-[#334155] cursor-pointer hover:text-[#0F172A]"
+                  className="flex items-center justify-between text-sm text-[#334155] cursor-pointer hover:text-[#0F172A]"
                 >
-                  <span className="flex items-center gap-2.5">
+                  <span className="flex items-center gap-2.5 min-w-0">
                     <input
                       type="checkbox"
                       checked={filters.wardIds.includes(ward.wardId)}
                       onChange={() => toggleWard(ward.wardId)}
-                      className="w-4 h-4 rounded border-[#CBD5E1] accent-[#0F766E]"
+                      className="w-4 h-4 rounded border-[#CBD5E1] accent-[#0F766E] shrink-0"
                     />
-                    <span className="font-medium">{ward.name}</span>
+                    <span className="font-medium truncate">{ward.name}</span>
                   </span>
-                  <span className="text-xs text-[#94A3B8]">{ward.roomCount}</span>
+                  <span className="text-xs text-[#94A3B8] shrink-0">{ward.roomCount}</span>
                 </label>
               ))}
             </div>
-            {wards.length > 4 && (
+
+            {wards.length > 5 && (
               <button
                 type="button"
                 onClick={() => setShowAllWards((p) => !p)}
-                className="mt-2 text-xs font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                className="mt-2.5 text-xs font-semibold text-[#0F766E] hover:underline cursor-pointer"
               >
-                {showAllWards ? 'Thu gọn khu vực' : `Xem tất cả ${wards.length} khu vực / phường`}
+                {showAllWards ? 'Thu gọn khu vực' : `Xem tất cả ${wards.length} phường / xã`}
               </button>
             )}
           </div>
 
+          {/* Điểm trọng yếu quanh đây (Radio List) */}
           <div className="mt-5 pt-4 border-t border-[#F1F5F9]">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#475569] mb-2.5">
-              Khoảng cách
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-2.5">
+              Điểm trọng yếu quanh đây
             </h3>
+
             <div className="space-y-2">
-              {DISTANCE_OPTIONS.map((opt) => (
-                <label
-                  key={opt.meters}
-                  className="flex items-center gap-2.5 text-sm text-[#334155] cursor-pointer hover:text-[#0F172A]"
+              <label className="flex items-center gap-2.5 text-sm text-[#334155] cursor-pointer hover:text-[#0F172A]">
+                <input
+                  type="radio"
+                  name="landmark-radius"
+                  checked={filters.landmarkId === null && filters.maxDistance === null}
+                  onChange={() => updateFilters({ landmarkId: null, maxDistance: null })}
+                  className="w-4 h-4 border-[#CBD5E1] accent-[#0F766E]"
+                />
+                <span className="font-medium">Tất cả khoảng cách</span>
+              </label>
+
+              {visibleLandmarks.map((lm) => {
+                const defaultRadius = lm.category === 'INDUSTRIAL_ZONE' ? 2000 : 1000;
+                const isSelected = filters.landmarkId === lm.landmarkId;
+                return (
+                  <label
+                    key={lm.landmarkId}
+                    className="flex items-center gap-2.5 text-sm text-[#334155] cursor-pointer hover:text-[#0F172A]"
+                  >
+                    <input
+                      type="radio"
+                      name="landmark-radius"
+                      checked={isSelected}
+                      onChange={() =>
+                        updateFilters({
+                          landmarkId: lm.landmarkId,
+                          maxDistance: filters.maxDistance ?? defaultRadius,
+                        })
+                      }
+                      className="w-4 h-4 border-[#CBD5E1] accent-[#0F766E] shrink-0"
+                    />
+                    <span className={`truncate ${isSelected ? 'font-bold text-[#0F766E]' : 'font-medium'}`}>
+                      Gần {lm.shortName} (&lt; {defaultRadius === 1000 ? '1km' : '2km'})
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+
+            {landmarks.length > 4 && (
+              <button
+                type="button"
+                onClick={() => setShowAllLandmarks((p) => !p)}
+                className="mt-2 text-xs font-semibold text-[#0F766E] hover:underline cursor-pointer"
+              >
+                {showAllLandmarks ? 'Thu gọn điểm mốc' : `Xem thêm ${landmarks.length - 4} điểm trường / KCN`}
+              </button>
+            )}
+
+            {/* Fine-grained distance pills */}
+            <div className="mt-3 flex items-center gap-1.5">
+              {[1000, 2000].map((meters) => (
+                <button
+                  key={meters}
+                  type="button"
+                  onClick={() =>
+                    updateFilters({
+                      maxDistance: filters.maxDistance === meters ? null : meters,
+                    })
+                  }
+                  className={`flex-1 h-7 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                    filters.maxDistance === meters
+                      ? 'bg-[#F0FDFA] border-[#0F766E] text-[#0F766E]'
+                      : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#64748B] hover:border-[#CBD5E1]'
+                  }`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={filters.maxDistance === opt.meters}
-                    onChange={() =>
-                      updateFilters({
-                        maxDistance: filters.maxDistance === opt.meters ? null : opt.meters,
-                      })
-                    }
-                    className="w-4 h-4 rounded border-[#CBD5E1] accent-[#0F766E]"
-                  />
-                  <span className="font-medium">{opt.label}</span>
-                </label>
+                  Bán kính &lt; {meters / 1000}km
+                </button>
               ))}
             </div>
           </div>
 
+          {/* Mức giá thuê (2x2 Button Grid) */}
           <div className="mt-5 pt-4 border-t border-[#F1F5F9]">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#475569] mb-2.5">
-              Khoảng giá tham khảo
-            </h3>
-            <div className="space-y-2">
-              {PRICE_OPTIONS.map((opt) => (
-                <label
-                  key={opt.key}
-                  className="flex items-center gap-2.5 text-sm text-[#334155] cursor-pointer hover:text-[#0F172A]"
-                >
-                  <input
-                    type="checkbox"
-                    checked={filters.priceRanges.includes(opt.key)}
-                    onChange={() => togglePrice(opt.key)}
-                    className="w-4 h-4 rounded border-[#CBD5E1] accent-[#0F766E]"
-                  />
-                  <span className="font-medium">{opt.label}</span>
-                </label>
-              ))}
+            <div className="flex items-center justify-between mb-2.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F172A]">
+                Mức giá thuê
+              </h3>
+              <span className="text-[11px] font-medium text-[#94A3B8]">VNĐ/tháng</span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {PRICE_OPTIONS.map((opt) => {
+                const active = filters.priceRanges.includes(opt.key);
+                return (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => togglePrice(opt.key)}
+                    className={`h-9 px-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#0F766E] border-[#0F766E] text-white shadow-2xs'
+                        : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#334155] hover:border-[#0F766E]/50'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => updateFilters({ priceRanges: [] })}
+                className={`h-9 px-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                  filters.priceRanges.length === 0
+                    ? 'bg-[#0F766E] border-[#0F766E] text-white shadow-2xs'
+                    : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#334155] hover:border-[#0F766E]/50'
+                }`}
+              >
+                Tất cả mức giá
+              </button>
             </div>
           </div>
 
+          {/* Tiện ích & Lối sống */}
           <div className="mt-5 pt-4 border-t border-[#F1F5F9]">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#475569] mb-2.5">
-              Tiện ích cơ bản
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-2.5">
+              Tiện ích &amp; Lối sống
             </h3>
             <div className="space-y-2">
-              {filterableAmenities.map((am) => (
-                <label
-                  key={am.amenityId}
-                  className="flex items-center gap-2.5 text-sm text-[#334155] cursor-pointer hover:text-[#0F172A]"
-                >
-                  <input
-                    type="checkbox"
-                    checked={filters.amenityCodes.includes(am.code)}
-                    onChange={() => toggleAmenity(am.code)}
-                    className="w-4 h-4 rounded border-[#CBD5E1] accent-[#0F766E]"
-                  />
-                  <span className="font-medium">{am.label}</span>
-                </label>
-              ))}
+              {filterableAmenities.map((am) => {
+                const Icon = getAmenityIcon(am.code);
+                return (
+                  <label
+                    key={am.amenityId}
+                    className="flex items-center gap-2.5 text-sm text-[#334155] cursor-pointer hover:text-[#0F172A]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={filters.amenityCodes.includes(am.code)}
+                      onChange={() => toggleAmenity(am.code)}
+                      className="w-4 h-4 rounded border-[#CBD5E1] accent-[#0F766E] shrink-0"
+                    />
+                    <Icon className="w-3.5 h-3.5 text-[#64748B] shrink-0" />
+                    <span className="font-medium truncate">{am.label}</span>
+                  </label>
+                );
+              })}
             </div>
           </div>
+
+          {/* Bottom Apply CTA */}
+          <button
+            type="button"
+            onClick={applyAndScrollToResults}
+            className="mt-5 w-full h-10 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors"
+          >
+            <Filter className="w-3.5 h-3.5" />
+            <span>
+              {activeChips.length > 0 ? `Áp dụng ${activeChips.length} bộ lọc` : 'Xem kết quả lọc'}
+            </span>
+          </button>
         </aside>
 
-        {/* Main Content Area (75%) */}
-        <div className="flex-1 min-w-0 w-full">
-          {/* Quick Category Pills (Muaban.net style) */}
+        {/* Main Content Area */}
+        <div id="directory-results" className="flex-1 min-w-0 w-full">
+          {/* Quick Category Pills */}
           <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-2">
             {CATEGORY_TABS.map((tab) => (
               <button
@@ -408,56 +571,72 @@ export function DirectoryPage({
             ))}
           </div>
 
-          <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 sm:p-5 mb-5">
+          {/* Results Header Card */}
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 mb-5 shadow-2xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="text-lg sm:text-xl font-extrabold text-[#0F172A] tracking-tight">
-                    Danh sách phòng trọ Đồng Nai &amp; Vùng lân cận
-                  </h1>
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1]">
-                    {totalCount} phòng
-                  </span>
-                </div>
-                <p className="mt-0.5 text-xs text-[#64748B]">
-                  {filters.onlyAvailable
-                    ? 'Đang lọc hiển thị các phòng còn trống thực tế'
-                    : 'Hiển thị đầy đủ trạng thái phòng xác thực từ chủ trọ'}
+                <h1 className="text-lg sm:text-[21px] font-extrabold text-[#0F172A] tracking-tight">
+                  Danh sách phòng trọ khu vực {selectedAreaHeading}
+                </h1>
+                <p className="mt-0.5 text-xs sm:text-sm text-[#64748B]">
+                  Hiển thị <strong className="text-[#0F172A]">{totalCount}</strong> phòng phù hợp theo yêu cầu của bạn
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => updateFilters({ onlyAvailable: !filters.onlyAvailable })}
-                  className={`h-9 px-3 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
-                    filters.onlyAvailable
-                      ? 'bg-[#16A34A] border-[#16A34A] text-white'
-                      : 'bg-white border-[#E2E8F0] text-[#334155] hover:border-[#16A34A] hover:text-[#16A34A]'
-                  }`}
-                >
-                  {filters.onlyAvailable ? '✓ Đang lọc còn trống' : 'Chỉ xem còn trống'}
-                </button>
-                <span className="text-xs font-medium text-[#64748B]">Sắp xếp:</span>
                 <select
                   value={filters.sort}
                   onChange={(e) =>
                     updateFilters({ sort: e.target.value as DirectoryFilters['sort'] })
                   }
-                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-semibold text-[#0F172A] outline-none focus:border-[#0F766E] cursor-pointer"
+                  aria-label="Sắp xếp phòng"
+                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs sm:text-sm font-semibold text-[#0F172A] outline-none focus:border-[#0F766E] cursor-pointer"
                 >
-                  <option value="updated_desc">Mới cập nhật</option>
+                  <option value="updated_desc">Mới nhất</option>
                   <option value="price_asc">Giá thấp đến cao</option>
                   <option value="price_desc">Giá cao đến thấp</option>
                   <option value="distance_asc">Gần trường/KCN nhất</option>
                 </select>
+
+                {/* Grid / List View Switcher */}
+                <div className="inline-flex items-center rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('grid')}
+                    aria-label="Hiển thị dạng lưới"
+                    title="Dạng lưới"
+                    className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+                      viewMode === 'grid'
+                        ? 'bg-white text-[#0F766E] shadow-2xs border border-[#E2E8F0]'
+                        : 'text-[#64748B] hover:text-[#0F172A]'
+                    }`}
+                  >
+                    <LayoutGrid className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('list')}
+                    aria-label="Hiển thị dạng danh sách"
+                    title="Dạng danh sách"
+                    className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+                      viewMode === 'list'
+                        ? 'bg-white text-[#0F766E] shadow-2xs border border-[#E2E8F0]'
+                        : 'text-[#64748B] hover:text-[#0F172A]'
+                    }`}
+                  >
+                    <List className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             </div>
 
-            {activeChips.length > 0 && (
-              <div className="mt-3.5 pt-3.5 border-t border-[#F1F5F9] flex flex-wrap items-center gap-2">
-                <span className="text-xs text-[#64748B] font-medium">Đang lọc:</span>
-                {activeChips.map((chip) => (
+            {/* Active Filter Chips */}
+            <div className="mt-3.5 pt-3.5 border-t border-[#F1F5F9] flex flex-wrap items-center gap-2">
+              <span className="text-xs text-[#64748B] font-medium">Đang lọc:</span>
+              {activeChips.length === 0 ? (
+                <span className="text-xs font-medium text-[#94A3B8]">Tất cả phòng hệ thống</span>
+              ) : (
+                activeChips.map((chip) => (
                   <button
                     key={chip.id}
                     type="button"
@@ -467,27 +646,40 @@ export function DirectoryPage({
                     <span>{chip.label}</span>
                     <X className="w-3 h-3" />
                   </button>
-                ))}
+                ))
+              )}
+
+              <button
+                type="button"
+                onClick={() => setShowMobileFilters(true)}
+                className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-xs font-bold text-[#0068FF] cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+                <span>Thêm tiêu chí</span>
+              </button>
+
+              {activeChips.length > 0 && (
                 <button
                   type="button"
                   onClick={() => {
                     setPage(1);
                     onResetFilters();
                   }}
-                  className="text-xs font-semibold text-[#64748B] hover:text-[#DC2626] ml-1 cursor-pointer"
+                  className="text-xs font-semibold text-[#64748B] hover:text-[#DC2626] ml-auto cursor-pointer"
                 >
-                  Xóa bộ lọc
+                  Xóa tất cả
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
+          {/* Room Grid or List */}
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div
                   key={i}
-                  className="bg-white rounded-xl border border-[#E2E8F0] h-[360px] animate-pulse p-4"
+                  className="bg-white rounded-2xl border border-[#E2E8F0] h-[360px] animate-pulse p-4"
                 >
                   <div className="aspect-[16/10] bg-slate-200 rounded-lg" />
                   <div className="mt-4 h-4 bg-slate-200 rounded w-3/4" />
@@ -497,7 +689,7 @@ export function DirectoryPage({
               ))}
             </div>
           ) : pagedRooms.length === 0 ? (
-            <div className="bg-white rounded-xl border border-[#E2E8F0] p-12 text-center">
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-12 text-center">
               <p className="text-base font-bold text-[#0F172A]">
                 Chưa tìm thấy phòng phù hợp với bộ lọc hiện tại
               </p>
@@ -517,11 +709,18 @@ export function DirectoryPage({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+              <div
+                className={
+                  viewMode === 'list'
+                    ? 'space-y-4'
+                    : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5'
+                }
+              >
                 {pagedRooms.map((room) => (
                   <RoomCard
                     key={room.roomId}
                     room={room}
+                    layout={viewMode}
                     onOpenDetail={onOpenDetail}
                     onQuickZalo={onQuickZalo}
                     onToggleSave={onToggleSave}
