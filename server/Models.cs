@@ -123,6 +123,12 @@ public sealed class RoomDto
 
 public sealed record UpdateStatusRequest(string Status, string? Note);
 
+public sealed record RoomImageInputDto(
+    string ImageUrl,
+    string? Caption,
+    bool IsPrimary
+);
+
 public sealed record UpsertRoomRequest(
     string RoomCode,
     string Title,
@@ -146,7 +152,8 @@ public sealed record UpsertRoomRequest(
     string? ZaloPhone,
     string? ContactName,
     List<int>? AmenityIds,
-    int? OwnerUserId = null
+    int? OwnerUserId = null,
+    List<RoomImageInputDto>? Images = null
 );
 
 public sealed record InquiryLogRequest(
@@ -238,4 +245,11 @@ public sealed record AdminCreateLandmarkRequest(
     string Category,
     string IconName,
     int WardId
+);
+
+public sealed record AdminUpdateSettingsRequest(
+    string? HeroNotice,
+    string? SpotlightRoomCode,
+    string? DefaultZaloPhone,
+    string? DefaultContactName
 );

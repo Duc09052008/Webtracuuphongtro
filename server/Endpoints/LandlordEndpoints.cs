@@ -201,23 +201,53 @@ public static class LandlordEndpoints
             var loftExt = loftNum == 1 ? ".png" : ".jpg";
             var kitchenExt = kitchenNum == 1 ? ".png" : ".jpg";
             var wcImg = newId % 2 == 0 ? "/images/rooms/room-common-wc.png" : "/images/rooms/room-common-wc-2.jpg";
-            await db.ExecuteAsync("""
-                INSERT INTO dbo.RoomImages (RoomId, ImageUrl, Caption, IsPrimary, SortOrder) VALUES
-                (@RoomId, @Img1, N'Không gian chính phòng trọ thoáng sáng', 1, 1),
-                (@RoomId, @Img2, N'Khu vực gác lửng & bàn làm việc', 0, 2),
-                (@RoomId, @Img3, N'Kệ bếp nấu ăn sạch sẽ', 0, 3),
-                (@RoomId, @WcImg, N'Nhà vệ sinh khép kín sạch sẽ', 0, 4),
-                (@RoomId, N'/images/rooms/room-common-hall.png', N'Hành lang & khóa vân tay an ninh', 0, 5),
-                (@RoomId, N'/images/rooms/room-common-parking.png', N'Khu vực để xe có mái che & camera', 0, 6);
-                """,
-                new
+
+            var customImgs = (req.Images ?? new List<RoomImageInputDto>())
+                .Where(i => !string.IsNullOrWhiteSpace(i.ImageUrl))
+                .Take(12)
+                .ToList();
+
+            if (customImgs.Count > 0)
+            {
+                var hasPrimary = customImgs.Any(i => i.IsPrimary);
+                for (int i = 0; i < customImgs.Count; i++)
                 {
-                    RoomId = newId,
-                    Img1 = $"/images/rooms/room-set-{setNum}-main{mainExt}",
-                    Img2 = $"/images/rooms/room-set-{loftNum}-loft{loftExt}",
-                    Img3 = $"/images/rooms/room-set-{kitchenNum}-kitchen{kitchenExt}",
-                    WcImg = wcImg
-                });
+                    var url = customImgs[i].ImageUrl.Trim();
+                    if (url.StartsWith("./images/")) url = url[1..];
+                    await db.ExecuteAsync("""
+                        INSERT INTO dbo.RoomImages (RoomId, ImageUrl, Caption, IsPrimary, SortOrder)
+                        VALUES (@RoomId, @ImageUrl, @Caption, @IsPrimary, @SortOrder)
+                        """,
+                        new
+                        {
+                            RoomId = newId,
+                            ImageUrl = url,
+                            Caption = string.IsNullOrWhiteSpace(customImgs[i].Caption) ? $"Ảnh phòng {code} #{i + 1}" : customImgs[i].Caption!.Trim(),
+                            IsPrimary = hasPrimary ? customImgs[i].IsPrimary : i == 0,
+                            SortOrder = i + 1
+                        });
+                }
+            }
+            else
+            {
+                await db.ExecuteAsync("""
+                    INSERT INTO dbo.RoomImages (RoomId, ImageUrl, Caption, IsPrimary, SortOrder) VALUES
+                    (@RoomId, @Img1, N'Không gian chính phòng trọ thoáng sáng', 1, 1),
+                    (@RoomId, @Img2, N'Khu vực gác lửng & bàn làm việc', 0, 2),
+                    (@RoomId, @Img3, N'Kệ bếp nấu ăn sạch sẽ', 0, 3),
+                    (@RoomId, @WcImg, N'Nhà vệ sinh khép kín sạch sẽ', 0, 4),
+                    (@RoomId, N'/images/rooms/room-common-hall.png', N'Hành lang & khóa vân tay an ninh', 0, 5),
+                    (@RoomId, N'/images/rooms/room-common-parking.png', N'Khu vực để xe có mái che & camera', 0, 6);
+                    """,
+                    new
+                    {
+                        RoomId = newId,
+                        Img1 = $"/images/rooms/room-set-{setNum}-main{mainExt}",
+                        Img2 = $"/images/rooms/room-set-{loftNum}-loft{loftExt}",
+                        Img3 = $"/images/rooms/room-set-{kitchenNum}-kitchen{kitchenExt}",
+                        WcImg = wcImg
+                    });
+            }
 
             foreach (var amId in (req.AmenityIds ?? new List<int>()).Distinct())
             {
@@ -344,6 +374,36 @@ public static class LandlordEndpoints
                     ZaloPhone = string.IsNullOrWhiteSpace(req.ZaloPhone) ? "0908112233" : req.ZaloPhone.Trim(),
                     ContactName = string.IsNullOrWhiteSpace(req.ContactName) ? "Quản lý Nexus" : req.ContactName.Trim()
                 });
+
+            if (req.Images is not null)
+            {
+                var customImgs = req.Images
+                    .Where(i => !string.IsNullOrWhiteSpace(i.ImageUrl))
+                    .Take(12)
+                    .ToList();
+                if (customImgs.Count > 0)
+                {
+                    await db.ExecuteAsync("DELETE FROM dbo.RoomImages WHERE RoomId = @RoomId", new { RoomId = roomId });
+                    var hasPrimary = customImgs.Any(i => i.IsPrimary);
+                    for (int i = 0; i < customImgs.Count; i++)
+                    {
+                        var url = customImgs[i].ImageUrl.Trim();
+                        if (url.StartsWith("./images/")) url = url[1..];
+                        await db.ExecuteAsync("""
+                            INSERT INTO dbo.RoomImages (RoomId, ImageUrl, Caption, IsPrimary, SortOrder)
+                            VALUES (@RoomId, @ImageUrl, @Caption, @IsPrimary, @SortOrder)
+                            """,
+                            new
+                            {
+                                RoomId = roomId,
+                                ImageUrl = url,
+                                Caption = string.IsNullOrWhiteSpace(customImgs[i].Caption) ? $"Ảnh phòng {code} #{i + 1}" : customImgs[i].Caption!.Trim(),
+                                IsPrimary = hasPrimary ? customImgs[i].IsPrimary : i == 0,
+                                SortOrder = i + 1
+                            });
+                    }
+                }
+            }
 
             if (req.AmenityIds is not null)
             {

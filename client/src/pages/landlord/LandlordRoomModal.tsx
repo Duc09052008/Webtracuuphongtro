@@ -1,6 +1,6 @@
-import { Building2, Calculator, Check, ChevronRight, MapPin, Sparkles, X } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
-import type { Amenity, Landmark, Room, UpsertRoomPayload, Ward } from '../../types';
+import { Building2, Calculator, Check, ChevronRight, ImagePlus, MapPin, Sparkles, Star, Trash2, Upload, X } from 'lucide-react';
+import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import type { Amenity, Landmark, Room, RoomImageInput, UpsertRoomPayload, Ward } from '../../types';
 import { formatMoney, validateRoomPayload } from '../../utils/format';
 
 interface OwnerOption {
@@ -24,7 +24,47 @@ interface LandlordRoomModalProps {
   onSave: (payload: UpsertRoomPayload, editingRoomId?: number) => Promise<void>;
 }
 
-type FormStep = 'basic' | 'pricing' | 'contact';
+type FormStep = 'basic' | 'pricing' | 'media' | 'contact';
+
+const PRESET_ROOM_IMAGES: { url: string; caption: string }[] = [
+  { url: './images/rooms/room-set-1-main.png', caption: 'Phòng ban công gác gỗ thoáng sáng' },
+  { url: './images/rooms/room-set-2-main.png', caption: 'Phòng sinh viên giường gỗ & bàn học' },
+  { url: './images/rooms/room-set-3-main.jpg', caption: 'Studio ban công rèm trắng có máy lạnh' },
+  { url: './images/rooms/room-set-4-main.jpg', caption: 'Phòng gác lửng cầu thang sắt hiện đại' },
+  { url: './images/rooms/room-set-5-main.jpg', caption: 'Phòng tầng trệt cửa sổ thoáng cho sinh viên' },
+  { url: './images/rooms/room-set-6-main.jpg', caption: 'Phòng studio có bếp gọn & ban công' },
+  { url: './images/rooms/room-set-1-loft.png', caption: 'Khu vực gác lửng sạch sẽ' },
+  { url: './images/rooms/room-set-2-kitchen.jpg', caption: 'Kệ bếp nấu ăn riêng biệt' },
+  { url: './images/rooms/room-common-wc.png', caption: 'Nhà vệ sinh khép kín sạch sẽ' },
+  { url: './images/rooms/room-common-parking.png', caption: 'Khu vực để xe có mái che & camera' },
+];
+
+async function compressImageFileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Không đọc được file ảnh'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('File ảnh không hợp lệ'));
+      img.onload = () => {
+        const maxW = 900;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(String(reader.result));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.78));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 export function LandlordRoomModal({
   editingRoom,
@@ -68,6 +108,11 @@ export function LandlordRoomModal({
           contactName: editingRoom.contactName,
           amenityIds: editingRoom.amenities.map((a) => a.amenityId),
           ownerUserId: editingRoom.ownerUserId,
+          images: editingRoom.images.map((im) => ({
+            imageUrl: im.imageUrl,
+            caption: im.caption ?? '',
+            isPrimary: im.isPrimary,
+          })),
         }
       : {
           roomCode: suggestedRoomCode || '#P138',
@@ -93,8 +138,70 @@ export function LandlordRoomModal({
           contactName: defaultContactName || 'Điều phối Nexus (Pilot)',
           amenityIds: amenities.slice(0, 5).map((a) => a.amenityId),
           ownerUserId: ownerOptions?.[0]?.userId,
+          images: [],
         }
   );
+  const [newImageUrl, setNewImageUrl] = useState('');
+  const [newImageCaption, setNewImageCaption] = useState('');
+
+  const handleUploadFiles = async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []).slice(0, 6);
+    if (files.length === 0) return;
+    try {
+      const encoded = await Promise.all(files.map(compressImageFileToDataUrl));
+      setFormState((prev) => {
+        const current = prev.images ?? [];
+        const appended: RoomImageInput[] = encoded.map((url, idx) => ({
+          imageUrl: url,
+          caption: files[idx].name.replace(/\.[^/.]+$/, ''),
+          isPrimary: current.length === 0 && idx === 0,
+        }));
+        return { ...prev, images: [...current, ...appended].slice(0, 12) };
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Lỗi tải ảnh lên');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleAddImageUrl = () => {
+    const trimmed = newImageUrl.trim();
+    if (!trimmed) return;
+    setFormState((prev) => {
+      const current = prev.images ?? [];
+      return {
+        ...prev,
+        images: [
+          ...current,
+          {
+            imageUrl: trimmed,
+            caption: newImageCaption.trim() || `Ảnh phòng ${prev.roomCode} #${current.length + 1}`,
+            isPrimary: current.length === 0,
+          },
+        ].slice(0, 12),
+      };
+    });
+    setNewImageUrl('');
+    setNewImageCaption('');
+  };
+
+  const handleSetPrimaryImage = (idx: number) => {
+    setFormState((prev) => ({
+      ...prev,
+      images: (prev.images ?? []).map((im, i) => ({ ...im, isPrimary: i === idx })),
+    }));
+  };
+
+  const handleRemoveImage = (idx: number) => {
+    setFormState((prev) => {
+      const filtered = (prev.images ?? []).filter((_, i) => i !== idx);
+      if (filtered.length > 0 && !filtered.some((im) => im.isPrimary)) {
+        filtered[0] = { ...filtered[0], isPrimary: true };
+      }
+      return { ...prev, images: filtered };
+    });
+  };
 
   const toggleAmenity = (amenityId: number) => {
     setFormState((prev) => ({
@@ -198,8 +305,9 @@ export function LandlordRoomModal({
 
   const tabs: { id: FormStep; label: string; icon: typeof MapPin }[] = [
     { id: 'basic', label: '1. Vị trí & Cơ bản', icon: MapPin },
-    { id: 'pricing', label: '2. Giá, Điện nước & Cọc', icon: Calculator },
-    { id: 'contact', label: '3. Tiện ích & Zalo', icon: Sparkles },
+    { id: 'pricing', label: '2. Giá & Cọc', icon: Calculator },
+    { id: 'media', label: `3. Ảnh (${formState.images?.length ?? 0})`, icon: ImagePlus },
+    { id: 'contact', label: '4. Tiện ích & Zalo', icon: Sparkles },
   ];
 
   return (
@@ -229,7 +337,7 @@ export function LandlordRoomModal({
             </button>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-2">
+          <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
             {tabs.map((t) => {
               const Icon = t.icon;
               const active = step === t.id;
@@ -644,6 +752,159 @@ export function LandlordRoomModal({
             </div>
           )}
 
+          {step === 'media' && (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-dashed border-[#0F766E]/50 bg-[#F0FDFA]/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-extrabold text-[#0F172A]">
+                    Tải ảnh phòng thật từ điện thoại / máy tính
+                  </p>
+                  <p className="text-[11px] text-[#475569] mt-0.5">
+                    Chọn nhiều ảnh cùng lúc (tự tối ưu kích thước). Nếu để trống khi tạo mới, hệ thống tự gán bộ ảnh mẫu.
+                  </p>
+                </div>
+                <label className="h-9 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Chọn ảnh từ máy</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleUploadFiles}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input
+                  type="text"
+                  value={newImageUrl}
+                  onChange={(e) => setNewImageUrl(e.target.value)}
+                  placeholder="Hoặc dán URL ảnh (VD: https://... hoặc ./images/rooms/...)"
+                  className="sm:col-span-6 h-9 px-3 rounded-lg border border-[#E2E8F0] text-xs outline-none focus:border-[#0F766E]"
+                />
+                <input
+                  type="text"
+                  value={newImageCaption}
+                  onChange={(e) => setNewImageCaption(e.target.value)}
+                  placeholder="Chú thích ảnh (tùy chọn)"
+                  className="sm:col-span-4 h-9 px-3 rounded-lg border border-[#E2E8F0] text-xs outline-none focus:border-[#0F766E]"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddImageUrl}
+                  className="sm:col-span-2 h-9 px-3 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold cursor-pointer"
+                >
+                  Thêm ảnh
+                </button>
+              </div>
+
+              {/* Current Gallery List */}
+              <div>
+                <div className="text-xs font-bold text-[#334155] mb-2">
+                  Danh sách ảnh hiển thị cho Khách ({formState.images?.length ?? 0}/12)
+                </div>
+                {(formState.images?.length ?? 0) === 0 ? (
+                  <p className="text-xs text-[#64748B] bg-[#F8FAFC] p-3 rounded-xl border border-[#E2E8F0]">
+                    Chưa có ảnh riêng nào — bạn có thể tải ảnh từ máy, dán URL hoặc bấm nhanh vào kho ảnh mẫu bên dưới.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[210px] overflow-y-auto pr-1">
+                    {(formState.images ?? []).map((img, idx) => (
+                      <div
+                        key={idx}
+                        className={`p-2 rounded-xl border flex items-center gap-2.5 ${
+                          img.isPrimary ? 'border-[#0F766E] bg-[#F0FDFA]/50' : 'border-[#E2E8F0] bg-white'
+                        }`}
+                      >
+                        <img
+                          src={img.imageUrl.startsWith('/images/') ? `.${img.imageUrl}` : img.imageUrl}
+                          alt=""
+                          className="w-16 h-12 rounded-lg object-cover border border-[#E2E8F0] shrink-0"
+                        />
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <input
+                            type="text"
+                            value={img.caption ?? ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setFormState((prev) => ({
+                                ...prev,
+                                images: (prev.images ?? []).map((im, i) =>
+                                  i === idx ? { ...im, caption: val } : im
+                                ),
+                              }));
+                            }}
+                            placeholder="Chú thích ảnh..."
+                            className="w-full h-7 px-2 rounded border border-[#E2E8F0] text-[11px]"
+                          />
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleSetPrimaryImage(idx)}
+                              className={`h-6 px-2 rounded text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                                img.isPrimary
+                                  ? 'bg-[#0F766E] text-white'
+                                  : 'bg-[#F1F5F9] text-[#475569] hover:text-[#0F766E]'
+                              }`}
+                            >
+                              <Star className="w-2.5 h-2.5" />
+                              {img.isPrimary ? 'Ảnh bìa chính' : 'Đặt ảnh bìa'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveImage(idx)}
+                              className="h-6 px-2 rounded border border-[#FECACA] text-[#DC2626] text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ml-auto"
+                            >
+                              <Trash2 className="w-2.5 h-2.5" />
+                              Xóa
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Quick Pick Presets */}
+              <div>
+                <div className="text-[11px] font-bold text-[#64748B] mb-1.5">
+                  Chọn nhanh từ thư viện ảnh mẫu (bấm để thêm):
+                </div>
+                <div className="grid grid-cols-5 gap-2">
+                  {PRESET_ROOM_IMAGES.map((preset) => (
+                    <button
+                      key={preset.url}
+                      type="button"
+                      onClick={() =>
+                        setFormState((prev) => {
+                          const curr = prev.images ?? [];
+                          return {
+                            ...prev,
+                            images: [
+                              ...curr,
+                              {
+                                imageUrl: preset.url,
+                                caption: preset.caption,
+                                isPrimary: curr.length === 0,
+                              },
+                            ].slice(0, 12),
+                          };
+                        })
+                      }
+                      title={`Thêm: ${preset.caption}`}
+                      className="rounded-lg overflow-hidden border border-[#E2E8F0] hover:border-[#0F766E] cursor-pointer group relative"
+                    >
+                      <img src={preset.url} alt="" className="w-full h-11 object-cover group-hover:scale-105 transition-transform" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
           {step === 'contact' && (
             <div className="space-y-4">
               <div>
@@ -737,7 +998,15 @@ export function LandlordRoomModal({
             {step !== 'contact' && (
               <button
                 type="button"
-                onClick={() => setStep(step === 'basic' ? 'pricing' : 'contact')}
+                onClick={() =>
+                  setStep(
+                    step === 'basic'
+                      ? 'pricing'
+                      : step === 'pricing'
+                      ? 'media'
+                      : 'contact'
+                  )
+                }
                 className="h-10 px-4 rounded-xl border border-[#0F766E]/40 bg-[#F0FDFA] hover:bg-[#CCFBF1]/60 text-[#0F766E] text-sm font-bold inline-flex items-center gap-1 cursor-pointer"
               >
                 <span>Bước tiếp</span>

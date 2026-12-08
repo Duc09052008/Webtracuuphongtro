@@ -46,9 +46,29 @@ public static class PublicEndpoints
 
             var summary = await RoomQueries.GetApprovedSummaryStatsAsync(db);
 
+            var settingsRows = (await db.QueryAsync<(string SettingKey, string SettingValue)>(
+                "SELECT SettingKey, SettingValue FROM dbo.AdminSettings")).ToList();
+            string GetSetting(string k, string fb) =>
+                settingsRows.FirstOrDefault(s => s.SettingKey == k).SettingValue ?? fb;
+
+            var spotlightCode = RoomQueries.NormalizeRoomCode(GetSetting("SPOTLIGHT_ROOM_CODE", "#P102"));
+            var siteConfig = new
+            {
+                heroNotice = GetSetting("HERO_NOTICE", "Mùa nhập học & tuyển dụng 2026: 100% phòng công khai minh bạch giá điện nước & Phiếu chốt giá trước khi cọc."),
+                spotlightRoomCode = spotlightCode,
+                defaultZaloPhone = GetSetting("DEFAULT_ZALO_PHONE", "0901002026"),
+                defaultContactName = GetSetting("DEFAULT_CONTACT_NAME", "Nexus Điều Phối Tư Vấn (Pilot)")
+            };
+
             var recentRooms = (await db.QueryAsync<RoomDto>(
                 RoomQueries.RoomSelectBase + " WHERE r.ApprovalStatus = N'APPROVED' AND r.Status = N'AVAILABLE' ORDER BY r.UpdatedAt DESC, r.RoomId ASC")).ToList();
-            await RoomQueries.HydrateRoomsAsync(db, recentRooms, tokenUser?.UserId);
+            var featured = recentRooms.FirstOrDefault(r => string.Equals(r.RoomCode, spotlightCode, StringComparison.OrdinalIgnoreCase));
+            var picked = recentRooms.Take(6).ToList();
+            if (featured is not null && !picked.Any(r => r.RoomId == featured.RoomId))
+            {
+                picked = new[] { featured }.Concat(picked.Take(5)).ToList();
+            }
+            await RoomQueries.HydrateRoomsAsync(db, picked, tokenUser?.UserId);
 
             return Results.Ok(new
             {
@@ -56,7 +76,8 @@ public static class PublicEndpoints
                 landmarks,
                 amenities,
                 summary,
-                recentAvailableRooms = recentRooms.Take(6).ToList()
+                siteConfig,
+                recentAvailableRooms = picked
             });
         });
 

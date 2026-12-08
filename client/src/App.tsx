@@ -453,6 +453,7 @@ export function App() {
             landmarks={bootstrap.landmarks}
             recentAvailableRooms={bootstrap.recentAvailableRooms}
             summary={summary}
+            siteConfig={bootstrap.siteConfig}
             onSearch={handleGlobalSearch}
             onSelectLandmark={handleSelectLandmark}
             onSelectCategoryTag={handleSelectCategoryTag}
@@ -495,6 +496,8 @@ export function App() {
         {route.name === 'saved' &&
           (currentUser ? (
             <SavedRoomsPage
+              currentUser={currentUser}
+              onUserUpdated={setCurrentUser}
               onNavigateHome={() => navigate({ name: 'landing' }, '/')}
               onNavigateDirectory={() => navigate({ name: 'directory' }, '/phong-tro')}
               onOpenDetail={handleOpenDetail}

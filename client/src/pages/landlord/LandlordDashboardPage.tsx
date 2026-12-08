@@ -1184,6 +1184,22 @@ export function LandlordDashboardPage({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {inq.customerPhone && (
+                          <a
+                            href={`https://zalo.me/${inq.customerPhone.replace(/\D/g, '')}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={() => {
+                              const msg = `Chào ${inq.customerName || 'bạn'}, mình là chủ trọ phòng ${inq.roomCode} trên Nexus. Xin xác nhận lịch xem phòng với bạn nhé!`;
+                              navigator.clipboard?.writeText(msg).catch(() => {});
+                              showToast(`Đã chép tin nhắn xác nhận & mở Zalo khách ${inq.customerPhone}`);
+                            }}
+                            className="h-9 px-3 rounded-lg bg-[#0068FF] hover:bg-[#0055D4] text-white text-xs font-bold inline-flex items-center gap-1"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>Nhắn Zalo khách</span>
+                          </a>
+                        )}
                         <button
                           type="button"
                           onClick={() => {

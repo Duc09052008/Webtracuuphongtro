@@ -6,15 +6,18 @@ import type {
   AuthUser,
   BootstrapData,
   CustomerInquiryItem,
+  CustomerReportItem,
   DirectoryFilters,
   LandlordInquiry,
   LandlordTrustStats,
   LeadStatus,
   Room,
   RoomDetailResponse,
+  RoomImageInput,
   RoomsListResponse,
   RoomStatus,
   RoomSummaryStats,
+  SiteConfig,
   UpsertRoomPayload,
   UserRole,
   Ward,
@@ -22,7 +25,7 @@ import type {
   Amenity,
 } from './types';
 
-const STORAGE_KEY = 'nexus_static_db_v7';
+const STORAGE_KEY = 'nexus_static_db_v8';
 const TOKEN_PREFIX = 'nexus-static-token:';
 
 interface StoredUser extends AuthUser {
@@ -36,6 +39,7 @@ interface StoredReport {
   roomId: number;
   roomCode: string;
   roomTitle: string;
+  reporterUserId?: number | null;
   ownerUserId?: number;
   ownerName?: string;
   ownerPenaltyCount?: number;
@@ -91,6 +95,7 @@ interface StaticDbState {
   reports: StoredReport[];
   verifications: StoredVerification[];
   logs: StoredLog[];
+  siteConfig: SiteConfig;
 }
 
 function ago(minutes: number): string {
@@ -302,6 +307,7 @@ function createInitialDb(): StaticDbState {
         roomId: 3,
         roomCode: '#P103',
         roomTitle: rooms[2].title,
+        reporterUserId: 1,
         ownerUserId: 2,
         ownerName: users[1].fullName,
         ownerPenaltyCount: 0,
@@ -313,6 +319,12 @@ function createInitialDb(): StaticDbState {
         reporterName: 'Nguyễn Văn An',
       },
     ],
+    siteConfig: {
+      heroNotice: 'Mùa nhập học & tuyển dụng 2026: 100% phòng công khai minh bạch giá điện nước & Phiếu chốt giá trước khi cọc.',
+      spotlightRoomCode: '#P102',
+      defaultZaloPhone: '0901002026',
+      defaultContactName: 'Nexus Điều Phối Tư Vấn (Pilot)',
+    },
     verifications: [1, 2, 6, 8, 33, 37, 40, 43, 47, 51, 1, 2, 37, 43, 47, 53, 58].map((rid, idx) => ({
       verificationId: idx + 1,
       roomId: rid,
@@ -488,20 +500,31 @@ export const staticApi = {
       availableCount: approved.filter((r) => r.primaryLandmarkId === lm.landmarkId && r.status === 'AVAILABLE').length,
     }));
 
-    const recent = decorateRooms(
-      db,
-      approved
-        .filter((r) => r.status === 'AVAILABLE')
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-        .slice(0, 6),
-      user?.userId
+    const cfg: SiteConfig = db.siteConfig ?? {
+      heroNotice: 'Mùa nhập học & tuyển dụng 2026: 100% phòng công khai minh bạch giá điện nước & Phiếu chốt giá trước khi cọc.',
+      spotlightRoomCode: '#P102',
+      defaultZaloPhone: '0901002026',
+      defaultContactName: 'Nexus Điều Phối Tư Vấn (Pilot)',
+    };
+    const availableApproved = approved
+      .filter((r) => r.status === 'AVAILABLE')
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const spotlightMatch = availableApproved.find(
+      (r) => r.roomCode.toUpperCase() === cfg.spotlightRoomCode.toUpperCase()
     );
+    let picked = availableApproved.slice(0, 6);
+    if (spotlightMatch && !picked.some((r) => r.roomId === spotlightMatch.roomId)) {
+      picked = [spotlightMatch, ...picked.slice(0, 5)];
+    }
+
+    const recent = decorateRooms(db, picked, user?.userId);
 
     return {
       wards,
       landmarks,
       amenities: db.amenities,
       summary: computeApprovedSummary(db),
+      siteConfig: cfg,
       recentAvailableRooms: recent,
     };
   },
@@ -658,6 +681,7 @@ export const staticApi = {
       roomId,
       roomCode: room?.roomCode ?? `#${roomId}`,
       roomTitle: room?.title ?? '',
+      reporterUserId: user?.userId ?? null,
       ownerUserId: room?.ownerUserId,
       ownerName: owner?.fullName,
       ownerPenaltyCount: owner?.penaltyCount ?? 0,
@@ -760,6 +784,41 @@ export const staticApi = {
           createdAt: i.createdAt,
         };
       });
+    return { items };
+  },
+
+  cancelCustomerInquiry(inquiryId: number, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user) throw new Error('Vui lòng đăng nhập.');
+    const inq = db.inquiries.find((i) => i.inquiryId === inquiryId && i.customerUserId === user.userId);
+    if (!inq) throw new Error('Không tìm thấy lịch hẹn thuộc tài khoản của bạn.');
+    if (inq.leadStatus === 'DEPOSITED') {
+      throw new Error('Lịch hẹn đã xác nhận đặt cọc, vui lòng liên hệ trực tiếp chủ trọ.');
+    }
+    inq.leadStatus = 'CANCELLED';
+    inq.appointmentNote = 'Khách thuê đã chủ động hủy lịch hẹn qua web';
+    saveDb(db);
+    return { inquiryId, leadStatus: 'CANCELLED' };
+  },
+
+  customerReports(token: string | null): { items: CustomerReportItem[] } {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user) throw new Error('Vui lòng đăng nhập.');
+    const items = db.reports
+      .filter((rep) => rep.reporterUserId === user.userId || rep.reporterName === user.fullName)
+      .map((rep) => ({
+        reportId: rep.reportId,
+        roomId: rep.roomId,
+        roomCode: rep.roomCode,
+        roomTitle: rep.roomTitle,
+        reason: rep.reason,
+        details: rep.details,
+        reportStatus: rep.reportStatus,
+        resolutionType: rep.resolutionType,
+        createdAt: rep.createdAt,
+      }));
     return { items };
   },
 
@@ -874,6 +933,20 @@ export const staticApi = {
         user.role === 'ADMIN' && payload.ownerUserId
           ? db.users.find((u) => u.userId === payload.ownerUserId) ?? user
           : db.users.find((u) => u.userId === room.ownerUserId) ?? user;
+      const buildCustomImages = (rId: number, inputs?: RoomImageInput[]): Room['images'] | null => {
+        const clean = (inputs ?? []).filter((i) => i.imageUrl.trim().length > 0).slice(0, 12);
+        if (clean.length === 0) return null;
+        const hasPrimary = clean.some((i) => i.isPrimary);
+        return clean.map((item, idx) => ({
+          imageId: rId * 100 + idx + 1,
+          roomId: rId,
+          imageUrl: item.imageUrl.trim(),
+          caption: item.caption?.trim() || `Ảnh phòng ${cleanCode} #${idx + 1}`,
+          isPrimary: hasPrimary ? item.isPrimary : idx === 0,
+          sortOrder: idx + 1,
+        }));
+      };
+      const customImgs = buildCustomImages(room.roomId, payload.images);
       Object.assign(room, {
         roomCode: cleanCode,
         ownerUserId: targetOwner.userId,
@@ -905,6 +978,12 @@ export const staticApi = {
         zaloPhone: payload.zaloPhone,
         contactName: payload.contactName,
         amenities: ams,
+        ...(customImgs
+          ? {
+              images: customImgs,
+              primaryImageUrl: (customImgs.find((i) => i.isPrimary) ?? customImgs[0]).imageUrl,
+            }
+          : {}),
         updatedAt: new Date().toISOString(),
       });
       if (oldStatus !== payload.status) {
@@ -927,7 +1006,19 @@ export const staticApi = {
         throw new Error(`Mã phòng ${cleanCode} đã tồn tại.`);
       }
       const nextId = Math.max(0, ...db.rooms.map((r) => r.roomId)) + 1;
-      const imgs = makeRoomImages(nextId);
+      const customCreate = (payload.images ?? []).filter((i) => i.imageUrl.trim().length > 0).slice(0, 12);
+      const hasPri = customCreate.some((i) => i.isPrimary);
+      const imgs: Room['images'] =
+        customCreate.length > 0
+          ? customCreate.map((item, idx) => ({
+              imageId: nextId * 100 + idx + 1,
+              roomId: nextId,
+              imageUrl: item.imageUrl.trim(),
+              caption: item.caption?.trim() || `Ảnh phòng ${cleanCode} #${idx + 1}`,
+              isPrimary: hasPri ? item.isPrimary : idx === 0,
+              sortOrder: idx + 1,
+            }))
+          : makeRoomImages(nextId);
       const targetOwner =
         user.role === 'ADMIN' && payload.ownerUserId
           ? db.users.find((u) => u.userId === payload.ownerUserId) ?? user
@@ -969,7 +1060,7 @@ export const staticApi = {
         isSaved: false,
         updatedAt: new Date().toISOString(),
         createdAt: new Date().toISOString(),
-        primaryImageUrl: imgs[0].imageUrl,
+        primaryImageUrl: (imgs.find((i) => i.isPrimary) ?? imgs[0]).imageUrl,
         images: imgs,
         amenities: ams,
       };
@@ -1086,6 +1177,12 @@ export const staticApi = {
           totalInquiries: db.inquiries.filter((i) => lmRoomIds.has(i.roomId)).length,
         };
       }),
+      siteConfig: db.siteConfig ?? {
+        heroNotice: 'Mùa nhập học & tuyển dụng 2026: 100% phòng công khai minh bạch giá điện nước & Phiếu chốt giá trước khi cọc.',
+        spotlightRoomCode: '#P102',
+        defaultZaloPhone: '0901002026',
+        defaultContactName: 'Nexus Điều Phối Tư Vấn (Pilot)',
+      },
     };
   },
 
@@ -1423,5 +1520,90 @@ export const staticApi = {
     });
     saveDb(db);
     return { landmarkId: nextId };
+  },
+
+  adminUpdateWard(
+    wardId: number,
+    payload: { name: string; district: string; isFilterFeatured: boolean },
+    token: string | null
+  ) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    const target = db.wards.find((w) => w.wardId === wardId);
+    if (!target) throw new Error('Không tìm thấy khu vực.');
+    target.name = payload.name.trim();
+    target.district = payload.district.trim();
+    target.isFilterFeatured = payload.isFilterFeatured;
+    saveDb(db);
+    return { updated: true };
+  },
+
+  adminDeleteWard(wardId: number, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    const usedRooms = db.rooms.filter((r) => r.wardId === wardId).length;
+    const usedLms = db.landmarks.filter((l) => l.wardId === wardId).length;
+    if (usedRooms > 0 || usedLms > 0) {
+      throw new Error(`Không thể xóa vì đang có ${usedRooms} phòng và ${usedLms} điểm mốc thuộc khu vực này.`);
+    }
+    db.wards = db.wards.filter((w) => w.wardId !== wardId);
+    saveDb(db);
+    return { deleted: true };
+  },
+
+  adminUpdateLandmark(
+    landmarkId: number,
+    payload: {
+      name: string;
+      shortName: string;
+      subtitle: string;
+      category: 'UNIVERSITY' | 'INDUSTRIAL_ZONE' | 'AREA';
+      iconName: string;
+      wardId: number;
+    },
+    token: string | null
+  ) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    const lm = db.landmarks.find((l) => l.landmarkId === landmarkId);
+    if (!lm) throw new Error('Không tìm thấy điểm mốc.');
+    const ward = db.wards.find((w) => w.wardId === payload.wardId) ?? db.wards[0];
+    lm.name = payload.name.trim();
+    lm.shortName = payload.shortName.trim() || lm.name;
+    lm.subtitle = payload.subtitle.trim() || ward.name;
+    lm.category = payload.category;
+    lm.iconName = payload.iconName;
+    lm.wardId = ward.wardId;
+    lm.wardName = ward.name;
+    saveDb(db);
+    return { updated: true };
+  },
+
+  adminDeleteLandmark(landmarkId: number, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    const used = db.rooms.filter((r) => r.primaryLandmarkId === landmarkId).length;
+    if (used > 0) throw new Error(`Không thể xóa vì đang có ${used} phòng gắn với điểm mốc này.`);
+    db.landmarks = db.landmarks.filter((l) => l.landmarkId !== landmarkId);
+    saveDb(db);
+    return { deleted: true };
+  },
+
+  adminUpdateSettings(payload: Partial<SiteConfig>, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    db.siteConfig = {
+      heroNotice: payload.heroNotice ?? db.siteConfig?.heroNotice ?? '',
+      spotlightRoomCode: (payload.spotlightRoomCode || db.siteConfig?.spotlightRoomCode || '#P102').trim().toUpperCase(),
+      defaultZaloPhone: payload.defaultZaloPhone ?? db.siteConfig?.defaultZaloPhone ?? '0901002026',
+      defaultContactName: payload.defaultContactName ?? db.siteConfig?.defaultContactName ?? 'Nexus Điều Phối',
+    };
+    saveDb(db);
+    return { updated: true };
   },
 };

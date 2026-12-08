@@ -6,6 +6,7 @@ import type {
   AuthUser,
   BootstrapData,
   CustomerInquiryItem,
+  CustomerReportItem,
   DirectoryFilters,
   LandlordInquiry,
   LandlordTrustStats,
@@ -15,6 +16,7 @@ import type {
   RoomsListResponse,
   RoomStatus,
   RoomSummaryStats,
+  SiteConfig,
   UpsertRoomPayload,
   UserRole,
 } from './types';
@@ -290,6 +292,22 @@ export function fetchCustomerInquiries(): Promise<{ items: CustomerInquiryItem[]
   );
 }
 
+export function cancelCustomerInquiry(inquiryId: number): Promise<{ inquiryId: number; leadStatus: string }> {
+  return requestJson(
+    `/api/customer/inquiries/${inquiryId}/cancel`,
+    { method: 'PATCH' },
+    () => staticApi.cancelCustomerInquiry(inquiryId, getStoredToken())
+  );
+}
+
+export function fetchCustomerReports(): Promise<{ items: CustomerReportItem[] }> {
+  return requestJson(
+    '/api/customer/reports',
+    undefined,
+    () => staticApi.customerReports(getStoredToken())
+  );
+}
+
 export async function fetchLandlordRooms(): Promise<{
   items: Room[];
   summary: RoomSummaryStats;
@@ -512,5 +530,58 @@ export function adminCreateLandmark(payload: {
     '/api/admin/landmarks',
     { method: 'POST', body: JSON.stringify(payload) },
     () => staticApi.adminCreateLandmark(payload, getStoredToken())
+  );
+}
+
+export function adminUpdateWard(
+  wardId: number,
+  payload: { name: string; district: string; isFilterFeatured: boolean }
+): Promise<{ updated: boolean }> {
+  return requestJson(
+    `/api/admin/wards/${wardId}`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    () => staticApi.adminUpdateWard(wardId, payload, getStoredToken())
+  );
+}
+
+export function adminDeleteWard(wardId: number): Promise<{ deleted: boolean }> {
+  return requestJson(
+    `/api/admin/wards/${wardId}`,
+    { method: 'DELETE' },
+    () => staticApi.adminDeleteWard(wardId, getStoredToken())
+  );
+}
+
+export function adminUpdateLandmark(
+  landmarkId: number,
+  payload: {
+    name: string;
+    shortName: string;
+    subtitle: string;
+    category: 'UNIVERSITY' | 'INDUSTRIAL_ZONE' | 'AREA';
+    iconName: string;
+    wardId: number;
+  }
+): Promise<{ updated: boolean }> {
+  return requestJson(
+    `/api/admin/landmarks/${landmarkId}`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    () => staticApi.adminUpdateLandmark(landmarkId, payload, getStoredToken())
+  );
+}
+
+export function adminDeleteLandmark(landmarkId: number): Promise<{ deleted: boolean }> {
+  return requestJson(
+    `/api/admin/landmarks/${landmarkId}`,
+    { method: 'DELETE' },
+    () => staticApi.adminDeleteLandmark(landmarkId, getStoredToken())
+  );
+}
+
+export function adminUpdateSettings(payload: Partial<SiteConfig>): Promise<{ updated: boolean }> {
+  return requestJson(
+    '/api/admin/settings',
+    { method: 'PUT', body: JSON.stringify(payload) },
+    () => staticApi.adminUpdateSettings(payload, getStoredToken())
   );
 }

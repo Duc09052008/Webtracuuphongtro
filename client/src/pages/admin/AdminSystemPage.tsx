@@ -25,9 +25,14 @@ import {
   adminCreateLandmark,
   adminCreateUser,
   adminCreateWard,
+  adminDeleteLandmark,
   adminDeleteUser,
+  adminDeleteWard,
   adminResetPassword,
+  adminUpdateLandmark,
+  adminUpdateSettings,
   adminUpdateUser,
+  adminUpdateWard,
   createLandlordRoom,
   deleteLandlordRoom,
   fetchAdminOverview,
@@ -121,18 +126,26 @@ export function AdminSystemPage({
   const [pwError, setPwError] = useState<string | null>(null);
   const [savingPw, setSavingPw] = useState(false);
 
-  // Add Ward / Landmark Modals
+  // Add / Edit Ward & Landmark Modals + Storefront SiteConfig
   const [wardModalOpen, setWardModalOpen] = useState(false);
+  const [editingWardId, setEditingWardId] = useState<number | null>(null);
   const [wardName, setWardName] = useState('');
   const [wardDistrict, setWardDistrict] = useState('');
   const [wardFeatured, setWardFeatured] = useState(true);
 
   const [landmarkModalOpen, setLandmarkModalOpen] = useState(false);
+  const [editingLandmarkId, setEditingLandmarkId] = useState<number | null>(null);
   const [lmName, setLmName] = useState('');
   const [lmShortName, setLmShortName] = useState('');
   const [lmSubtitle, setLmSubtitle] = useState('');
   const [lmCategory, setLmCategory] = useState<'UNIVERSITY' | 'INDUSTRIAL_ZONE' | 'AREA'>('INDUSTRIAL_ZONE');
   const [lmWardId, setLmWardId] = useState<number>(wards[0]?.wardId ?? 1);
+
+  const [siteHeroNotice, setSiteHeroNotice] = useState('');
+  const [siteSpotlightCode, setSiteSpotlightCode] = useState('#P102');
+  const [siteDefaultZalo, setSiteDefaultZalo] = useState('0901002026');
+  const [siteDefaultContact, setSiteDefaultContact] = useState('');
+  const [savingSettings, setSavingSettings] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -144,6 +157,12 @@ export function AdminSystemPage({
     try {
       const res = await fetchAdminOverview();
       setData(res);
+      if (res.siteConfig) {
+        setSiteHeroNotice(res.siteConfig.heroNotice);
+        setSiteSpotlightCode(res.siteConfig.spotlightRoomCode);
+        setSiteDefaultZalo(res.siteConfig.defaultZaloPhone);
+        setSiteDefaultContact(res.siteConfig.defaultContactName);
+      }
     } finally {
       setLoading(false);
     }
@@ -298,14 +317,31 @@ export function AdminSystemPage({
   const handleCreateWardSubmit = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      await adminCreateWard({ name: wardName, district: wardDistrict, isFilterFeatured: wardFeatured });
+      if (editingWardId) {
+        await adminUpdateWard(editingWardId, { name: wardName, district: wardDistrict, isFilterFeatured: wardFeatured });
+        showToast('Đã cập nhật khu vực / phường');
+      } else {
+        await adminCreateWard({ name: wardName, district: wardDistrict, isFilterFeatured: wardFeatured });
+        showToast('Đã thêm khu vực / phường mới');
+      }
       setWardModalOpen(false);
+      setEditingWardId(null);
       setWardName('');
       setWardDistrict('');
       await Promise.all([loadOverview(), onDataChanged()]);
-      showToast('Đã thêm khu vực / phường mới');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Không thể thêm khu vực');
+      showToast(err instanceof Error ? err.message : 'Không thể lưu khu vực');
+    }
+  };
+
+  const handleDeleteWard = async (w: Ward) => {
+    if (!window.confirm(`Xác nhận xóa khu vực "${w.name}"?`)) return;
+    try {
+      await adminDeleteWard(w.wardId);
+      await Promise.all([loadOverview(), onDataChanged()]);
+      showToast(`Đã xóa khu vực ${w.name}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể xóa khu vực');
     }
   };
 
@@ -313,22 +349,59 @@ export function AdminSystemPage({
     e.preventDefault();
     try {
       const iconName = lmCategory === 'UNIVERSITY' ? 'GraduationCap' : lmCategory === 'INDUSTRIAL_ZONE' ? 'Factory' : 'MapPin';
-      await adminCreateLandmark({
+      const payload = {
         name: lmName,
         shortName: lmShortName || lmName,
         subtitle: lmSubtitle || 'Khu vực mở rộng mới',
         category: lmCategory,
         iconName,
         wardId: lmWardId || wards[0]?.wardId || 1,
-      });
+      };
+      if (editingLandmarkId) {
+        await adminUpdateLandmark(editingLandmarkId, payload);
+        showToast('Đã cập nhật điểm mốc');
+      } else {
+        await adminCreateLandmark(payload);
+        showToast('Đã thêm điểm mốc trường / KCN mới');
+      }
       setLandmarkModalOpen(false);
+      setEditingLandmarkId(null);
       setLmName('');
       setLmShortName('');
       setLmSubtitle('');
       await Promise.all([loadOverview(), onDataChanged()]);
-      showToast('Đã thêm điểm mốc trường / KCN mới');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Không thể thêm điểm mốc');
+      showToast(err instanceof Error ? err.message : 'Không thể lưu điểm mốc');
+    }
+  };
+
+  const handleDeleteLandmark = async (lm: Landmark) => {
+    if (!window.confirm(`Xác nhận xóa điểm mốc "${lm.shortName}"?`)) return;
+    try {
+      await adminDeleteLandmark(lm.landmarkId);
+      await Promise.all([loadOverview(), onDataChanged()]);
+      showToast(`Đã xóa điểm mốc ${lm.shortName}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể xóa điểm mốc');
+    }
+  };
+
+  const handleSaveSiteConfig = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingSettings(true);
+    try {
+      await adminUpdateSettings({
+        heroNotice: siteHeroNotice,
+        spotlightRoomCode: siteSpotlightCode,
+        defaultZaloPhone: siteDefaultZalo,
+        defaultContactName: siteDefaultContact,
+      });
+      await Promise.all([loadOverview(), onDataChanged()]);
+      showToast('Đã cập nhật cấu hình Trang chủ Khách hàng!');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Lỗi cập nhật cấu hình');
+    } finally {
+      setSavingSettings(false);
     }
   };
 
@@ -525,7 +598,7 @@ export function AdminSystemPage({
             { id: 'rooms', label: `Kiểm duyệt & Phòng · ${data.rooms.length}`, icon: ShieldAlert },
             { id: 'users', label: `Chủ trọ, Khách & MK · ${data.users.length}`, icon: Users },
             { id: 'reports', label: `Báo cáo sai tin · ${data.stats.openReports} mở`, icon: Flag },
-            { id: 'logs', label: 'Thống kê khu vực & Nhật ký', icon: BarChart3 },
+            { id: 'logs', label: 'Trang chủ, Khu vực & Nhật ký', icon: BarChart3 },
           ].map((item) => {
             const Icon = item.icon;
             return (
@@ -1305,19 +1378,101 @@ export function AdminSystemPage({
           </section>
         )}
 
-        {/* TAB 4: LANDMARK ANALYTICS & AUDIT LOGS */}
+        {/* TAB 4: STOREFRONT CONTROL, LANDMARK ANALYTICS, WARD/LANDMARK CRUD & AUDIT LOGS */}
         {tab === 'logs' && (
           <div className="space-y-6">
+            {/* Live Storefront Controls affecting Customer LandingPage */}
+            <section className="bg-white rounded-xl border border-[#E2E8F0] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-[#F1F5F9]">
+                <div>
+                  <h2 className="text-base font-extrabold text-[#0F172A]">
+                    Điều khiển Trang chủ Khách hàng (Live Storefront)
+                  </h2>
+                  <p className="text-xs text-[#64748B]">
+                    Thay đổi phòng ghim Nổi bật trên Hero, thông báo trang chủ &amp; SĐT điều phối áp dụng ngay sang giao diện Khách
+                  </p>
+                </div>
+              </div>
+              <form onSubmit={handleSaveSiteConfig} className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+                <div className="md:col-span-4">
+                  <label className="block text-xs font-bold text-[#334155] mb-1">
+                    Phòng ghim Nổi bật (Hero Spotlight)
+                  </label>
+                  <select
+                    value={siteSpotlightCode}
+                    onChange={(e) => setSiteSpotlightCode(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm font-semibold"
+                  >
+                    {data.rooms
+                      .filter((r) => r.approvalStatus === 'APPROVED' && r.status === 'AVAILABLE')
+                      .map((r) => (
+                        <option key={r.roomId} value={r.roomCode}>
+                          {r.roomCode} — {r.landmarkShortName} ({formatPriceVnd(r.monthlyPrice)})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div className="md:col-span-4">
+                  <label className="block text-xs font-bold text-[#334155] mb-1">
+                    SĐT Zalo Điều phối mặc định
+                  </label>
+                  <input
+                    type="tel"
+                    value={siteDefaultZalo}
+                    onChange={(e) => setSiteDefaultZalo(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-semibold"
+                  />
+                </div>
+                <div className="md:col-span-4">
+                  <label className="block text-xs font-bold text-[#334155] mb-1">
+                    Tên Điều phối mặc định
+                  </label>
+                  <input
+                    type="text"
+                    value={siteDefaultContact}
+                    onChange={(e) => setSiteDefaultContact(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                  />
+                </div>
+                <div className="md:col-span-9">
+                  <label className="block text-xs font-bold text-[#334155] mb-1">
+                    Thông báo / Cam kết hiển thị trên đầu Trang chủ Khách
+                  </label>
+                  <input
+                    type="text"
+                    value={siteHeroNotice}
+                    onChange={(e) => setSiteHeroNotice(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                  />
+                </div>
+                <div className="md:col-span-3 flex items-end">
+                  <button
+                    type="submit"
+                    disabled={savingSettings}
+                    className="w-full h-10 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-bold cursor-pointer"
+                  >
+                    {savingSettings ? 'Đang lưu...' : 'Lưu ra Trang chủ'}
+                  </button>
+                </div>
+              </form>
+            </section>
+
             {data.landmarkStats && data.landmarkStats.length > 0 && (
               <section className="bg-white rounded-xl border border-[#E2E8F0] p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                   <h2 className="text-base font-extrabold text-[#0F172A]">
-                    Hiệu quả phòng trọ &amp; lượt kết nối Zalo theo điểm mốc
+                    Hiệu quả phòng trọ &amp; Quản lý Điểm mốc / Khu vực
                   </h2>
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => setWardModalOpen(true)}
+                      onClick={() => {
+                        setEditingWardId(null);
+                        setWardName('');
+                        setWardDistrict('');
+                        setWardFeatured(true);
+                        setWardModalOpen(true);
+                      }}
                       className="h-9 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-xs font-bold text-[#334155] inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5 text-[#0F766E]" />
@@ -1326,6 +1481,11 @@ export function AdminSystemPage({
                     <button
                       type="button"
                       onClick={() => {
+                        setEditingLandmarkId(null);
+                        setLmName('');
+                        setLmShortName('');
+                        setLmSubtitle('');
+                        setLmCategory('INDUSTRIAL_ZONE');
                         setLmWardId(wards[0]?.wardId ?? 1);
                         setLandmarkModalOpen(true);
                       }}
@@ -1338,12 +1498,43 @@ export function AdminSystemPage({
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                   {data.landmarkStats.map((ls) => {
+                    const lmObj = landmarks.find((l) => l.landmarkId === ls.landmarkId);
                     const availPct =
                       ls.totalRooms > 0 ? Math.round((ls.availableRooms / ls.totalRooms) * 100) : 0;
                     return (
                       <div key={ls.landmarkId} className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
-                        <div className="text-xs font-extrabold text-[#0F172A] line-clamp-1">
-                          {ls.shortName}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="text-xs font-extrabold text-[#0F172A] line-clamp-1">
+                            {ls.shortName}
+                          </div>
+                          {lmObj && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingLandmarkId(lmObj.landmarkId);
+                                  setLmName(lmObj.name);
+                                  setLmShortName(lmObj.shortName);
+                                  setLmSubtitle(lmObj.subtitle);
+                                  setLmCategory(lmObj.category);
+                                  setLmWardId(lmObj.wardId);
+                                  setLandmarkModalOpen(true);
+                                }}
+                                title="Sửa điểm mốc"
+                                className="w-6 h-6 rounded border border-[#E2E8F0] bg-white hover:border-[#0F766E] text-[#475569] inline-flex items-center justify-center cursor-pointer"
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteLandmark(lmObj)}
+                                title="Xóa điểm mốc"
+                                className="w-6 h-6 rounded border border-[#E2E8F0] bg-white hover:border-[#DC2626] text-[#94A3B8] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          )}
                         </div>
                         <div className="flex items-baseline justify-between text-xs">
                           <span className="text-[#16A34A] font-bold">{ls.availableRooms} trống</span>
@@ -1362,6 +1553,52 @@ export function AdminSystemPage({
                       </div>
                     );
                   })}
+                </div>
+
+                {/* Wards CRUD list */}
+                <div className="mt-5 pt-4 border-t border-[#E2E8F0]">
+                  <div className="text-xs font-extrabold text-[#334155] mb-2.5">
+                    Danh sách Khu vực / Phường đang bật trên bộ lọc ({wards.length})
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {wards.map((w) => (
+                      <div
+                        key={w.wardId}
+                        className="p-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-bold text-[#0F172A] truncate">{w.name}</div>
+                          <div className="text-[11px] text-[#64748B] truncate">
+                            {w.district} • {w.isFilterFeatured ? 'Ưu tiên lọc' : 'Ẩn khỏi chip nhanh'}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingWardId(w.wardId);
+                              setWardName(w.name);
+                              setWardDistrict(w.district);
+                              setWardFeatured(w.isFilterFeatured);
+                              setWardModalOpen(true);
+                            }}
+                            title="Sửa khu vực"
+                            className="w-7 h-7 rounded border border-[#E2E8F0] bg-white hover:border-[#0F766E] text-[#475569] inline-flex items-center justify-center cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteWard(w)}
+                            title="Xóa khu vực"
+                            className="w-7 h-7 rounded border border-[#E2E8F0] bg-white hover:border-[#DC2626] text-[#94A3B8] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </section>
             )}
@@ -1429,7 +1666,9 @@ export function AdminSystemPage({
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-md overflow-hidden">
             <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-[#0F172A]">Thêm Khu vực / Phường mới</h3>
+              <h3 className="text-base font-extrabold text-[#0F172A]">
+                {editingWardId ? 'Cập nhật Khu vực / Phường' : 'Thêm Khu vực / Phường mới'}
+              </h3>
               <button
                 type="button"
                 onClick={() => setWardModalOpen(false)}
@@ -1482,7 +1721,7 @@ export function AdminSystemPage({
                   type="submit"
                   className="h-10 px-5 rounded-xl bg-[#0F766E] text-white text-sm font-bold cursor-pointer"
                 >
-                  Thêm khu vực
+                  {editingWardId ? 'Lưu cập nhật' : 'Thêm khu vực'}
                 </button>
               </div>
             </form>
@@ -1495,7 +1734,9 @@ export function AdminSystemPage({
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-md overflow-hidden">
             <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-[#0F172A]">Thêm Điểm mốc Trường / KCN</h3>
+              <h3 className="text-base font-extrabold text-[#0F172A]">
+                {editingLandmarkId ? 'Cập nhật Điểm mốc Trường / KCN' : 'Thêm Điểm mốc Trường / KCN'}
+              </h3>
               <button
                 type="button"
                 onClick={() => setLandmarkModalOpen(false)}
@@ -1577,7 +1818,7 @@ export function AdminSystemPage({
                   type="submit"
                   className="h-10 px-5 rounded-xl bg-[#0F766E] text-white text-sm font-bold cursor-pointer"
                 >
-                  Thêm điểm mốc
+                  {editingLandmarkId ? 'Lưu cập nhật' : 'Thêm điểm mốc'}
                 </button>
               </div>
             </form>

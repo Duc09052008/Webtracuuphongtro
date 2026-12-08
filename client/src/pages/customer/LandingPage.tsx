@@ -14,13 +14,14 @@ import {
 import { useState, type FormEvent } from 'react';
 import { DynamicIcon } from '../../components/Icons';
 import { RoomCard } from '../../components/RoomCard';
-import type { CategoryTagKey, Landmark, Room, RoomSummaryStats } from '../../types';
+import type { CategoryTagKey, Landmark, Room, RoomSummaryStats, SiteConfig } from '../../types';
 import { formatDistance, formatPriceVnd } from '../../utils/format';
 
 interface LandingPageProps {
   landmarks: Landmark[];
   recentAvailableRooms: Room[];
   summary: RoomSummaryStats;
+  siteConfig?: SiteConfig;
   onSearch: (query: string) => void;
   onSelectLandmark: (landmarkId: number) => void;
   onSelectCategoryTag: (tag: CategoryTagKey) => void;
@@ -45,6 +46,7 @@ export function LandingPage({
   landmarks,
   recentAvailableRooms,
   summary,
+  siteConfig,
   onSearch,
   onSelectLandmark,
   onSelectCategoryTag,
@@ -57,8 +59,10 @@ export function LandingPage({
   onToggleCompare,
 }: LandingPageProps) {
   const [heroQuery, setHeroQuery] = useState('');
+  const spotlightTarget = (siteConfig?.spotlightRoomCode || '#P102').toUpperCase();
   const spotlightRoom =
-    recentAvailableRooms.find((r) => r.roomCode === '#P102') ?? recentAvailableRooms[0];
+    recentAvailableRooms.find((r) => r.roomCode.toUpperCase() === spotlightTarget) ??
+    recentAvailableRooms[0];
 
   const handleHeroSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -94,7 +98,8 @@ export function LandingPage({
               </h1>
 
               <p className="mt-3.5 text-base sm:text-[17px] text-teal-100/95 font-normal max-w-xl leading-relaxed">
-                Cập nhật trạng thái còn trống theo thời gian thực, dự toán trọn gói điện nước và phụ phí minh bạch trước khi đi xem.
+                {siteConfig?.heroNotice?.trim() ||
+                  'Cập nhật trạng thái còn trống theo thời gian thực, dự toán trọn gói điện nước và phụ phí minh bạch trước khi đi xem.'}
               </p>
 
               {/* Central Search Bar */}

@@ -114,11 +114,37 @@ export interface RoomSummaryStats {
   bookedRooms: number;
 }
 
+export interface SiteConfig {
+  heroNotice: string;
+  spotlightRoomCode: string;
+  defaultZaloPhone: string;
+  defaultContactName: string;
+}
+
+export interface RoomImageInput {
+  imageUrl: string;
+  caption?: string | null;
+  isPrimary: boolean;
+}
+
+export interface CustomerReportItem {
+  reportId: number;
+  roomId: number;
+  roomCode: string;
+  roomTitle: string;
+  reason: string;
+  details?: string | null;
+  reportStatus: 'OPEN' | 'RESOLVED';
+  resolutionType?: string | null;
+  createdAt: string;
+}
+
 export interface BootstrapData {
   wards: Ward[];
   landmarks: Landmark[];
   amenities: Amenity[];
   summary: RoomSummaryStats;
+  siteConfig?: SiteConfig;
   recentAvailableRooms: Room[];
 }
 
@@ -172,6 +198,7 @@ export interface UpsertRoomPayload {
   contactName: string;
   amenityIds: number[];
   ownerUserId?: number;
+  images?: RoomImageInput[];
 }
 
 export type LeadStatus = 'NEW' | 'SCHEDULED' | 'DEPOSITED' | 'CANCELLED';
@@ -273,4 +300,5 @@ export interface AdminOverviewResponse {
     totalViews: number;
     totalInquiries: number;
   }[];
+  siteConfig?: SiteConfig;
 }

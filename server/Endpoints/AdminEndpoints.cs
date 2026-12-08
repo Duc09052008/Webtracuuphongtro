@@ -78,7 +78,19 @@ public static class AdminEndpoints
                 ORDER BY l.SortOrder
                 """)).ToList();
 
-            return Results.Ok(new { stats, rooms = allRooms, users, reports, logs, landmarkStats });
+            var settingsRows = (await db.QueryAsync<(string SettingKey, string SettingValue)>(
+                "SELECT SettingKey, SettingValue FROM dbo.AdminSettings")).ToList();
+            string GetSetting(string k, string fb) =>
+                settingsRows.FirstOrDefault(s => s.SettingKey == k).SettingValue ?? fb;
+            var siteConfig = new
+            {
+                heroNotice = GetSetting("HERO_NOTICE", "Mùa nhập học & tuyển dụng 2026: 100% phòng công khai minh bạch giá điện nước & Phiếu chốt giá trước khi cọc."),
+                spotlightRoomCode = RoomQueries.NormalizeRoomCode(GetSetting("SPOTLIGHT_ROOM_CODE", "#P102")),
+                defaultZaloPhone = GetSetting("DEFAULT_ZALO_PHONE", "0901002026"),
+                defaultContactName = GetSetting("DEFAULT_CONTACT_NAME", "Nexus Điều Phối Tư Vấn (Pilot)")
+            };
+
+            return Results.Ok(new { stats, rooms = allRooms, users, reports, logs, landmarkStats, siteConfig });
         });
 
         group.MapPatch("/rooms/{roomId:int}/approval", async (
@@ -437,6 +449,57 @@ public static class AdminEndpoints
             return Results.Created($"/api/admin/wards/{newId}", new { wardId = newId });
         });
 
+        group.MapPut("/wards/{wardId:int}", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int wardId,
+            AdminCreateWardRequest req) =>
+        {
+            var err = security.RequireRole(ctx, out _, "ADMIN");
+            if (err is not null) return err;
+
+            var name = (req.Name ?? string.Empty).Trim();
+            var district = (req.District ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(district))
+                return Results.BadRequest(new { message = "Vui lòng nhập tên phường/xã và quận/huyện." });
+
+            var dup = await db.QuerySingleAsync<int>(
+                "SELECT COUNT(1) FROM dbo.Wards WHERE LOWER(Name) = LOWER(@Name) AND WardId <> @WardId",
+                new { Name = name, WardId = wardId });
+            if (dup > 0) return Results.Conflict(new { message = $"Khu vực '{name}' đã tồn tại." });
+
+            var rows = await db.ExecuteAsync("""
+                UPDATE dbo.Wards
+                SET Name = @Name, District = @District, IsFilterFeatured = @IsFilterFeatured
+                WHERE WardId = @WardId
+                """,
+                new { WardId = wardId, Name = name, District = district, req.IsFilterFeatured });
+            if (rows == 0) return Results.NotFound(new { message = "Không tìm thấy khu vực." });
+            return Results.Ok(new { updated = true });
+        });
+
+        group.MapDelete("/wards/{wardId:int}", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int wardId) =>
+        {
+            var err = security.RequireRole(ctx, out _, "ADMIN");
+            if (err is not null) return err;
+
+            var roomCount = await db.QuerySingleAsync<int>("SELECT COUNT(1) FROM dbo.Rooms WHERE WardId = @WardId", new { WardId = wardId });
+            var lmCount = await db.QuerySingleAsync<int>("SELECT COUNT(1) FROM dbo.Landmarks WHERE WardId = @WardId", new { WardId = wardId });
+            if (roomCount > 0 || lmCount > 0)
+            {
+                return Results.Conflict(new { message = $"Không thể xóa vì đang có {roomCount} phòng và {lmCount} điểm mốc thuộc khu vực này." });
+            }
+
+            var rows = await db.ExecuteAsync("DELETE FROM dbo.Wards WHERE WardId = @WardId", new { WardId = wardId });
+            if (rows == 0) return Results.NotFound(new { message = "Không tìm thấy khu vực." });
+            return Results.Ok(new { deleted = true });
+        });
+
         group.MapPost("/landmarks", async (
             HttpContext ctx,
             IDbConnection db,
@@ -467,6 +530,93 @@ public static class AdminEndpoints
                 new { Slug = slug, Name = name, ShortName = shortName, Subtitle = subtitle, Category = cat, IconName = icon, req.WardId, SortOrder = nextOrder });
 
             return Results.Created($"/api/admin/landmarks/{newId}", new { landmarkId = newId });
+        });
+
+        group.MapPut("/landmarks/{landmarkId:int}", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int landmarkId,
+            AdminCreateLandmarkRequest req) =>
+        {
+            var err = security.RequireRole(ctx, out _, "ADMIN");
+            if (err is not null) return err;
+
+            var name = (req.Name ?? string.Empty).Trim();
+            var shortName = string.IsNullOrWhiteSpace(req.ShortName) ? name : req.ShortName.Trim();
+            var subtitle = string.IsNullOrWhiteSpace(req.Subtitle) ? "Khu vực mở rộng" : req.Subtitle.Trim();
+            if (string.IsNullOrWhiteSpace(name)) return Results.BadRequest(new { message = "Vui lòng nhập tên điểm mốc." });
+
+            var cat = (req.Category ?? "AREA").Trim().ToUpperInvariant();
+            if (cat != "UNIVERSITY" && cat != "INDUSTRIAL_ZONE" && cat != "AREA") cat = "AREA";
+            var icon = string.IsNullOrWhiteSpace(req.IconName) ? (cat == "UNIVERSITY" ? "GraduationCap" : cat == "INDUSTRIAL_ZONE" ? "Factory" : "MapPin") : req.IconName.Trim();
+
+            var rows = await db.ExecuteAsync("""
+                UPDATE dbo.Landmarks
+                SET Name = @Name, ShortName = @ShortName, Subtitle = @Subtitle, Category = @Category, IconName = @IconName, WardId = @WardId
+                WHERE LandmarkId = @LandmarkId
+                """,
+                new { LandmarkId = landmarkId, Name = name, ShortName = shortName, Subtitle = subtitle, Category = cat, IconName = icon, req.WardId });
+            if (rows == 0) return Results.NotFound(new { message = "Không tìm thấy điểm mốc." });
+            return Results.Ok(new { updated = true });
+        });
+
+        group.MapDelete("/landmarks/{landmarkId:int}", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int landmarkId) =>
+        {
+            var err = security.RequireRole(ctx, out _, "ADMIN");
+            if (err is not null) return err;
+
+            var roomCount = await db.QuerySingleAsync<int>("SELECT COUNT(1) FROM dbo.Rooms WHERE PrimaryLandmarkId = @Id", new { Id = landmarkId });
+            if (roomCount > 0)
+            {
+                return Results.Conflict(new { message = $"Không thể xóa vì đang có {roomCount} phòng gắn với điểm mốc này." });
+            }
+
+            await db.ExecuteAsync("DELETE FROM dbo.RoomLandmarks WHERE LandmarkId = @Id", new { Id = landmarkId });
+            var rows = await db.ExecuteAsync("DELETE FROM dbo.Landmarks WHERE LandmarkId = @Id", new { Id = landmarkId });
+            if (rows == 0) return Results.NotFound(new { message = "Không tìm thấy điểm mốc." });
+            return Results.Ok(new { deleted = true });
+        });
+
+        group.MapPut("/settings", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            AdminUpdateSettingsRequest req) =>
+        {
+            var err = security.RequireRole(ctx, out _, "ADMIN");
+            if (err is not null) return err;
+
+            if (!string.IsNullOrWhiteSpace(req.DefaultZaloPhone) && !RoomQueries.IsValidVnPhone(req.DefaultZaloPhone))
+            {
+                return Results.BadRequest(new { message = "Số Zalo điều phối mặc định phải gồm đúng 10 chữ số bắt đầu bằng 0." });
+            }
+
+            var pairs = new (string Key, string? Value)[]
+            {
+                ("HERO_NOTICE", req.HeroNotice?.Trim() ?? string.Empty),
+                ("SPOTLIGHT_ROOM_CODE", string.IsNullOrWhiteSpace(req.SpotlightRoomCode) ? "#P102" : RoomQueries.NormalizeRoomCode(req.SpotlightRoomCode)),
+                ("DEFAULT_ZALO_PHONE", req.DefaultZaloPhone?.Trim()),
+                ("DEFAULT_CONTACT_NAME", req.DefaultContactName?.Trim())
+            };
+
+            foreach (var (k, v) in pairs)
+            {
+                if (v is null) continue;
+                await db.ExecuteAsync("""
+                    IF EXISTS (SELECT 1 FROM dbo.AdminSettings WHERE SettingKey = @Key)
+                        UPDATE dbo.AdminSettings SET SettingValue = @Val, UpdatedAt = SYSDATETIME() WHERE SettingKey = @Key
+                    ELSE
+                        INSERT INTO dbo.AdminSettings (SettingKey, SettingValue) VALUES (@Key, @Val)
+                    """,
+                    new { Key = k, Val = v });
+            }
+
+            return Results.Ok(new { updated = true });
         });
     }
 }

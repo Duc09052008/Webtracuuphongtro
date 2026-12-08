@@ -78,6 +78,58 @@ public static class CustomerEndpoints
 
             return Results.Ok(new { items = inquiries });
         });
+
+        group.MapPatch("/inquiries/{inquiryId:int}/cancel", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int inquiryId) =>
+        {
+            var err = security.RequireRole(ctx, out var user, "CUSTOMER", "LANDLORD", "ADMIN");
+            if (err is not null) return err;
+
+            var existing = await db.QuerySingleOrDefaultAsync<(int InquiryId, string LeadStatus)?>(
+                "SELECT InquiryId, LeadStatus FROM dbo.ZaloInquiries WHERE InquiryId = @Id AND CustomerUserId = @UserId",
+                new { Id = inquiryId, UserId = user!.UserId });
+
+            if (existing is null)
+            {
+                return Results.NotFound(new { message = "Không tìm thấy lịch hẹn thuộc tài khoản của bạn." });
+            }
+            if (existing.Value.LeadStatus == "DEPOSITED")
+            {
+                return Results.BadRequest(new { message = "Lịch hẹn đã xác nhận đặt cọc, vui lòng liên hệ trực tiếp chủ trọ." });
+            }
+
+            await db.ExecuteAsync("""
+                UPDATE dbo.ZaloInquiries
+                SET LeadStatus = N'CANCELLED',
+                    AppointmentNote = N'Khách thuê đã chủ động hủy lịch hẹn qua web'
+                WHERE InquiryId = @Id
+                """,
+                new { Id = inquiryId });
+
+            return Results.Ok(new { inquiryId, leadStatus = "CANCELLED" });
+        });
+
+        group.MapGet("/reports", async (HttpContext ctx, IDbConnection db, SecurityService security) =>
+        {
+            var err = security.RequireRole(ctx, out var user, "CUSTOMER", "LANDLORD", "ADMIN");
+            if (err is not null) return err;
+
+            var reports = (await db.QueryAsync("""
+                SELECT TOP 20
+                    rep.ReportId, rep.RoomId, r.RoomCode, r.Title AS RoomTitle,
+                    rep.Reason, rep.Details, rep.ReportStatus, rep.ResolutionType, rep.CreatedAt
+                FROM dbo.RoomReports rep
+                INNER JOIN dbo.Rooms r ON r.RoomId = rep.RoomId
+                WHERE rep.ReporterUserId = @UserId
+                ORDER BY rep.CreatedAt DESC
+                """,
+                new { user!.UserId })).ToList();
+
+            return Results.Ok(new { items = reports });
+        });
     }
 }
 

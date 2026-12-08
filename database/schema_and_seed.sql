@@ -124,7 +124,7 @@ GO
 CREATE TABLE dbo.RoomImages (
     ImageId INT IDENTITY(1,1) PRIMARY KEY,
     RoomId INT NOT NULL FOREIGN KEY REFERENCES dbo.Rooms(RoomId) ON DELETE CASCADE,
-    ImageUrl NVARCHAR(400) NOT NULL,
+    ImageUrl NVARCHAR(MAX) NOT NULL,
     Caption NVARCHAR(150) NULL,
     IsPrimary BIT NOT NULL DEFAULT 0,
     SortOrder INT NOT NULL DEFAULT 0
@@ -223,7 +223,9 @@ GO
 INSERT INTO dbo.AdminSettings (SettingKey, SettingValue) VALUES
 (N'ADMIN_PIN', N'2026'),
 (N'DEFAULT_ZALO_PHONE', N'0901002026'),
-(N'DEFAULT_CONTACT_NAME', N'Nexus Điều Phối Tư Vấn (Pilot)');
+(N'DEFAULT_CONTACT_NAME', N'Nexus Điều Phối Tư Vấn (Pilot)'),
+(N'HERO_NOTICE', N'Mùa nhập học & tuyển dụng 2026: 100% phòng công khai minh bạch giá điện nước & Phiếu chốt giá trước khi cọc.'),
+(N'SPOTLIGHT_ROOM_CODE', N'#P102');
 GO
 
 -- Users:
