@@ -63,6 +63,7 @@ interface LandlordDashboardPageProps {
   onDataChanged: () => Promise<void>;
   onUserUpdated?: (user: AuthUser) => void;
   onNavigateHome: () => void;
+  onNavigateDirectory?: () => void;
   onNavigateAdmin?: () => void;
   onViewRoom: (room: Room) => void;
 }
@@ -77,6 +78,7 @@ export function LandlordDashboardPage({
   onDataChanged,
   onUserUpdated,
   onNavigateHome,
+  onNavigateDirectory,
   onNavigateAdmin,
   onViewRoom,
 }: LandlordDashboardPageProps) {
@@ -1331,7 +1333,7 @@ export function LandlordDashboardPage({
                 </button>
                 <button
                   type="button"
-                  onClick={onNavigateHome}
+                  onClick={onNavigateDirectory ?? onNavigateHome}
                   className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-bold text-[#0F172A] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Xem giao diện tìm kiếm</span>

@@ -370,6 +370,7 @@ export function App() {
         onDataChanged={loadBootstrap}
         onUserUpdated={setCurrentUser}
         onNavigateHome={() => navigate({ name: 'landing' }, '/')}
+        onNavigateDirectory={() => navigate({ name: 'directory' }, '/phong-tro')}
         onNavigateAdmin={currentUser.role === 'ADMIN' ? () => navigate({ name: 'admin' }, '/admin') : undefined}
         onViewRoom={handleOpenDetail}
       />
@@ -406,6 +407,7 @@ export function App() {
         <Navbar
           currentUser={currentUser}
           wards={bootstrap.wards}
+          siteConfig={bootstrap.siteConfig}
           selectedWardId={null}
           searchQuery={filters.q}
           onSelectWard={handleSelectWardFromNav}
@@ -433,6 +435,7 @@ export function App() {
       <Navbar
         currentUser={currentUser}
         wards={bootstrap.wards}
+        siteConfig={bootstrap.siteConfig}
         selectedWardId={filters.wardIds.length === 1 ? filters.wardIds[0] : null}
         searchQuery={filters.q}
         onSelectWard={handleSelectWardFromNav}

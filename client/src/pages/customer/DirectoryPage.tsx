@@ -102,6 +102,7 @@ export function DirectoryPage({
   const [showAllWards, setShowAllWards] = useState(false);
   const [showAllLandmarks, setShowAllLandmarks] = useState(false);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   const featuredWards = useMemo(
     () => (showAllWards ? wards : wards.filter((w) => w.isFilterFeatured).slice(0, 5)),
@@ -649,14 +650,91 @@ export function DirectoryPage({
                 ))
               )}
 
-              <button
-                type="button"
-                onClick={() => setShowMobileFilters(true)}
-                className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-xs font-bold text-[#0068FF] cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-                <span>Thêm tiêu chí</span>
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setQuickAddOpen((p) => !p)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-xs font-bold text-[#0068FF] transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Thêm tiêu chí</span>
+                </button>
+
+                {quickAddOpen && (
+                  <>
+                    <div className="fixed inset-0 z-20" onClick={() => setQuickAddOpen(false)} />
+                    <div className="absolute left-0 mt-2 w-72 sm:w-80 rounded-2xl bg-white border border-[#E2E8F0] shadow-xl p-3.5 z-30 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold text-[#0F172A]">Chọn nhanh tiêu chí lọc</span>
+                        <button
+                          type="button"
+                          onClick={() => setQuickAddOpen(false)}
+                          className="p-1 text-[#94A3B8] hover:text-[#334155] cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => updateFilters({ onlyAvailable: !filters.onlyAvailable })}
+                          className={`px-2.5 py-1 rounded-full text-xs font-bold border cursor-pointer ${
+                            filters.onlyAvailable
+                              ? 'bg-[#16A34A] border-[#16A34A] text-white'
+                              : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#334155]'
+                          }`}
+                        >
+                          Chỉ phòng còn trống
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateFilters({
+                              maxDistance: filters.maxDistance === 1000 ? null : 1000,
+                            })
+                          }
+                          className={`px-2.5 py-1 rounded-full text-xs font-bold border cursor-pointer ${
+                            filters.maxDistance === 1000
+                              ? 'bg-[#0F766E] border-[#0F766E] text-white'
+                              : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#334155]'
+                          }`}
+                        >
+                          Bán kính &lt; 1km
+                        </button>
+                        {PRICE_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => togglePrice(opt.key)}
+                            className={`px-2.5 py-1 rounded-full text-xs font-bold border cursor-pointer ${
+                              filters.priceRanges.includes(opt.key)
+                                ? 'bg-[#0F766E] border-[#0F766E] text-white'
+                                : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#334155]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                        {filterableAmenities.map((am) => (
+                          <button
+                            key={am.amenityId}
+                            type="button"
+                            onClick={() => toggleAmenity(am.code)}
+                            className={`px-2.5 py-1 rounded-full text-xs font-bold border cursor-pointer ${
+                              filters.amenityCodes.includes(am.code)
+                                ? 'bg-[#0F766E] border-[#0F766E] text-white'
+                                : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#334155]'
+                            }`}
+                          >
+                            {am.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
 
               {activeChips.length > 0 && (
                 <button

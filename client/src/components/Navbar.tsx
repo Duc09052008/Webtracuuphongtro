@@ -11,12 +11,13 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import type { AuthUser, Ward } from '../types';
+import type { AuthUser, SiteConfig, Ward } from '../types';
 import { NexusLogo } from './Icons';
 
 interface NavbarProps {
   currentUser: AuthUser | null;
   wards: Ward[];
+  siteConfig?: SiteConfig;
   selectedWardId: number | null;
   searchQuery: string;
   onSelectWard: (wardId: number | null) => void;
@@ -34,6 +35,7 @@ interface NavbarProps {
 export function Navbar({
   currentUser,
   wards,
+  siteConfig,
   selectedWardId,
   searchQuery,
   onSelectWard,
@@ -80,10 +82,10 @@ export function Navbar({
           <NexusLogo size={36} />
           <div className="leading-tight">
             <div className="flex items-center gap-1.5">
-              <span className="text-[18px] sm:text-[19px] font-extrabold tracking-tight text-[#0F172A] group-hover:text-[#0F766E] transition-colors">
-                Nexus
+              <span className="text-[18px] sm:text-[19px] font-extrabold tracking-tight text-[#0F172A] group-hover:text-[#0F766E] transition-colors whitespace-nowrap">
+                Nexus Trọ
               </span>
-              <span className="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1]">
+              <span className="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1] shrink-0">
                 Xác thực
               </span>
             </div>
@@ -189,6 +191,16 @@ export function Navbar({
 
         {/* Auth & Role Action Buttons */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <a
+            href={`https://zalo.me/${(siteConfig?.defaultZaloPhone || '0901002026').replace(/\D/g, '')}`}
+            target="_blank"
+            rel="noreferrer"
+            title="Hotline / Zalo hỗ trợ trực tiếp"
+            className="hidden xl:inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-xs font-bold text-[#15803D] hover:bg-[#DCFCE7] transition-colors whitespace-nowrap"
+          >
+            <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
+            <span>Hotline / Zalo: {siteConfig?.defaultZaloPhone || '0901002026'}</span>
+          </a>
           {!currentUser ? (
             <>
               <button
@@ -228,7 +240,7 @@ export function Navbar({
                   className="inline-flex items-center gap-1.5 h-9 sm:h-10 px-3 sm:px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                 >
                   <Building2 className="w-4 h-4" />
-                  <span>Quản lý trọ</span>
+                  <span>Quản lý phòng</span>
                 </button>
               )}
 
