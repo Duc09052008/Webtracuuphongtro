@@ -558,17 +558,17 @@ export function App() {
                           <div>
                             <div className="flex items-center justify-between text-xs font-bold mb-2">
                               <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D]">Còn trống</span>
-                              <span className="text-[#0F172A]">{sim.roomCode}</span>
+                              <span className="text-[#0F766E]">{sim.wardName}</span>
                             </div>
                             <h3 className="text-sm font-bold text-[#0F172A] line-clamp-2">{sim.title}</h3>
-                            <p className="mt-1 text-xs text-[#64748B]">{sim.wardName}</p>
+                            <p className="mt-1 text-xs text-[#64748B]">{sim.landmarkShortName}</p>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleOpenDetail(sim)}
                             className="mt-3 h-9 w-full rounded-lg bg-[#0F766E] text-white text-xs font-bold cursor-pointer"
                           >
-                            Xem phòng {sim.roomCode}
+                            Xem chi tiết
                           </button>
                         </div>
                       ))}
@@ -641,8 +641,7 @@ export function App() {
           <div className="flex items-center gap-2 min-w-0">
             <Scale className="w-4 h-4 text-[#14B8A6] shrink-0" />
             <div className="text-xs font-semibold truncate">
-              Chọn <strong>{compareRooms.length}/3</strong>:{' '}
-              <span className="text-slate-300">{compareRooms.map((r) => r.roomCode).join(', ')}</span>
+              Đang chọn <strong>{compareRooms.length}/3</strong> phòng để so sánh
             </div>
           </div>
           <div className="flex items-center gap-2.5 shrink-0">

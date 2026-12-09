@@ -82,11 +82,11 @@ export function buildZaloDeepLink(room: Room): string {
 
 export function buildZaloInquiryMessage(room: Room, estimatedMonthlyTotal?: number): string {
   const est = estimatedMonthlyTotal ?? computeDefaultMonthlyEstimate(room);
-  return `Chào ${room.contactName || 'anh/chị'}, mình xem phòng ${room.roomCode} trên Nexus (${formatPriceVnd(
+  return `Chào ${room.contactName || 'anh/chị'}, mình đang quan tâm "${room.title}" (${formatPriceVnd(
     room.monthlyPrice
-  )}, dự kiến trọn gói ~${formatMoney(est)}/tháng, khu vực ${room.wardName}, cách ${room.landmarkShortName} ${formatDistance(
+  )}, dự kiến ~${formatMoney(est)}/tháng, ${room.wardName}, cách ${room.landmarkShortName} ${formatDistance(
     room.distanceMeters
-  )}). Cho mình xác nhận phòng còn trống và đặt lịch xem phòng nhé!`;
+  )}). Cho mình xác nhận phòng còn trống và đặt lịch xem nhé!`;
 }
 
 export function buildRoomShareUrl(room: Room): string {

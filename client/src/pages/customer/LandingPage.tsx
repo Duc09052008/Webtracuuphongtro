@@ -118,7 +118,7 @@ export function LandingPage({
                     type="text"
                     value={heroQuery}
                     onChange={(e) => setHeroQuery(e.target.value)}
-                    placeholder="Nhập mã #P102, ĐH Lạc Hồng, KCN Amata, Long Thành hoặc Làng ĐH..."
+                    placeholder="Tìm tên trường ĐH, KCN, phường/xã hoặc tên phòng..."
                     className="w-full h-12 pl-11 pr-4 text-sm sm:text-[15px] text-[#0F172A] placeholder:text-[#94A3B8] bg-transparent outline-none"
                   />
                 </div>
@@ -145,7 +145,7 @@ export function LandingPage({
               {/* Quick Suggestion Chips */}
               <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
                 <span className="text-teal-100/85 font-medium">Tìm nhanh:</span>
-                {['#P102', 'ĐH Lạc Hồng', 'KCN Amata', 'KCN Long Thành', 'Làng ĐH – Dĩ An'].map((chip) => (
+                {['ĐH Lạc Hồng', 'ĐH Đồng Nai', 'KCN Amata', 'KCN Long Thành', 'Làng ĐH – Dĩ An'].map((chip) => (
                   <button
                     key={chip}
                     type="button"
@@ -191,7 +191,7 @@ export function LandingPage({
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#DCFCE7] text-[#15803D]">
                           <BadgeCheck className="w-3 h-3" />
-                          Nổi bật • {spotlightRoom.roomCode}
+                          Phòng nổi bật
                         </span>
                         <span className="text-xs font-extrabold text-[#0F766E]">
                           {formatPriceVnd(spotlightRoom.monthlyPrice)}
@@ -430,8 +430,8 @@ export function LandingPage({
               desc: 'Mỗi phòng gắn với tài khoản chủ trọ được kiểm duyệt, cập nhật hết phòng ngay lập tức khi vừa nhận cọc.',
             },
             {
-              title: 'Kết nối Zalo tự kèm mã phòng & dự toán',
-              desc: 'Quét QR hoặc bấm 1 chạm tự động điền mã #P102, khu vực và mức tổng phí ước tính sang Zalo người tư vấn.',
+              title: 'Kết nối Zalo tự kèm thông tin phòng',
+              desc: 'Quét QR hoặc bấm 1 chạm tự động điền tên phòng, khu vực và nhu cầu thuê sang Zalo chủ trọ.',
             },
           ].map((item) => (
             <div key={item.title} className="flex items-start gap-3">

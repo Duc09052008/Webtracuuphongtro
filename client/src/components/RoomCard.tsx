@@ -54,14 +54,9 @@ export function RoomCard({
           </span>
         ) : (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#DC2626] text-white shadow-sm">
-            <span className="w-1.5 h-1.5 rounded-full bg-white/80" />
             Đã nhận cọc
           </span>
         )}
-
-        <span className="px-2.5 py-1 rounded-md text-[11px] font-extrabold tracking-wide bg-slate-900/80 text-white backdrop-blur-xs">
-          {room.roomCode}
-        </span>
       </div>
 
       <div className="absolute inset-x-0 bottom-0 p-2.5 flex items-center justify-between pointer-events-none">
@@ -71,9 +66,7 @@ export function RoomCard({
             Chính chủ duyệt
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/90 text-[#475569] text-[10px] font-semibold shadow-2xs">
-            Tin khu vực
-          </span>
+          <span />
         )}
 
         {onToggleSave && (
@@ -170,29 +163,29 @@ export function RoomCard({
           )}
         </div>
 
-        {/* Bottom CTA + Compare Button */}
+        {/* Bottom CTA + Compact Compare Button */}
         <div
-          className={`mt-4 pt-3 border-t border-[#F1F5F9] flex items-center gap-2 ${
-            isList ? 'sm:max-w-[400px]' : ''
+          className={`mt-3.5 pt-3 border-t border-[#F1F5F9] flex items-center gap-2 ${
+            isList ? 'sm:max-w-[360px]' : ''
           }`}
         >
           {isAvailable ? (
             <button
               type="button"
               onClick={() => onQuickZalo(room)}
-              className="flex-1 h-10 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-2xs transition-colors cursor-pointer"
+              className="flex-1 h-9 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
             >
               <ZaloBadgeIcon className="w-4 h-4" />
-              <span>Liên hệ Zalo {room.roomCode}</span>
+              <span>Liên hệ Zalo</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={() => onOpenDetail(room)}
-              className="flex-1 h-10 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#64748B] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="flex-1 h-9 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#64748B] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <Lock className="w-3.5 h-3.5" />
-              <span>Phòng đã cọc (Xem phòng khác)</span>
+              <span>Đã cọc · Xem phòng khác</span>
             </button>
           )}
 
@@ -201,7 +194,7 @@ export function RoomCard({
               type="button"
               onClick={() => onToggleCompare(room)}
               title={compareSelected ? 'Bỏ khỏi so sánh' : 'So sánh phòng này'}
-              className={`h-10 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+              className={`h-9 px-2.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer ${
                 compareSelected
                   ? 'bg-[#0F766E] border-[#0F766E] text-white'
                   : 'bg-white border-[#E2E8F0] hover:border-[#0F766E] text-[#475569] hover:text-[#0F766E]'

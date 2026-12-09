@@ -105,10 +105,7 @@ export function ZaloConnectModal({
             <ZaloBadgeIcon className="w-6 h-6 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-base truncate">Zalo phòng {room.roomCode}</h3>
-                <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/20">
-                  Pilot
-                </span>
+                <h3 className="font-bold text-base truncate">Liên hệ Zalo chủ trọ</h3>
               </div>
               <p className="text-xs text-blue-100 truncate">{room.contactName}</p>
             </div>
@@ -259,7 +256,7 @@ export function ZaloConnectModal({
               </div>
               {appointmentSaved && (
                 <div className="p-2.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-xs font-semibold text-[#15803D]">
-                  ✓ Đã gửi lịch hẹn phòng {room.roomCode} cho chủ trọ!
+                  ✓ Đã gửi lịch hẹn xem phòng cho chủ trọ!
                 </div>
               )}
             </div>
@@ -275,7 +272,7 @@ export function ZaloConnectModal({
                 {prefilledMsg}
               </div>
               <div className="bg-[#0068FF] text-white rounded-xl rounded-tr-xs p-2.5 text-xs ml-6 shadow-2xs leading-relaxed">
-                Chào bạn, phòng <strong>{room.roomCode}</strong> hiện đang <strong>Còn trống</strong> ạ. Bạn muốn qua xem lúc mấy giờ?
+                Chào bạn, phòng này hiện đang <strong>Còn trống</strong> ạ. Bạn muốn qua xem lúc mấy giờ?
               </div>
             </div>
           )}
@@ -290,13 +287,13 @@ export function ZaloConnectModal({
               className="w-full h-11 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors shadow-sm"
             >
               <ZaloBadgeIcon className="w-4 h-4" />
-              <span>{triedOpen ? `Thử mở lại Zalo ${room.roomCode}` : `Mở Zalo (${effectivePhone})`}</span>
+              <span>{triedOpen ? 'Mở lại Zalo' : `Mở Zalo (${effectivePhone})`}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
 
             {triedOpen && (
               <div className="p-2 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[11px] text-[#15803D] font-medium text-center">
-                ✓ Đã sao chép mã <strong>{room.roomCode}</strong> &amp; dự toán vào bộ nhớ tạm.
+                ✓ Đã sao chép thông tin phòng &amp; dự toán để dán sang Zalo.
               </div>
             )}
 

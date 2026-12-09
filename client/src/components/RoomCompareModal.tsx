@@ -66,11 +66,11 @@ export function RoomCompareModal({
                         <X className="w-3.5 h-3.5" />
                       </button>
                       <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="px-2 py-0.5 rounded bg-[#0F172A] text-white text-[11px] font-extrabold">
-                          {r.roomCode}
+                        <span className="text-[11px] font-bold text-[#0F766E] truncate">
+                          {r.wardName}
                         </span>
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
                             r.status === 'AVAILABLE'
                               ? 'bg-[#DCFCE7] text-[#15803D]'
                               : 'bg-[#FEE2E2] text-[#B91C1C]'
@@ -138,9 +138,15 @@ export function RoomCompareModal({
                 <td className="py-3 pr-4 font-semibold text-[#475569]">Wifi / Rác / Gửi xe</td>
                 {rooms.map((r) => (
                   <td key={r.roomId} className="py-3 px-3 text-xs text-[#334155]">
-                    Wifi {formatMoney(r.wifiFee)} • Rác {formatMoney(r.garbageFee)}
-                    <br />
-                    Xe: {r.parkingFee === 0 ? 'Miễn phí' : formatMoney(r.parkingFee)}
+                    {r.showDetailedFees === false ? (
+                      <span className="text-[#64748B]">Trao đổi theo nhu cầu</span>
+                    ) : (
+                      <>
+                        Wifi {formatMoney(r.wifiFee)} • Rác {formatMoney(r.garbageFee)}
+                        <br />
+                        Xe: {r.parkingFee === 0 ? 'Miễn phí' : formatMoney(r.parkingFee)}
+                      </>
+                    )}
                   </td>
                 ))}
               </tr>
@@ -214,7 +220,7 @@ export function RoomCompareModal({
                           className="h-9 px-3 rounded-lg bg-[#0068FF] hover:bg-[#0055D4] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                           <ZaloBadgeIcon className="w-3.5 h-3.5" />
-                          <span>Liên hệ Zalo {r.roomCode}</span>
+                          <span>Nhắn Zalo</span>
                         </button>
                       )}
                       <button

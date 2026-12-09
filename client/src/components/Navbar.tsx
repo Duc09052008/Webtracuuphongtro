@@ -164,7 +164,7 @@ export function Navbar({
               type="text"
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
-              placeholder="Mã phòng #P102 hoặc tên trường, KCN..."
+              placeholder="Tìm khu vực, trường ĐH hoặc KCN..."
               className="w-full h-10 pl-9 pr-16 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15 outline-none text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-all"
             />
             {localSearch && (
@@ -313,7 +313,7 @@ export function Navbar({
               type="text"
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
-              placeholder="Mã #P102, trường, KCN..."
+              placeholder="Tìm trường, KCN, khu vực..."
               className="w-full h-9 pl-8 pr-12 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#0F766E] outline-none text-xs text-[#0F172A]"
             />
             <button

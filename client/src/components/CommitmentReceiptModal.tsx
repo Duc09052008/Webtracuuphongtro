@@ -118,7 +118,7 @@ export function CommitmentReceiptModal({
             <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] flex items-start gap-2.5 text-xs text-[#991B1B]">
               <AlertTriangle className="w-4 h-4 text-[#DC2626] shrink-0 mt-0.5" />
               <span>
-                <strong>Lưu ý thận trọng:</strong> Phòng {room.roomCode} hiện đang có{' '}
+                <strong>Lưu ý thận trọng:</strong> Phòng trọ này hiện đang có{' '}
                 {room.openReportCount} phản ánh chờ xác minh. Tuyệt đối yêu cầu chủ phòng xác nhận lại bằng văn bản Zalo bên dưới trước khi đặt cọc.
               </span>
             </div>
@@ -132,7 +132,7 @@ export function CommitmentReceiptModal({
                   Thông số niêm yết công khai
                 </span>
                 <div className="text-sm font-extrabold text-[#0F172A]">
-                  Phòng {room.roomCode} • {room.areaSqm}m² • {room.wardName}
+                  {room.wardName} • {room.areaSqm}m² • {room.landmarkShortName}
                 </div>
               </div>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] text-xs font-bold">

@@ -113,7 +113,7 @@ export function RoomDetailPage({
   const handleCopyCodeAndLink = async () => {
     try {
       await navigator.clipboard.writeText(
-        `${room.roomCode} - ${room.title} (Dự kiến ~${formatMoney(estimatedTotal)}/tháng)\n${shareUrl}`
+        `${room.title} - ${room.wardName} (Dự kiến ~${formatMoney(estimatedTotal)}/tháng)\n${shareUrl}`
       );
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2200);
@@ -190,7 +190,7 @@ export function RoomDetailPage({
             {room.district}
           </button>
           <span>&gt;</span>
-          <span className="text-[#0F172A] font-bold">Phòng {room.roomCode}</span>
+          <span className="text-[#0F172A] font-bold">{room.wardName}</span>
         </nav>
 
         <div className="flex items-center gap-3">
@@ -251,7 +251,7 @@ export function RoomDetailPage({
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="w-5 h-5 text-[#DC2626] shrink-0 mt-0.5" />
             <span>
-              <strong>Cảnh báo xác minh:</strong> Phòng {room.roomCode} hiện có{' '}
+              <strong>Cảnh báo xác minh:</strong> Phòng trọ này hiện có{' '}
               <strong>{openReportsLocal} phản ánh</strong> cần kiểm tra lại giá/tình trạng thực tế. Hãy xuất Phiếu Cam Kết Giá và yêu cầu chủ xác nhận qua Zalo trước khi đặt cọc.
             </span>
           </div>
@@ -277,7 +277,7 @@ export function RoomDetailPage({
             </div>
             <div>
               <p className="text-sm sm:text-[15px] font-bold text-[#991B1B]">
-                Phòng {room.roomCode} đã nhận cọc / tạm hết phòng. Vui lòng chọn phòng trống tương tự bên dưới.
+                Phòng này đã nhận cọc / tạm hết phòng. Vui lòng chọn phòng trống tương tự bên dưới.
               </p>
               <p className="text-xs text-[#B91C1C]">
                 Cập nhật lần cuối: {formatRelativeTime(room.updatedAt)} • Dữ liệu xác thực trực tiếp từ chủ trọ
@@ -362,10 +362,6 @@ export function RoomDetailPage({
                   Đã nhận cọc
                 </span>
               )}
-
-              <span className="px-2.5 py-1 rounded-md text-xs font-extrabold bg-[#0F172A] text-white">
-                {room.roomCode}
-              </span>
 
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#F1F5F9] text-[#334155]">
                 <Maximize2 className="w-3.5 h-3.5 text-[#0F766E]" />
@@ -593,8 +589,8 @@ export function RoomDetailPage({
               <div className="p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#F1F5F9]">
                   <div>
-                    <div className="text-xs font-semibold text-[#64748B]">Mã phòng</div>
-                    <div className="text-lg font-extrabold text-[#0F172A]">{room.roomCode}</div>
+                    <div className="text-xs font-semibold text-[#64748B]">Phụ trách</div>
+                    <div className="text-sm font-extrabold text-[#0F172A] truncate max-w-[155px]">{room.contactName}</div>
                   </div>
                   <div className="text-right">
                     <div className="text-xs font-semibold text-[#64748B]">Giá thuê cơ bản</div>
@@ -623,7 +619,7 @@ export function RoomDetailPage({
                   <span className="mt-0.5 text-[11px] text-[#64748B]">
                     {isOverridden
                       ? `Đang dùng SĐT test của bạn (mẫu gốc: ${room.zaloPhone})`
-                      : 'Kênh điều phối Zalo mẫu (Pilot) — tự đính kèm mã phòng'}
+                      : 'Kênh Zalo trực tiếp của chủ trọ'}
                   </span>
                   <button
                     type="button"
@@ -685,13 +681,13 @@ export function RoomDetailPage({
                   className="w-full h-12 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white font-bold text-sm inline-flex items-center justify-center gap-2 shadow-md shadow-blue-600/20 transition-colors"
                 >
                   <ZaloBadgeIcon className="w-5 h-5" />
-                  <span>Mở Zalo tư vấn phòng {room.roomCode}</span>
+                  <span>Nhắn Zalo xem phòng</span>
                   <ExternalLink className="w-4 h-4" />
                 </a>
 
                 {copiedMsg && (
                   <div className="p-2.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[11px] font-semibold text-[#15803D] text-center leading-relaxed">
-                    ✓ Đã tự động sao chép mã {room.roomCode} &amp; dự toán chi phí. Nếu mở từ trình duyệt Facebook/Zalo bị chặn tự điền, hãy chạm giữ ô chat → Dán.
+                    ✓ Đã tự động sao chép thông tin phòng &amp; dự toán. Nếu mở từ trình duyệt khác bị chặn tự điền, hãy chạm giữ ô chat → Dán.
                   </div>
                 )}
 
@@ -717,7 +713,7 @@ export function RoomDetailPage({
                     ) : (
                       <>
                         <Copy className="w-4 h-4" />
-                        <span>Chép mã &amp; Link</span>
+                        <span>Chép thông tin &amp; Link</span>
                       </>
                     )}
                   </button>
@@ -735,7 +731,7 @@ export function RoomDetailPage({
             <div className="bg-white rounded-2xl border border-[#FECACA] shadow-lg shadow-slate-200/50 overflow-hidden">
               <div className="px-5 py-4 bg-[#FEF2F2] border-b border-[#FECACA]">
                 <h2 className="text-base font-extrabold text-[#991B1B]">
-                  Phòng {room.roomCode} đã tạm ngưng nhận khách
+                  Phòng này đã tạm ngưng nhận khách
                 </h2>
                 <p className="text-xs text-[#B91C1C] mt-0.5">
                   Đã có khách đặt cọc giữ phòng • Vui lòng chọn phòng trống khác
@@ -745,9 +741,9 @@ export function RoomDetailPage({
               <div className="p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2 pb-4 border-b border-[#F1F5F9]">
                   <div>
-                    <div className="text-xs font-semibold text-[#64748B]">Mã phòng</div>
-                    <div className="text-lg font-extrabold text-[#64748B] line-through">
-                      {room.roomCode}
+                    <div className="text-xs font-semibold text-[#64748B]">Trạng thái</div>
+                    <div className="text-sm font-extrabold text-[#DC2626]">
+                      Đã nhận cọc
                     </div>
                   </div>
                   <div className="text-right">
@@ -761,9 +757,9 @@ export function RoomDetailPage({
                 <button
                   type="button"
                   disabled
-                  className="w-full h-12 rounded-xl bg-slate-200 text-slate-500 font-bold text-sm inline-flex items-center justify-center gap-2 cursor-not-allowed"
+                  className="w-full h-11 rounded-xl bg-slate-200 text-slate-500 font-bold text-sm inline-flex items-center justify-center gap-2 cursor-not-allowed"
                 >
-                  <span>Phòng {room.roomCode} đã có người đặt cọc</span>
+                  <span>Đã có người đặt cọc</span>
                 </button>
 
                 <button
@@ -824,9 +820,8 @@ export function RoomDetailPage({
       {lightboxIdx !== null && (
         <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-xs flex flex-col items-center justify-center p-4">
           <div className="w-full max-w-4xl flex items-center justify-between text-white mb-3">
-            <div className="text-sm font-semibold">
-              {room.roomCode} — {images[lightboxIdx]?.caption || room.title} · Ảnh {lightboxIdx + 1}/
-              {images.length}
+            <div className="text-sm font-semibold truncate max-w-[85%]">
+              {images[lightboxIdx]?.caption || room.title} · Ảnh {lightboxIdx + 1}/{images.length}
             </div>
             <button
               type="button"
@@ -891,7 +886,7 @@ export function RoomDetailPage({
           <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl w-full max-w-md p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-base font-extrabold text-[#0F172A]">
-                Báo cáo thông tin phòng {room.roomCode}
+                Báo cáo thông tin phòng
               </h3>
               <button
                 type="button"

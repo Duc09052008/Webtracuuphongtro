@@ -72,7 +72,7 @@ export function SavedRoomsPage({
   };
 
   const handleCancelInquiry = async (inq: CustomerInquiryItem) => {
-    if (!window.confirm(`Xác nhận hủy lịch hẹn xem phòng ${inq.roomCode}?`)) return;
+    if (!window.confirm(`Xác nhận hủy lịch hẹn xem "${inq.title || inq.wardName}"?`)) return;
     try {
       await cancelCustomerInquiry(inq.inquiryId);
       setInquiries((prev) =>
@@ -86,7 +86,7 @@ export function SavedRoomsPage({
             : x
         )
       );
-      showToast(`Đã hủy lịch hẹn phòng ${inq.roomCode} và thông báo tới chủ trọ.`);
+      showToast(`Đã hủy lịch hẹn xem phòng tại ${inq.wardName} và thông báo tới chủ trọ.`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Không thể hủy lịch hẹn');
     }
@@ -232,9 +232,6 @@ export function SavedRoomsPage({
               <div key={inq.inquiryId} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-[#0F172A] text-white text-xs font-extrabold">
-                      {inq.roomCode}
-                    </span>
                     <span className="font-bold text-[#0F172A]">{inq.title}</span>
                     <span
                       className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
@@ -323,7 +320,7 @@ export function SavedRoomsPage({
               <div key={rep.reportId} className="py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-extrabold text-[#0F172A]">{rep.roomCode}</span>
+                    <span className="font-bold text-[#0F172A]">{rep.roomTitle}</span>
                     <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-red-50 text-[#DC2626]">
                       {rep.reason}
                     </span>
@@ -352,7 +349,7 @@ export function SavedRoomsPage({
                   onClick={() => onOpenDetail({ roomId: rep.roomId, roomCode: rep.roomCode } as Room)}
                   className="h-8 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-xs font-bold text-[#334155] cursor-pointer"
                 >
-                  Xem phòng {rep.roomCode}
+                  Xem chi tiết
                 </button>
               </div>
             ))}
