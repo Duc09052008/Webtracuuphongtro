@@ -121,7 +121,7 @@ export function ZaloConnectModal({
         </div>
 
         {/* Summary Strip */}
-        <div className="px-5 pt-4 pb-3 bg-[#F8FAFC] border-b border-[#E2E8F0]">
+        <div className="px-5 pt-4 pb-3 bg-white">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D]">
               Còn trống • {room.wardName}
@@ -130,13 +130,13 @@ export function ZaloConnectModal({
               {formatPriceVnd(room.monthlyPrice)}
             </span>
           </div>
-          <p className="mt-1 text-xs text-[#64748B] truncate">
+          <p className="mt-1 text-xs text-[#475569]">
             Cách {room.landmarkShortName} {formatDistance(room.distanceMeters)} • Dự kiến trọn gói{' '}
             <strong className="text-[#0F172A]">~{formatMoney(estTotal)}/tháng</strong>
           </p>
 
           {/* Clean 3-Tab Switcher */}
-          <div className="mt-3 grid grid-cols-3 gap-1 p-1 rounded-xl bg-white border border-[#E2E8F0]">
+          <div className="mt-3 grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F8FAFC]">
             {[
               { id: 'qr', label: 'Quét QR', icon: QrCode },
               { id: 'schedule', label: 'Đặt lịch hẹn', icon: CalendarCheck },

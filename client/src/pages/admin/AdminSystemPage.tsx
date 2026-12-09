@@ -1846,7 +1846,7 @@ export function AdminSystemPage({
       {wardModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 bg-white border-b border-[#F1F5F9] flex items-center justify-between">
+            <div className="px-5 py-4 bg-white flex items-center justify-between">
               <h3 className="text-base font-extrabold text-[#0F172A]">
                 {editingWardId ? 'Cập nhật Khu vực / Phường' : 'Thêm Khu vực / Phường mới'}
               </h3>
@@ -1858,6 +1858,7 @@ export function AdminSystemPage({
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <div className="mx-5 h-px bg-[#E2E8F0]" />
             <form onSubmit={handleCreateWardSubmit} className="p-5 space-y-3.5">
               <div>
                 <label className="block text-xs font-bold text-[#334155] mb-1">Tên Phường / Xã / Thị trấn *</label>
@@ -1914,7 +1915,7 @@ export function AdminSystemPage({
       {landmarkModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 bg-white border-b border-[#F1F5F9] flex items-center justify-between">
+            <div className="px-5 py-4 bg-white flex items-center justify-between">
               <h3 className="text-base font-extrabold text-[#0F172A]">
                 {editingLandmarkId ? 'Cập nhật Điểm mốc Trường / KCN' : 'Thêm Điểm mốc Trường / KCN'}
               </h3>
@@ -1926,6 +1927,7 @@ export function AdminSystemPage({
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <div className="mx-5 h-px bg-[#E2E8F0]" />
             <form onSubmit={handleCreateLandmarkSubmit} className="p-5 space-y-3.5">
               <div>
                 <label className="block text-xs font-bold text-[#334155] mb-1">Tên đầy đủ điểm mốc *</label>
@@ -2011,7 +2013,7 @@ export function AdminSystemPage({
       {userModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-lg overflow-hidden">
-            <div className="px-6 py-4 bg-white border-b border-[#F1F5F9] flex items-center justify-between">
+            <div className="px-6 py-4 bg-white flex items-center justify-between">
               <h3 className="text-base font-extrabold text-[#0F172A]">
                 {editingUser ? `Cập nhật tài khoản: ${editingUser.fullName}` : 'Tạo tài khoản mới'}
               </h3>
@@ -2023,6 +2025,7 @@ export function AdminSystemPage({
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <div className="mx-6 h-px bg-[#E2E8F0]" />
 
             <form onSubmit={handleSaveUser} className="p-6 space-y-4">
               {userFormError && (
@@ -2171,7 +2174,7 @@ export function AdminSystemPage({
       {pwModalUser && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
-            <div className="px-6 py-4 bg-white border-b border-[#F1F5F9] flex items-center justify-between">
+            <div className="px-6 py-4 bg-white flex items-center justify-between">
               <div>
                 <h3 className="text-base font-extrabold text-[#0F172A]">
                   Đặt lại mật khẩu &amp; PIN
@@ -2183,11 +2186,12 @@ export function AdminSystemPage({
               <button
                 type="button"
                 onClick={() => setPwModalUser(null)}
-                className="p-1.5 rounded-lg hover:bg-slate-200/70 text-[#64748B] cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-[#475569] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <div className="mx-6 h-px bg-[#E2E8F0]" />
 
             <form onSubmit={handleResetPasswordSubmit} className="p-6 space-y-4">
               {pwError && (

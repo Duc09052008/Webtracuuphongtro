@@ -318,8 +318,8 @@ export function LandlordRoomModal({
         onSubmit={handleSubmit}
         className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
       >
-        {/* Modal Header + Flat Step Tabs (no nested shaded header card) */}
-        <div className="px-6 sm:px-7 pt-5 pb-4 bg-white border-b border-[#E2E8F0] shrink-0">
+        {/* Modal Header + Flat Step Tabs */}
+        <div className="px-6 sm:px-7 pt-6 pb-3 bg-white shrink-0">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-extrabold text-[#0F172A]">
@@ -348,7 +348,7 @@ export function LandlordRoomModal({
                   key={t.id}
                   type="button"
                   onClick={() => setStep(t.id)}
-                  className={`h-9 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`py-2.5 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#0F766E] text-white'
                       : 'bg-[#F1F5F9] text-[#334155] hover:bg-[#E2E8F0]'
@@ -361,6 +361,7 @@ export function LandlordRoomModal({
             })}
           </div>
         </div>
+        <div className="mx-6 sm:mx-7 h-px bg-[#E2E8F0] shrink-0" />
 
         {/* Clean Scrollable Body */}
         <div className="px-6 sm:px-7 py-6 overflow-y-auto space-y-5 flex-1">
@@ -629,7 +630,7 @@ export function LandlordRoomModal({
                         noticeDays: Math.max(15, p.noticeDays || 30),
                       }))
                     }
-                    className="h-9 px-4 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
+                    className="py-2 px-4 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
                   >
                     = 1 tháng ({formatMoney(formState.monthlyPrice)})
                   </button>
@@ -642,14 +643,14 @@ export function LandlordRoomModal({
                         noticeDays: 15,
                       }))
                     }
-                    className="h-9 px-4 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
+                    className="py-2 px-4 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
                   >
                     = 50%
                   </button>
                   <button
                     type="button"
                     onClick={() => setFormState((p) => ({ ...p, depositAmount: 0, noticeDays: 0 }))}
-                    className="h-9 px-4 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
+                    className="py-2 px-4 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
                   >
                     Không cọc (0đ)
                   </button>
@@ -798,16 +799,16 @@ export function LandlordRoomModal({
 
           {step === 'media' && (
             <div className="space-y-4">
-              <div className="rounded-xl border border-dashed border-[#0F766E]/50 bg-[#F0FDFA]/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#F1F5F9]">
                 <div>
                   <p className="text-xs font-extrabold text-[#0F172A]">
                     Tải ảnh phòng thật từ điện thoại / máy tính
                   </p>
-                  <p className="text-xs text-[#475569] mt-0.5">
+                  <p className="text-xs text-[#475569] mt-0.5 max-w-[54ch]">
                     Chọn nhiều ảnh cùng lúc (tự tối ưu kích thước). Nếu để trống khi tạo mới, hệ thống tự gán bộ ảnh mẫu.
                   </p>
                 </div>
-                <label className="h-9 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
+                <label className="py-2.5 px-4 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
                   <Upload className="w-3.5 h-3.5" />
                   <span>Chọn ảnh từ máy</span>
                   <input
@@ -850,7 +851,7 @@ export function LandlordRoomModal({
                   Danh sách ảnh hiển thị cho Khách ({formState.images?.length ?? 0}/12)
                 </div>
                 {(formState.images?.length ?? 0) === 0 ? (
-                  <p className="text-xs text-[#475569] bg-[#F8FAFC] p-3.5 rounded-xl">
+                  <p className="text-xs text-[#475569] max-w-[58ch]">
                     Chưa có ảnh riêng nào: bạn có thể tải ảnh từ máy, dán URL hoặc bấm nhanh vào kho ảnh mẫu bên dưới.
                   </p>
                 ) : (
@@ -1028,8 +1029,9 @@ export function LandlordRoomModal({
           )}
         </div>
 
-        {/* Fixed Modal Footer (flat white, non-nested) */}
-        <div className="px-6 sm:px-7 py-4 bg-white border-t border-[#E2E8F0] flex items-center justify-between gap-3 shrink-0">
+        {/* Modal Footer */}
+        <div className="mx-6 sm:mx-7 h-px bg-[#E2E8F0] shrink-0" />
+        <div className="px-6 sm:px-7 py-4 bg-white flex items-center justify-between gap-3 shrink-0">
           <button
             type="button"
             onClick={onClose}

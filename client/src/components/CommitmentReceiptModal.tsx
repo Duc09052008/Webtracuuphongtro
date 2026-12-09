@@ -115,7 +115,7 @@ export function CommitmentReceiptModal({
 
         <div className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
           {(room.openReportCount ?? 0) > 0 && (
-            <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] flex items-start gap-2.5 text-xs text-[#991B1B]">
+            <div className="py-2 px-3 rounded-lg bg-[#FEF2F2] flex items-start gap-2.5 text-xs text-[#991B1B] max-w-[58ch]">
               <AlertTriangle className="w-4 h-4 text-[#DC2626] shrink-0 mt-0.5" />
               <span>
                 <strong>Lưu ý thận trọng:</strong> Phòng trọ này hiện đang có{' '}
@@ -125,10 +125,10 @@ export function CommitmentReceiptModal({
           )}
 
           {/* Timestamped Snapshot */}
-          <div className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
               <div>
-                <span className="text-xs font-bold text-[#64748B]">
+                <span className="text-xs font-bold text-[#475569]">
                   Thông số niêm yết công khai
                 </span>
                 <div className="text-sm font-extrabold text-[#0F172A]">
@@ -140,6 +140,7 @@ export function CommitmentReceiptModal({
                 Uy tín chủ: {trustScore}/100
               </span>
             </div>
+            <div className="h-px bg-[#E2E8F0]" />
 
             <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
               <div className="text-[#64748B]">Tiền thuê chốt:</div>
@@ -208,13 +209,14 @@ export function CommitmentReceiptModal({
           </div>
 
           {/* Action Buttons */}
-          <div className="pt-2 border-t border-[#F1F5F9] space-y-2">
+          <div className="h-px bg-[#E2E8F0]" />
+          <div className="pt-1 space-y-2">
             <a
               href={zaloWithReceiptUrl}
               target="_blank"
               rel="noreferrer"
               onClick={handleCopy}
-              className="w-full h-11 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white font-bold text-sm inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
+              className="w-full py-2.5 px-4 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white font-bold text-sm inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
             >
               <ZaloBadgeIcon className="w-4 h-4" />
               <span>Gửi Phiếu Chốt Giá qua Zalo ({zaloPhone})</span>
@@ -225,7 +227,7 @@ export function CommitmentReceiptModal({
               <button
                 type="button"
                 onClick={handleCopy}
-                className="h-10 rounded-xl border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs font-bold text-[#334155] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-2 px-3 rounded-xl border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs font-bold text-[#334155] inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 {copied ? <Check className="w-3.5 h-3.5 text-[#15803D]" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? 'Đã sao chép phiếu!' : 'Sao chép làm bằng chứng'}</span>
@@ -236,7 +238,7 @@ export function CommitmentReceiptModal({
                   onClose();
                   onOpenReport();
                 }}
-                className="h-10 rounded-xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-red-100 text-xs font-bold text-[#DC2626] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-2 px-3 rounded-xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-red-100 text-xs font-bold text-[#DC2626] inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <AlertTriangle className="w-3.5 h-3.5" />
                 <span>Chủ báo khác? Tố cáo</span>

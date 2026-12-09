@@ -1739,7 +1739,7 @@ export function LandlordDashboardPage({
                   <button
                     type="button"
                     onClick={() => handleUpdateLead(inq, 'SCHEDULED')}
-                    className="h-9 px-3.5 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-blue-100 text-[#004EC4] text-xs font-bold cursor-pointer"
+                    className="py-2.5 px-4 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-blue-100 text-[#004EC4] text-xs font-bold cursor-pointer"
                   >
                     Hẹn xem phòng
                   </button>
@@ -1748,7 +1748,7 @@ export function LandlordDashboardPage({
                   <button
                     type="button"
                     onClick={() => handleUpdateLead(inq, 'DEPOSITED')}
-                    className="h-9 px-4 rounded-lg bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold cursor-pointer"
+                    className="py-2.5 px-4 rounded-lg bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold cursor-pointer"
                   >
                     Xác nhận đã cọc &amp; Khóa phòng
                   </button>
@@ -1843,11 +1843,11 @@ export function LandlordDashboardPage({
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 pt-2">
+          <div className="flex flex-wrap items-center gap-2.5 pt-2">
             <button
               type="submit"
               disabled={savingProfile}
-              className="h-11 px-6 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-bold cursor-pointer"
+              className="py-2.5 px-6 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-bold cursor-pointer"
             >
               {savingProfile ? 'Đang lưu...' : 'Lưu cấu hình Zalo & PIN'}
             </button>
@@ -1855,7 +1855,7 @@ export function LandlordDashboardPage({
               href={`https://zalo.me/${zaloPhoneDigits}`}
               target="_blank"
               rel="noreferrer"
-              className="h-11 px-5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-blue-100 text-[#004EC4] text-sm font-bold inline-flex items-center gap-1.5"
+              className="py-2.5 px-5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-blue-100 text-[#004EC4] text-sm font-bold inline-flex items-center gap-1.5"
             >
               <span>Kiểm tra link Zalo.me</span>
               <ExternalLink className="w-4 h-4" />
@@ -2351,7 +2351,7 @@ export function LandlordDashboardPage({
       {settingsOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 bg-white border-b border-[#F1F5F9] flex items-center justify-between">
+            <div className="px-5 pt-5 pb-3 bg-white flex items-center justify-between">
               <h3 className="text-base font-extrabold text-[#0F172A]">Cài đặt Zalo &amp; Mã PIN nhanh</h3>
               <button
                 type="button"
@@ -2361,6 +2361,7 @@ export function LandlordDashboardPage({
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <div className="mx-5 h-px bg-[#E2E8F0]" />
             <form onSubmit={handleSaveProfile} className="p-5 space-y-4">
               <div>
                 <label className="block text-xs font-bold text-[#334155] mb-1">Tên hiển thị Chủ trọ / Điều phối</label>
@@ -2418,7 +2419,7 @@ export function LandlordDashboardPage({
       {leadModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 bg-white border-b border-[#F1F5F9] flex items-center justify-between">
+            <div className="px-5 pt-5 pb-3 bg-white flex items-center justify-between">
               <h3 className="text-base font-extrabold text-[#0F172A]">Thêm khách hẹn xem / đặt cọc</h3>
               <button
                 type="button"
@@ -2428,6 +2429,7 @@ export function LandlordDashboardPage({
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <div className="mx-5 h-px bg-[#E2E8F0]" />
             <form onSubmit={handleCreateLeadSubmit} className="p-5 space-y-3.5">
               <div>
                 <label className="block text-xs font-bold text-[#334155] mb-1">Chọn phòng khách hỏi</label>
@@ -2512,7 +2514,7 @@ export function LandlordDashboardPage({
       {tenantModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 bg-white border-b border-[#F1F5F9] flex items-center justify-between">
+            <div className="px-5 pt-5 pb-3 bg-white flex items-center justify-between">
               <h3 className="text-base font-extrabold text-[#0F172A]">Ghi nhận khách đang thuê phòng</h3>
               <button
                 type="button"
@@ -2522,6 +2524,7 @@ export function LandlordDashboardPage({
                 <X className="w-5 h-5" />
               </button>
             </div>
+            <div className="mx-5 h-px bg-[#E2E8F0]" />
             <form onSubmit={handleSaveTenant} className="p-5 space-y-3.5">
               <div>
                 <label className="block text-xs font-bold text-[#334155] mb-1">Chọn phòng</label>
@@ -2630,7 +2633,7 @@ export function LandlordDashboardPage({
         return (
           <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-lg overflow-hidden">
-              <div className="px-5 py-4 bg-white border-b border-[#F1F5F9] flex items-center justify-between">
+              <div className="px-5 pt-5 pb-3 bg-white flex items-center justify-between">
                 <div>
                   <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A]">
                     Chốt tiền trọ {billModalRoom.roomCode} · Tháng {billMonth}
@@ -2647,6 +2650,7 @@ export function LandlordDashboardPage({
                   <X className="w-5 h-5" />
                 </button>
               </div>
+              <div className="mx-5 h-px bg-[#E2E8F0]" />
 
               <div className="p-5 space-y-4">
                 <div className="grid grid-cols-2 gap-3">
