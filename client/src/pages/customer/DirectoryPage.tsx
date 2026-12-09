@@ -624,17 +624,17 @@ export function DirectoryPage({
                   <option value="distance_asc">Gần trường/KCN nhất</option>
                 </select>
 
-                {/* Grid / List View Switcher */}
-                <div className="inline-flex items-center rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
+                {/* Grid / List View Switcher (flat non-nested buttons) */}
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setViewMode('grid')}
                     aria-label="Hiển thị dạng lưới"
                     title="Dạng lưới"
-                    className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
                       viewMode === 'grid'
-                        ? 'bg-white text-[#0F766E] shadow-2xs border border-[#E2E8F0]'
-                        : 'text-[#64748B] hover:text-[#0F172A]'
+                        ? 'bg-[#0F766E] border-[#0F766E] text-white'
+                        : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#334155] hover:border-[#0F766E]'
                     }`}
                   >
                     <LayoutGrid className="w-4 h-4" />
@@ -644,10 +644,10 @@ export function DirectoryPage({
                     onClick={() => setViewMode('list')}
                     aria-label="Hiển thị dạng danh sách"
                     title="Dạng danh sách"
-                    className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+                    className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
                       viewMode === 'list'
-                        ? 'bg-white text-[#0F766E] shadow-2xs border border-[#E2E8F0]'
-                        : 'text-[#64748B] hover:text-[#0F172A]'
+                        ? 'bg-[#0F766E] border-[#0F766E] text-white'
+                        : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#334155] hover:border-[#0F766E]'
                     }`}
                   >
                     <List className="w-4 h-4" />

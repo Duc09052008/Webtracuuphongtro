@@ -56,17 +56,17 @@ export function CostEstimatorCard({ room, onEstimateChange }: CostEstimatorCardP
   }, [grandTotal, onEstimateChange]);
 
   return (
-    <section className="bg-white rounded-2xl border border-[#E2E8F0] p-6">
+    <section className="bg-white rounded-2xl border border-[#CBD5E1] p-6">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#F1F5F9]">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-lg bg-[#F0FDFA] border border-[#CCFBF1] text-[#0F766E] flex items-center justify-center">
+          <div className="w-9 h-9 rounded-lg bg-[#CCFBF1]/70 text-[#0F766E] flex items-center justify-center shrink-0">
             <Calculator className="w-5 h-5" />
           </div>
           <div>
             <h2 className="text-base font-extrabold text-[#0F172A]">
               Dự toán tổng chi phí thực tế hàng tháng
             </h2>
-            <p className="text-xs text-[#64748B]">
+            <p className="text-xs text-[#475569]">
               Minh bạch đơn giá điện, nước, wifi và rác trước khi hẹn xem phòng
             </p>
           </div>
@@ -76,21 +76,21 @@ export function CostEstimatorCard({ room, onEstimateChange }: CostEstimatorCardP
         </span>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-[#F0FDFA] border border-[#CCFBF1]">
+      <div className="py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 text-xs font-bold text-[#0F766E]">
           <Users className="w-4 h-4 shrink-0" />
           <span>Tính chia tiền ở ghép:</span>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {([1, 2, 3] as const).map((n) => (
             <button
               key={n}
               type="button"
               onClick={() => handleSelectOccupants(n)}
-              className={`h-8 px-3 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+              className={`h-9 px-3 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                 occupants === n
                   ? 'bg-[#0F766E] border-[#0F766E] text-white'
-                  : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#0F766E]'
+                  : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#334155] hover:border-[#0F766E]'
               }`}
             >
               {n === 1 ? 'Ở 1 mình' : `Ở ghép ${n} người`}
@@ -99,11 +99,11 @@ export function CostEstimatorCard({ room, onEstimateChange }: CostEstimatorCardP
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-          <label className="flex items-center justify-between text-xs font-bold text-[#334155] mb-1.5">
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="space-y-1.5">
+          <label className="flex items-center justify-between text-xs font-bold text-[#334155]">
             <span className="inline-flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-amber-500" />
+              <Zap className="w-3.5 h-3.5 text-amber-600" />
               Mức điện dự kiến · kWh
             </span>
             <span className="text-[#0F766E]">{formatMoney(room.electricityPrice)}/kWh</span>
@@ -114,14 +114,14 @@ export function CostEstimatorCard({ room, onEstimateChange }: CostEstimatorCardP
             value={kwhInput}
             onChange={(e) => setKwhInput(e.target.value)}
             placeholder="Mặc định 50 kWh"
-            className="w-full h-9 px-3 rounded-lg border border-[#CBD5E1] bg-white focus:border-[#0F766E] outline-none text-sm font-semibold"
+            className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white focus:border-[#0F766E] outline-none text-sm font-semibold"
           />
         </div>
 
-        <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-          <label className="flex items-center justify-between text-xs font-bold text-[#334155] mb-1.5">
+        <div className="space-y-1.5">
+          <label className="flex items-center justify-between text-xs font-bold text-[#334155]">
             <span className="inline-flex items-center gap-1.5">
-              <Droplets className="w-3.5 h-3.5 text-sky-500" />
+              <Droplets className="w-3.5 h-3.5 text-sky-600" />
               {room.waterBillingType === 'PER_PERSON'
                 ? 'Số người ở · khoán nước'
                 : 'Mức nước dự kiến · m³'}
@@ -136,7 +136,7 @@ export function CostEstimatorCard({ room, onEstimateChange }: CostEstimatorCardP
             value={waterInput}
             onChange={(e) => setWaterInput(e.target.value)}
             placeholder={room.waterBillingType === 'PER_PERSON' ? '1 người' : '4 m³'}
-            className="w-full h-9 px-3 rounded-lg border border-[#CBD5E1] bg-white focus:border-[#0F766E] outline-none text-sm font-semibold"
+            className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] bg-white focus:border-[#0F766E] outline-none text-sm font-semibold"
           />
         </div>
       </div>
@@ -213,19 +213,19 @@ export function CostEstimatorCard({ room, onEstimateChange }: CostEstimatorCardP
             </label>
           </>
         ) : (
-          <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between text-xs text-[#475569]">
+          <div className="py-2 border-t border-dashed border-[#E2E8F0] flex items-center justify-between text-xs text-[#475569]">
             <span>Dịch vụ thêm (Wi-Fi, Rác, Gửi xe...)</span>
             <span className="font-bold text-[#0F172A]">Trao đổi theo nhu cầu khi xem phòng</span>
           </div>
         )}
 
-        <div className="pt-3 mt-2 border-t border-[#E2E8F0] space-y-2">
+        <div className="pt-3.5 mt-2 border-t border-[#E2E8F0] space-y-2">
           <div className="flex items-center justify-between">
             <div>
               <div className="text-sm font-extrabold text-[#0F172A]">
                 {showDetailed ? 'Tổng chi phí dự kiến mỗi tháng' : 'Dự kiến Phòng + Điện + Nước'}
               </div>
-              <div className="text-xs text-[#64748B]">
+              <div className="text-xs text-[#475569]">
                 {showDetailed
                   ? 'Tự động gửi kèm sang Zalo để chủ trọ xác nhận'
                   : 'Chưa tính dịch vụ phát sinh tùy nhu cầu sử dụng'}
@@ -235,7 +235,7 @@ export function CostEstimatorCard({ room, onEstimateChange }: CostEstimatorCardP
           </div>
 
           {occupants > 1 && (
-            <div className="p-2.5 rounded-xl bg-[#ECFDF5] border border-[#86EFAC] flex items-center justify-between text-xs font-bold text-[#14532D]">
+            <div className="pt-1 flex items-center justify-between text-xs font-bold text-[#14532D]">
               <span>Chia đều cho {occupants} người ở ghép:</span>
               <span className="text-sm font-extrabold text-[#15803D]">
                 ~{formatMoney(grandTotal / occupants)} / người / tháng
@@ -245,7 +245,7 @@ export function CostEstimatorCard({ room, onEstimateChange }: CostEstimatorCardP
         </div>
       </div>
 
-      <div className="mt-4 p-3.5 rounded-xl bg-[#F0FDFA] border border-[#CCFBF1] flex items-start gap-2.5 text-xs text-[#115E59]">
+      <div className="mt-4 pt-4 border-t border-[#E2E8F0] flex items-start gap-2.5 text-xs text-[#115E59] leading-relaxed">
         <ShieldCheck className="w-4 h-4 text-[#0F766E] shrink-0 mt-0.5" />
         <div>
           <span className="font-bold">Minh bạch đặt cọc &amp; hợp đồng:</span> Tiền cọc giữ phòng{' '}

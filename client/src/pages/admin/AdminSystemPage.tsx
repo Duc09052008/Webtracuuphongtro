@@ -1679,13 +1679,13 @@ export function AdminSystemPage({
                     const availPct =
                       ls.totalRooms > 0 ? Math.round((ls.availableRooms / ls.totalRooms) * 100) : 0;
                     return (
-                      <div key={ls.landmarkId} className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
+                      <div key={ls.landmarkId} className="p-4 rounded-xl bg-[#F8FAFC] space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div className="text-xs font-extrabold text-[#0F172A] line-clamp-1">
                             {ls.shortName}
                           </div>
                           {lmObj && (
-                            <div className="flex items-center gap-1 shrink-0">
+                            <div className="flex items-center gap-1.5 shrink-0">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1698,28 +1698,30 @@ export function AdminSystemPage({
                                   setLandmarkModalOpen(true);
                                 }}
                                 title="Sửa điểm mốc"
-                                className="w-6 h-6 rounded border border-[#E2E8F0] bg-white hover:border-[#0F766E] text-[#475569] inline-flex items-center justify-center cursor-pointer"
+                                aria-label={`Sửa ${lmObj.shortName}`}
+                                className="w-8 h-8 rounded-lg border border-[#CBD5E1] bg-white hover:border-[#0F766E] text-[#334155] inline-flex items-center justify-center cursor-pointer"
                               >
-                                <Pencil className="w-3 h-3" />
+                                <Pencil className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteLandmark(lmObj)}
                                 title="Xóa điểm mốc"
-                                className="w-6 h-6 rounded border border-[#E2E8F0] bg-white hover:border-[#DC2626] text-[#475569] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
+                                aria-label={`Xóa ${lmObj.shortName}`}
+                                className="w-8 h-8 rounded-lg border border-[#CBD5E1] bg-white hover:border-[#DC2626] text-[#334155] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
                               >
-                                <Trash2 className="w-3 h-3" />
+                                <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             </div>
                           )}
                         </div>
                         <div className="flex items-baseline justify-between text-xs">
                           <span className="text-[#15803D] font-bold">{ls.availableRooms} trống</span>
-                          <span className="text-[#64748B]">/ {ls.totalRooms} phòng</span>
+                          <span className="text-[#475569]">/ {ls.totalRooms} phòng</span>
                         </div>
                         <div className="h-2 rounded-full bg-slate-200 overflow-hidden">
                           <div
-                            className="h-full bg-[#16A34A] rounded-full"
+                            className="h-full bg-[#15803D] rounded-full"
                             style={{ width: `${availPct}%` }}
                           />
                         </div>
@@ -1741,15 +1743,15 @@ export function AdminSystemPage({
                     {wards.map((w) => (
                       <div
                         key={w.wardId}
-                        className="p-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2 text-xs"
+                        className="p-3 rounded-xl bg-[#F8FAFC] flex items-center justify-between gap-2 text-xs"
                       >
                         <div className="min-w-0">
                           <div className="font-bold text-[#0F172A] truncate">{w.name}</div>
-                          <div className="text-xs text-[#64748B] truncate">
+                          <div className="text-xs text-[#475569] truncate">
                             {w.district} • {w.isFilterFeatured ? 'Ưu tiên lọc' : 'Ẩn khỏi chip nhanh'}
                           </div>
                         </div>
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => {
@@ -1760,17 +1762,19 @@ export function AdminSystemPage({
                               setWardModalOpen(true);
                             }}
                             title="Sửa khu vực"
-                            className="w-7 h-7 rounded border border-[#E2E8F0] bg-white hover:border-[#0F766E] text-[#475569] inline-flex items-center justify-center cursor-pointer"
+                            aria-label={`Sửa ${w.name}`}
+                            className="w-8 h-8 rounded-lg border border-[#CBD5E1] bg-white hover:border-[#0F766E] text-[#334155] inline-flex items-center justify-center cursor-pointer"
                           >
-                            <Pencil className="w-3 h-3" />
+                            <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteWard(w)}
                             title="Xóa khu vực"
-                            className="w-7 h-7 rounded border border-[#E2E8F0] bg-white hover:border-[#DC2626] text-[#475569] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
+                            aria-label={`Xóa ${w.name}`}
+                            className="w-8 h-8 rounded-lg border border-[#CBD5E1] bg-white hover:border-[#DC2626] text-[#334155] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
                           >
-                            <Trash2 className="w-3 h-3" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>

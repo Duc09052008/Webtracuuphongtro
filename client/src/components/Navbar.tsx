@@ -157,7 +157,7 @@ export function Navbar({
         </div>
 
         {/* Desktop Search Form (>= md) */}
-        <form onSubmit={handleSubmit} className="hidden md:block flex-1 max-w-[360px]">
+        <form onSubmit={handleSubmit} className="hidden md:block flex-1 min-w-[200px] max-w-[340px]">
           <div className="relative flex items-center">
             <Search className="w-4 h-4 text-[#64748B] absolute left-3 pointer-events-none" />
             <input
@@ -196,7 +196,7 @@ export function Navbar({
             target="_blank"
             rel="noreferrer"
             title="Hotline / Zalo hỗ trợ trực tiếp"
-            className="hidden xl:inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-xs font-bold text-[#15803D] hover:bg-[#DCFCE7] transition-colors whitespace-nowrap"
+            className="hidden 2xl:inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-xs font-bold text-[#15803D] hover:bg-[#DCFCE7] transition-colors whitespace-nowrap"
           >
             <span className="w-2 h-2 rounded-full bg-[#15803D]" />
             <span>Hotline / Zalo: {siteConfig?.defaultZaloPhone || '0901002026'}</span>
@@ -255,18 +255,19 @@ export function Navbar({
                 </button>
               )}
 
-              <div className="hidden md:flex items-center gap-2 pl-2 pr-1.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                <div className="leading-tight max-w-[130px]">
-                  <div className="text-xs font-bold text-[#0F172A] truncate">
-                    {currentUser.fullName}
+              <div className="hidden md:flex items-center gap-2.5 pl-3 border-l border-[#E2E8F0]">
+                <div className="leading-tight text-right">
+                  <div className="text-xs font-bold text-[#0F172A] whitespace-nowrap">
+                    {currentUser.fullName.split(/[–-]/)[0].trim()}
                   </div>
-                  <div className="text-xs font-semibold text-[#0F766E]">{roleBadgeLabel}</div>
+                  <div className="text-xs font-semibold text-[#0F766E] whitespace-nowrap">{roleBadgeLabel}</div>
                 </div>
                 <button
                   type="button"
                   onClick={onLogout}
                   title="Đăng xuất"
-                  className="p-1.5 rounded-md hover:bg-red-50 text-[#64748B] hover:text-[#DC2626] transition-colors cursor-pointer"
+                  aria-label="Đăng xuất"
+                  className="h-9 w-9 rounded-lg hover:bg-red-50 text-[#475569] hover:text-[#B91C1C] inline-flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>

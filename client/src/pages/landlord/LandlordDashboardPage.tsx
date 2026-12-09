@@ -1476,7 +1476,7 @@ export function LandlordDashboardPage({
             <h3 className="text-base font-extrabold text-[#0F172A]">
               Lịch sử phiếu thu tiền trọ hàng tháng ({filteredBills.length})
             </h3>
-            <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
                   { k: 'ALL', l: `Tất cả (${recentBills.length})` },
@@ -1488,10 +1488,10 @@ export function LandlordDashboardPage({
                   key={f.k}
                   type="button"
                   onClick={() => setBillStatusFilter(f.k)}
-                  className={`h-8 px-3 rounded-md text-xs font-bold cursor-pointer ${
+                  className={`h-9 px-3.5 rounded-lg border text-xs font-bold cursor-pointer ${
                     billStatusFilter === f.k
-                      ? 'bg-white text-[#0F172A] shadow-2xs border border-[#E2E8F0]'
-                      : 'text-[#64748B]'
+                      ? 'bg-[#0F172A] border-[#0F172A] text-white'
+                      : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#334155] hover:border-[#0F766E]'
                   }`}
                 >
                   {f.l}
