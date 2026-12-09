@@ -4,9 +4,12 @@ import {
   BarChart3,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Eye,
   EyeOff,
+  FileSpreadsheet,
   Flag,
   KeyRound,
   MessageCircle,
@@ -68,6 +71,19 @@ interface AdminSystemPageProps {
 }
 
 type AdminTab = 'rooms' | 'users' | 'reports' | 'logs';
+const ADMIN_ROOM_PAGE_SIZE = 10;
+
+function approvalViLabel(s: ApprovalStatus): string {
+  if (s === 'APPROVED') return 'Đã duyệt';
+  if (s === 'PENDING') return 'Chờ duyệt';
+  return 'Từ chối';
+}
+
+function roleViLabel(r: UserRole): string {
+  if (r === 'ADMIN') return 'Quản trị';
+  if (r === 'LANDLORD') return 'Chủ trọ';
+  return 'Khách thuê';
+}
 
 export function AdminSystemPage({
   currentUser,
@@ -95,6 +111,8 @@ export function AdminSystemPage({
   const [logSearch, setLogSearch] = useState('');
   const [showRoomMoreFilters, setShowRoomMoreFilters] = useState(false);
   const [showUserMoreFilters, setShowUserMoreFilters] = useState(false);
+  const [roomPage, setRoomPage] = useState(1);
+  const [bulkApproving, setBulkApproving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   // Room Create/Edit Modal (reused cleanly for Admin full control)
@@ -243,10 +261,62 @@ export function AdminSystemPage({
     });
   }, [data, logSearch]);
 
+  const totalRoomPages = Math.max(1, Math.ceil(visibleRooms.length / ADMIN_ROOM_PAGE_SIZE));
+  const safeRoomPage = Math.min(roomPage, totalRoomPages);
+  const pagedAdminRooms = useMemo(() => {
+    const start = (safeRoomPage - 1) * ADMIN_ROOM_PAGE_SIZE;
+    return visibleRooms.slice(start, start + ADMIN_ROOM_PAGE_SIZE);
+  }, [visibleRooms, safeRoomPage]);
+
   const handleApproval = async (roomId: number, status: ApprovalStatus) => {
     await updateRoomApproval(roomId, status);
     await Promise.all([loadOverview(), onDataChanged()]);
-    showToast(`Đã cập nhật kiểm duyệt phòng: ${status}`);
+    showToast(`Đã cập nhật kiểm duyệt phòng: ${approvalViLabel(status)}`);
+  };
+
+  const handleBulkApprovePending = async () => {
+    if (!data) return;
+    const pendingList = data.rooms.filter((r) => r.approvalStatus === 'PENDING');
+    if (pendingList.length === 0) return;
+    setBulkApproving(true);
+    try {
+      await Promise.all(pendingList.map((r) => updateRoomApproval(r.roomId, 'APPROVED')));
+      await Promise.all([loadOverview(), onDataChanged()]);
+      showToast(`Đã duyệt hiển thị hàng loạt ${pendingList.length} phòng đang chờ!`);
+    } finally {
+      setBulkApproving(false);
+    }
+  };
+
+  const handleExportAdminCsv = () => {
+    if (visibleRooms.length === 0) {
+      showToast('Không có dữ liệu phòng để xuất Excel');
+      return;
+    }
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const headers = ['Mã phòng', 'Tiêu đề', 'Chủ trọ', 'Khu vực', 'Giá thuê', 'Trạng thái', 'Kiểm duyệt', 'Lượt xem', 'Hỏi Zalo'];
+    const rows = visibleRooms.map((r) => [
+      r.roomCode,
+      r.title,
+      r.ownerName,
+      r.wardName,
+      r.monthlyPrice,
+      r.status === 'AVAILABLE' ? 'Còn trống' : 'Đã nhận cọc',
+      approvalViLabel(r.approvalStatus),
+      r.viewCount,
+      r.inquiryCount,
+    ]);
+    const csv = '\uFEFF' + [headers, ...rows].map((row) => row.map(esc).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Bao_cao_toan_san_Nexus_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`Đã xuất Excel toàn sàn (${visibleRooms.length} phòng)!`);
   };
 
   const handleToggleRoomAvailability = async (room: Room) => {
@@ -680,6 +750,26 @@ export function AdminSystemPage({
                   </button>
                   <button
                     type="button"
+                    onClick={handleExportAdminCsv}
+                    className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-slate-100 text-xs font-bold text-[#0F172A] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                    title="Xuất danh sách phòng hiện tại ra Excel (.csv)"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-[#16A34A]" />
+                    <span className="hidden sm:inline">Xuất Excel</span>
+                  </button>
+                  {data.stats.pendingRooms > 0 && (
+                    <button
+                      type="button"
+                      disabled={bulkApproving}
+                      onClick={handleBulkApprovePending}
+                      className="h-9 px-3 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>{bulkApproving ? 'Đang duyệt...' : `Duyệt hết (${data.stats.pendingRooms})`}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
                     onClick={() => {
                       setEditingRoom(null);
                       setRoomModalOpen(true);
@@ -753,7 +843,7 @@ export function AdminSystemPage({
 
             {/* Mobile Cards (< lg) */}
             <div className="lg:hidden divide-y divide-[#F1F5F9]">
-              {visibleRooms.map((room) => (
+              {pagedAdminRooms.map((room) => (
                 <div key={room.roomId} className="p-4 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -770,7 +860,7 @@ export function AdminSystemPage({
                               : 'bg-red-50 text-red-700 border border-red-200'
                           }`}
                         >
-                          {room.approvalStatus}
+                          {approvalViLabel(room.approvalStatus)}
                         </span>
                       </div>
                       <p className="mt-1 text-sm font-bold text-[#0F172A] line-clamp-1">{room.title}</p>
@@ -858,7 +948,7 @@ export function AdminSystemPage({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F1F5F9]">
-                  {visibleRooms.map((room) => (
+                  {pagedAdminRooms.map((room) => (
                     <tr key={room.roomId} className="hover:bg-[#F8FAFC]/80">
                       <td className="py-3 px-3 font-extrabold whitespace-nowrap">{room.roomCode}</td>
                       <td className="py-3 px-3 max-w-[260px]">
@@ -895,7 +985,7 @@ export function AdminSystemPage({
                                 : 'bg-red-50 text-red-700 border border-red-200'
                             }`}
                           >
-                            {room.approvalStatus}
+                            {approvalViLabel(room.approvalStatus)}
                           </span>
                         </div>
                       </td>
@@ -955,12 +1045,83 @@ export function AdminSystemPage({
                 </tbody>
               </table>
             </div>
+
+            {totalRoomPages > 1 && (
+              <div className="px-4 py-3 bg-[#F8FAFC] border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-[#64748B]">
+                  Trang <strong className="text-[#0F172A]">{safeRoomPage}/{totalRoomPages}</strong> • Tổng{' '}
+                  <strong className="text-[#0F172A]">{visibleRooms.length}</strong> phòng
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={safeRoomPage <= 1}
+                    onClick={() => setRoomPage((p) => Math.max(1, p - 1))}
+                    className="h-8 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-bold text-[#334155] disabled:opacity-40 cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>Trước</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={safeRoomPage >= totalRoomPages}
+                    onClick={() => setRoomPage((p) => Math.min(totalRoomPages, p + 1))}
+                    className="h-8 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-bold text-[#334155] disabled:opacity-40 cursor-pointer inline-flex items-center gap-1"
+                  >
+                    <span>Sau</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
         )}
 
         {/* TAB 2: USERS, ACCOUNTS & PASSWORDS */}
         {tab === 'users' && (
           <section className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
+            {/* Quick Landlord Operational Health Strip */}
+            <div className="p-4 bg-[#F8FAFC] border-b border-[#E2E8F0]">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B] mb-2.5">
+                Hiệu suất &amp; Uy tín từng Chủ trọ đang hoạt động
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {data.users
+                  .filter((u) => u.role === 'LANDLORD')
+                  .map((landlord) => (
+                    <button
+                      key={landlord.userId}
+                      type="button"
+                      onClick={() => {
+                        setTab('rooms');
+                        setAdminOwnerFilter(landlord.userId);
+                        setRoomPage(1);
+                      }}
+                      className="p-3 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#0F766E] text-left transition-colors cursor-pointer flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-[#0F172A] truncate">{landlord.fullName}</div>
+                        <div className="text-[11px] text-[#64748B] mt-0.5">
+                          {landlord.roomCount} phòng • {landlord.verifiedMatchCount ?? 0} xác nhận tốt
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          (landlord.openReportCount ?? 0) > 0 || (landlord.penaltyCount ?? 0) > 0
+                            ? 'bg-red-50 text-[#DC2626]'
+                            : 'bg-[#DCFCE7] text-[#15803D]'
+                        }`}
+                      >
+                        {(landlord.penaltyCount ?? 0) > 0
+                          ? `Phạt ${landlord.penaltyCount}`
+                          : (landlord.openReportCount ?? 0) > 0
+                          ? `${landlord.openReportCount} báo cáo`
+                          : 'Tốt'}
+                      </span>
+                    </button>
+                  ))}
+              </div>
+            </div>
             <div className="p-4 border-b border-[#E2E8F0] space-y-3">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1178,7 +1339,7 @@ export function AdminSystemPage({
                               : 'bg-sky-50 text-sky-700'
                           }`}
                         >
-                          {u.role}
+                          {roleViLabel(u.role)}
                         </span>
                         <span className="ml-2 text-xs font-semibold text-[#475569]">
                           {u.roomCount} phòng

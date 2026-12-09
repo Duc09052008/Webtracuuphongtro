@@ -162,6 +162,10 @@ export function LandlordDashboardPage({
   const [leadSearch, setLeadSearch] = useState('');
   const [leadStatusFilter, setLeadStatusFilter] = useState<'ALL' | LeadStatus>('ALL');
   const [togglingId, setTogglingId] = useState<number | null>(null);
+  const [bulkConfirming, setBulkConfirming] = useState(false);
+  const [inlinePriceRoomId, setInlinePriceRoomId] = useState<number | null>(null);
+  const [inlinePriceInput, setInlinePriceInput] = useState<string>('');
+  const [billStatusFilter, setBillStatusFilter] = useState<'ALL' | 'UNPAID' | 'PAID'>('ALL');
   const [toast, setToast] = useState<{ msg: string; undoRoom?: Room } | null>(null);
 
   // Settings (Zalo & Quick PIN) state + modal
@@ -612,6 +616,71 @@ export function LandlordDashboardPage({
     }
   };
 
+  const handleSaveInlinePrice = async (room: Room) => {
+    const nextPrice = Number(inlinePriceInput);
+    if (!Number.isFinite(nextPrice) || nextPrice < 800000 || nextPrice > 15000000) {
+      showToast('Giá thuê hợp lệ phải từ 800.000đ đến 15.000.000đ');
+      return;
+    }
+    setTogglingId(room.roomId);
+    try {
+      await updateLandlordRoom(room.roomId, {
+        roomCode: room.roomCode,
+        title: room.title,
+        address: room.address,
+        wardId: room.wardId,
+        primaryLandmarkId: room.primaryLandmarkId,
+        distanceMeters: room.distanceMeters,
+        secondaryDistanceText: room.secondaryDistanceText ?? '',
+        monthlyPrice: nextPrice,
+        electricityPrice: room.electricityPrice,
+        waterPrice: room.waterPrice,
+        waterBillingType: room.waterBillingType,
+        wifiFee: room.wifiFee,
+        garbageFee: room.garbageFee,
+        parkingFee: room.parkingFee,
+        showDetailedFees: room.showDetailedFees ?? true,
+        depositAmount: room.depositAmount,
+        noticeDays: room.noticeDays,
+        areaSqm: room.areaSqm,
+        status: room.status,
+        description: room.description,
+        zaloPhone: room.zaloPhone,
+        contactName: room.contactName,
+        amenityIds: room.amenities.map((a) => a.amenityId),
+      });
+      setInlinePriceRoomId(null);
+      await Promise.all([loadMyRooms(), onDataChanged()]);
+      showToast(`Đã cập nhật nhanh giá phòng ${room.roomCode}: ${formatMoney(nextPrice)}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể cập nhật giá');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const handleConfirmAllAvailableToday = async () => {
+    const availRooms = rooms.filter((r) => r.status === 'AVAILABLE');
+    if (availRooms.length === 0) {
+      showToast('Hiện không có phòng trống nào cần xác nhận lại');
+      return;
+    }
+    setBulkConfirming(true);
+    try {
+      await Promise.all(
+        availRooms.map((r) =>
+          toggleLandlordRoomStatus(r.roomId, 'AVAILABLE', 'Chủ trọ xác nhận đồng loạt phòng còn trống hôm nay')
+        )
+      );
+      await Promise.all([loadMyRooms(), onDataChanged()]);
+      showToast(`Đã xác nhận lại trạng thái Còn trống cho toàn bộ ${availRooms.length} phòng!`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể xác nhận đồng loạt');
+    } finally {
+      setBulkConfirming(false);
+    }
+  };
+
   const unpaidBillsCount = recentBills.filter((b) => !b.isPaid).length;
 
   const navItems: { key: SidebarSection; label: string; icon: typeof LayoutGrid; badge?: number }[] = [
@@ -710,6 +779,19 @@ export function LandlordDashboardPage({
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>Lọc nâng cao</span>
             </button>
+
+            {summary.availableRooms > 0 && (
+              <button
+                type="button"
+                disabled={bulkConfirming}
+                onClick={handleConfirmAllAvailableToday}
+                className="h-9 px-3 rounded-lg bg-[#ECFDF5] border border-[#86EFAC] hover:bg-[#DCFCE7] text-[#15803D] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
+                title="Cập nhật lại thời gian xác thực còn trống cho toàn bộ phòng trống hôm nay"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${bulkConfirming ? 'animate-spin' : ''}`} />
+                <span>{bulkConfirming ? 'Đang xác nhận...' : 'Xác nhận trống hôm nay'}</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -1049,12 +1131,61 @@ export function LandlordDashboardPage({
                         </p>
                       </td>
 
-                      {/* GIÁ THUÊ CƠ SỞ */}
+                      {/* GIÁ THUÊ CƠ SỞ (Có bấm sửa giá trực tiếp) */}
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="font-extrabold text-[#0F766E] text-sm">
-                          {formatMoney(room.monthlyPrice)}đ
-                        </div>
-                        <div className="text-[11px] text-[#94A3B8]">/tháng</div>
+                        {inlinePriceRoomId === room.roomId ? (
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              min={800000}
+                              max={15000000}
+                              step={50000}
+                              value={inlinePriceInput}
+                              onChange={(e) => setInlinePriceInput(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleSaveInlinePrice(room);
+                                } else if (e.key === 'Escape') {
+                                  setInlinePriceRoomId(null);
+                                }
+                              }}
+                              className="w-24 h-8 px-2 rounded-md border border-[#0F766E] text-xs font-bold outline-none"
+                              autoFocus
+                            />
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleSaveInlinePrice(room)}
+                              className="h-8 px-2 rounded-md bg-[#0F766E] text-white text-[11px] font-bold cursor-pointer"
+                            >
+                              Lưu
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setInlinePriceRoomId(null)}
+                              className="h-8 px-1.5 rounded-md border border-[#E2E8F0] text-[11px] text-[#64748B] cursor-pointer"
+                            >
+                              Hủy
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInlinePriceRoomId(room.roomId);
+                              setInlinePriceInput(String(room.monthlyPrice));
+                            }}
+                            className="group/price text-left cursor-pointer"
+                            title="Bấm để sửa nhanh giá thuê"
+                          >
+                            <div className="font-extrabold text-[#0F766E] text-sm inline-flex items-center gap-1 group-hover/price:underline">
+                              <span>{formatMoney(room.monthlyPrice)}</span>
+                              <Pencil className="w-3 h-3 opacity-0 group-hover/price:opacity-100 text-[#0F766E]" />
+                            </div>
+                            <div className="text-[11px] text-[#94A3B8]">/tháng</div>
+                          </button>
+                        )}
                       </td>
 
                       {/* TRẠNG THÁI (1-CHẠM) */}
@@ -1173,18 +1304,24 @@ export function LandlordDashboardPage({
   );
 
   const renderBillingWorkspace = () => {
-    const paidCount = recentBills.filter((b) => b.isPaid).length;
+    const paidBills = recentBills.filter((b) => b.isPaid);
+    const unpaidBills = recentBills.filter((b) => !b.isPaid);
+    const totalCollectedAmount = paidBills.reduce((sum, b) => sum + b.totalAmount, 0);
+    const totalPendingAmount = unpaidBills.reduce((sum, b) => sum + b.totalAmount, 0);
+    const filteredBills =
+      billStatusFilter === 'UNPAID' ? unpaidBills : billStatusFilter === 'PAID' ? paidBills : recentBills;
     const tenantRoomIds = new Set(tenants.map((t) => t.roomId));
     const bookedWithoutTenant = rooms.filter((r) => r.status === 'BOOKED' && !tenantRoomIds.has(r.roomId));
 
     return (
       <div className="space-y-5">
-        {/* KPI summary */}
+        {/* KPI summary with real Money totals */}
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#0F766E] p-5 flex items-center justify-between">
             <div>
               <p className="text-xs font-bold uppercase text-[#64748B]">Phòng đang có khách ở</p>
               <p className="mt-1 text-3xl font-extrabold text-[#0F172A]">{tenants.length}</p>
+              <p className="mt-1 text-[11px] text-[#64748B]">/{summary.totalRooms} tổng phòng quản lý</p>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-[#F0FDFA] text-[#0F766E] flex items-center justify-center">
               <Users className="w-6 h-6" />
@@ -1193,8 +1330,11 @@ export function LandlordDashboardPage({
 
           <div className="bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-amber-500 p-5 flex items-center justify-between">
             <div>
-              <p className="text-xs font-bold uppercase text-amber-700">Phiếu chờ thu tiền</p>
-              <p className="mt-1 text-3xl font-extrabold text-amber-600">{unpaidBillsCount}</p>
+              <p className="text-xs font-bold uppercase text-amber-700">Chờ thu ({unpaidBills.length} phiếu)</p>
+              <p className="mt-1 text-2xl sm:text-3xl font-extrabold text-amber-600">
+                {formatMoney(totalPendingAmount)}
+              </p>
+              <p className="mt-1 text-[11px] text-amber-700">Chưa đóng hoặc chờ xác nhận</p>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
               <Receipt className="w-6 h-6" />
@@ -1203,8 +1343,11 @@ export function LandlordDashboardPage({
 
           <div className="bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#16A34A] p-5 flex items-center justify-between">
             <div>
-              <p className="text-xs font-bold uppercase text-[#15803D]">Phiếu đã thu đủ</p>
-              <p className="mt-1 text-3xl font-extrabold text-[#16A34A]">{paidCount}</p>
+              <p className="text-xs font-bold uppercase text-[#15803D]">Đã thu ({paidBills.length} phiếu)</p>
+              <p className="mt-1 text-2xl sm:text-3xl font-extrabold text-[#16A34A]">
+                {formatMoney(totalCollectedAmount)}
+              </p>
+              <p className="mt-1 text-[11px] text-[#15803D]">Tổng tiền phòng &amp; điện nước đã thu</p>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center">
               <CheckCircle2 className="w-6 h-6" />
@@ -1329,16 +1472,41 @@ export function LandlordDashboardPage({
           )}
         </section>
 
-        {/* Monthly Bills History */}
+        {/* Monthly Bills History with Status Filter */}
         <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-4 shadow-2xs">
-          <h3 className="text-base font-extrabold text-[#0F172A]">
-            Lịch sử phiếu thu tiền trọ hàng tháng ({recentBills.length})
-          </h3>
-          {recentBills.length === 0 ? (
-            <p className="text-sm text-[#64748B]">Chưa có phiếu thu nào được tạo.</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-base font-extrabold text-[#0F172A]">
+              Lịch sử phiếu thu tiền trọ hàng tháng ({filteredBills.length})
+            </h3>
+            <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
+              {(
+                [
+                  { k: 'ALL', l: `Tất cả (${recentBills.length})` },
+                  { k: 'UNPAID', l: `Chờ thu (${unpaidBills.length})` },
+                  { k: 'PAID', l: `Đã thu (${paidBills.length})` },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.k}
+                  type="button"
+                  onClick={() => setBillStatusFilter(f.k)}
+                  className={`h-8 px-3 rounded-md text-xs font-bold cursor-pointer ${
+                    billStatusFilter === f.k
+                      ? 'bg-white text-[#0F172A] shadow-2xs border border-[#E2E8F0]'
+                      : 'text-[#64748B]'
+                  }`}
+                >
+                  {f.l}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredBills.length === 0 ? (
+            <p className="text-sm text-[#64748B]">Không có phiếu thu nào khớp trạng thái đang chọn.</p>
           ) : (
             <div className="divide-y divide-[#F1F5F9]">
-              {recentBills.map((bill) => {
+              {filteredBills.map((bill) => {
                 const room = rooms.find((r) => r.roomId === bill.roomId);
                 return (
                   <div key={bill.billId} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1588,13 +1756,38 @@ export function LandlordDashboardPage({
                     Hẹn xem phòng
                   </button>
                 )}
-                {inq.leadStatus !== 'DEPOSITED' && (
+                {inq.leadStatus !== 'DEPOSITED' ? (
                   <button
                     type="button"
                     onClick={() => handleUpdateLead(inq, 'DEPOSITED')}
                     className="h-9 px-3.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold cursor-pointer"
                   >
                     Xác nhận đã cọc &amp; Khóa phòng
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const rm = rooms.find((r) => r.roomId === inq.roomId);
+                      if (rm) {
+                        openTenantModal(rm, tenants.find((t) => t.roomId === rm.roomId) ?? {
+                          tenantLeaseId: 0,
+                          roomId: rm.roomId,
+                          roomCode: rm.roomCode,
+                          tenantName: inq.customerName || '',
+                          tenantPhone: inq.customerPhone || '',
+                          moveInDate: new Date().toISOString().slice(0, 10),
+                          depositPaid: rm.depositAmount,
+                          lastElecIndex: 1000,
+                          lastWaterIndex: 50,
+                          updatedAt: new Date().toISOString(),
+                        });
+                      }
+                    }}
+                    className="h-9 px-3 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <UserCheck className="w-3.5 h-3.5" />
+                    <span>Đưa vào Sổ Khách Ở</span>
                   </button>
                 )}
                 {inq.leadStatus !== 'CANCELLED' && inq.leadStatus !== 'DEPOSITED' && (
