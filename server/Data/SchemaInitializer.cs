@@ -113,8 +113,15 @@ public static class SchemaInitializer
             END
 
             UPDATE dbo.VisitorLogs
-            SET ClientIp = N'127.0.0.1 (Localhost)'
-            WHERE ClientIp = N'0.0.0.1';
+            SET UserId = NULL, ClientIp = NULL
+            WHERE UserId IS NOT NULL OR ClientIp IS NOT NULL;
+
+            UPDATE dbo.VisitorSessions
+            SET UserId = NULL, ClientIp = NULL
+            WHERE UserId IS NOT NULL OR ClientIp IS NOT NULL;
+
+            DELETE FROM dbo.VisitorLogs WHERE PageName = N'admin';
+            DELETE FROM dbo.VisitorSessions WHERE CurrentPage = N'admin';
             """);
 
         var existingCount = await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM dbo.RoomTenants");

@@ -689,76 +689,52 @@ public static class AdminEndpoints
 
             var summary = await db.QuerySingleAsync<VisitorAnalyticsSummaryDto>("""
                 SELECT
-                    (SELECT COUNT(*) FROM dbo.VisitorSessions WHERE IsClosed = 0 AND LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME())) AS OnlineNow,
-                    (SELECT COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) FROM dbo.VisitorSessions WHERE IsClosed = 0 AND LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME())) AS OnlineDevices,
-                    (SELECT COUNT(*) FROM dbo.VisitorSessions WHERE IsClosed = 0 AND IsTabVisible = 1 AND LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME())) AS ActiveViewingNow,
-                    (SELECT COUNT(*) FROM dbo.VisitorSessions WHERE IsClosed = 0 AND IsTabVisible = 0 AND LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME())) AS IdleHangingNow,
-                    (SELECT COUNT(*) FROM dbo.VisitorSessions vs LEFT JOIN dbo.Users u ON u.UserId = vs.UserId WHERE vs.IsClosed = 0 AND vs.LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME()) AND vs.CurrentPage <> N'admin' AND ISNULL(u.Role, N'GUEST') <> N'ADMIN') AS PublicOnlineNow,
-                    (SELECT COUNT(*) FROM dbo.VisitorLogs WHERE VisitedAt >= CAST(SYSDATETIME() AS DATE)) AS TodayVisits,
-                    (SELECT COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) FROM dbo.VisitorLogs WHERE VisitedAt >= CAST(SYSDATETIME() AS DATE)) AS TodayUniqueSessions,
-                    (SELECT COUNT(*) FROM dbo.VisitorLogs WHERE VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())) AS RangeVisits,
-                    (SELECT COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) FROM dbo.VisitorLogs WHERE VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())) AS RangeUniqueSessions,
-                    (SELECT COUNT(*) FROM dbo.VisitorLogs) AS TotalAllTimeVisits
+                    (SELECT COUNT(*) FROM dbo.VisitorSessions WHERE IsClosed = 0 AND DeviceType <> N'Bot' AND LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME())) AS OnlineNow,
+                    (SELECT COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) FROM dbo.VisitorSessions WHERE IsClosed = 0 AND DeviceType <> N'Bot' AND LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME())) AS OnlineDevices,
+                    (SELECT COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) FROM dbo.VisitorSessions WHERE IsClosed = 0 AND DeviceType <> N'Bot' AND IsTabVisible = 1 AND LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME())) AS ActiveViewingNow,
+                    (SELECT COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) FROM dbo.VisitorSessions WHERE IsClosed = 0 AND DeviceType <> N'Bot' AND IsTabVisible = 0 AND LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME())) AS IdleHangingNow,
+                    (SELECT COUNT(*) FROM dbo.VisitorLogs WHERE DeviceType <> N'Bot' AND PageName <> N'admin' AND VisitedAt >= CAST(SYSDATETIME() AS DATE)) AS TodayVisits,
+                    (SELECT COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) FROM dbo.VisitorLogs WHERE DeviceType <> N'Bot' AND PageName <> N'admin' AND VisitedAt >= CAST(SYSDATETIME() AS DATE)) AS TodayUniqueSessions,
+                    (SELECT COUNT(*) FROM dbo.VisitorLogs WHERE DeviceType <> N'Bot' AND PageName <> N'admin' AND VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())) AS RangeVisits,
+                    (SELECT COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) FROM dbo.VisitorLogs WHERE DeviceType <> N'Bot' AND PageName <> N'admin' AND VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())) AS RangeUniqueSessions,
+                    (SELECT COUNT(*) FROM dbo.VisitorLogs WHERE DeviceType <> N'Bot' AND PageName <> N'admin') AS TotalAllTimeVisits,
+                    (SELECT COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) FROM dbo.VisitorLogs WHERE DeviceType <> N'Bot' AND PageName <> N'admin') AS TotalUniqueDevicesAllTime,
+                    (SELECT COUNT(*) FROM dbo.VisitorLogs WHERE DeviceType = N'Bot' AND VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())) AS BotHitsRange
                 """,
                 new { HoursBack = hoursBack });
 
             var onlineByDevice = (await db.QueryAsync<AnalyticsCountDto>("""
-                SELECT DeviceType AS Name, COUNT(*) AS Count
+                SELECT DeviceType AS Name, COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) AS Count
                 FROM dbo.VisitorSessions
-                WHERE IsClosed = 0 AND LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME())
+                WHERE IsClosed = 0 AND DeviceType <> N'Bot' AND LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME())
                 GROUP BY DeviceType
-                ORDER BY COUNT(*) DESC
-                """)).ToList();
-
-            var activeSessions = (await db.QueryAsync<ActiveVisitorSessionDto>("""
-                SELECT TOP 30
-                    vs.SessionId,
-                    ISNULL(vs.DeviceId, vs.SessionId) AS DeviceId,
-                    vs.DeviceType,
-                    vs.OsName,
-                    vs.BrowserName,
-                    vs.ScreenResolution,
-                    vs.ClientIp,
-                    vs.CurrentPage,
-                    vs.CurrentPath,
-                    vs.CurrentRoomCode,
-                    vs.IsTabVisible,
-                    vs.PageViews,
-                    vs.FirstSeenAt,
-                    vs.LastSeenAt,
-                    DATEDIFF(SECOND, vs.FirstSeenAt, vs.LastSeenAt) AS DurationSeconds,
-                    u.FullName AS UserName,
-                    u.Role AS UserRole
-                FROM dbo.VisitorSessions vs
-                LEFT JOIN dbo.Users u ON u.UserId = vs.UserId
-                WHERE vs.IsClosed = 0 AND vs.LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME())
-                ORDER BY vs.IsTabVisible DESC, vs.LastSeenAt DESC
+                ORDER BY COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) DESC
                 """)).ToList();
 
             var byDevice = (await db.QueryAsync<AnalyticsBreakdownDto>("""
                 SELECT DeviceType AS Name, COUNT(*) AS Visits, COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) AS UniqueSessions
                 FROM dbo.VisitorLogs
-                WHERE VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())
+                WHERE DeviceType <> N'Bot' AND PageName <> N'admin' AND VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())
                 GROUP BY DeviceType
-                ORDER BY COUNT(*) DESC
+                ORDER BY COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) DESC, COUNT(*) DESC
                 """,
                 new { HoursBack = hoursBack })).ToList();
 
             var byOs = (await db.QueryAsync<AnalyticsBreakdownDto>("""
                 SELECT OsName AS Name, COUNT(*) AS Visits, COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) AS UniqueSessions
                 FROM dbo.VisitorLogs
-                WHERE VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())
+                WHERE DeviceType <> N'Bot' AND PageName <> N'admin' AND VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())
                 GROUP BY OsName
-                ORDER BY COUNT(*) DESC
+                ORDER BY COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) DESC, COUNT(*) DESC
                 """,
                 new { HoursBack = hoursBack })).ToList();
 
             var byBrowser = (await db.QueryAsync<AnalyticsBreakdownDto>("""
                 SELECT BrowserName AS Name, COUNT(*) AS Visits, COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) AS UniqueSessions
                 FROM dbo.VisitorLogs
-                WHERE VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())
+                WHERE DeviceType <> N'Bot' AND PageName <> N'admin' AND VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())
                 GROUP BY BrowserName
-                ORDER BY COUNT(*) DESC
+                ORDER BY COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) DESC, COUNT(*) DESC
                 """,
                 new { HoursBack = hoursBack })).ToList();
 
@@ -769,8 +745,7 @@ public static class AdminEndpoints
                     COUNT(*) AS Visits,
                     COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) AS UniqueSessions
                 FROM dbo.VisitorLogs
-                WHERE VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())
-                  AND PageName <> N'admin'
+                WHERE DeviceType <> N'Bot' AND PageName <> N'admin' AND VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())
                 GROUP BY PageName, ISNULL(RoomCode, N'')
                 ORDER BY COUNT(*) DESC
                 """,
@@ -782,7 +757,7 @@ public static class AdminEndpoints
                     COUNT(*) AS Visits,
                     COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) AS UniqueSessions
                 FROM dbo.VisitorLogs
-                WHERE VisitedAt >= DATEADD(HOUR, -24, SYSDATETIME())
+                WHERE DeviceType <> N'Bot' AND PageName <> N'admin' AND VisitedAt >= DATEADD(HOUR, -24, SYSDATETIME())
                 GROUP BY
                     DATEPART(YEAR, VisitedAt),
                     DATEPART(MONTH, VisitedAt),
@@ -795,41 +770,17 @@ public static class AdminEndpoints
                     DATEPART(HOUR, VisitedAt) ASC
                 """)).ToList();
 
-            var recentVisits = (await db.QueryAsync<VisitorLogItemDto>("""
-                SELECT TOP 25
-                    v.VisitId,
-                    v.SessionId,
-                    v.DeviceId,
-                    v.PageName,
-                    v.PagePath,
-                    v.RoomCode,
-                    v.DeviceType,
-                    v.OsName,
-                    v.BrowserName,
-                    v.ScreenResolution,
-                    v.ClientIp,
-                    v.Referrer,
-                    v.VisitedAt,
-                    u.FullName AS UserName,
-                    u.Role AS UserRole
-                FROM dbo.VisitorLogs v
-                LEFT JOIN dbo.Users u ON u.UserId = v.UserId
-                ORDER BY v.VisitedAt DESC, v.VisitId DESC
-                """)).ToList();
-
             return Results.Ok(new
             {
                 range = normalizedRange,
                 generatedAt = DateTime.Now,
                 summary,
                 onlineByDevice,
-                activeSessions,
                 byDevice,
                 byOs,
                 byBrowser,
                 topPages,
-                hourlyTrend,
-                recentVisits
+                hourlyTrend
             });
         });
     }

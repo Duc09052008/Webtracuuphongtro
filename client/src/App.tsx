@@ -146,8 +146,9 @@ export function App() {
   const lastActivityRef = useRef<number>(Date.now());
   const wasActiveRef = useRef<boolean>(true);
 
-  // Track real-time page visits & device telemetry into SQL Server
+  // Track real-time anonymous public traffic & device telemetry (skip admin panel)
   useEffect(() => {
+    if (route.name === 'admin') return;
     lastActivityRef.current = Date.now();
     wasActiveRef.current = true;
     const { pageName, pagePath, roomCode } = resolveRouteMeta(route);
@@ -160,8 +161,9 @@ export function App() {
     void trackVisitorPage(pageName, pagePath, roomCode);
   }, [route]);
 
-  // Keep live heartbeat for active & idle ("treo tab" / AFK > 45s) devices every 15s + visibility/close events
+  // Keep live anonymous heartbeat for public pages (every 20s + visibility/close)
   useEffect(() => {
+    if (route.name === 'admin') return;
     const computeActive = () => {
       if (typeof document === 'undefined') return true;
       return document.visibilityState !== 'hidden' && Date.now() - lastActivityRef.current < 45_000;
@@ -190,7 +192,7 @@ export function App() {
     const onVisibility = () => pulse(false);
     const onPageHide = () => pulse(true);
 
-    const interval = window.setInterval(() => pulse(false), 15_000);
+    const interval = window.setInterval(() => pulse(false), 20_000);
     window.addEventListener('pointerdown', onDirectActivity, { passive: true });
     window.addEventListener('keydown', onDirectActivity, { passive: true });
     window.addEventListener('scroll', onPointerMove, { passive: true });

@@ -755,7 +755,7 @@ export function AdminSystemPage({
             { id: 'rooms', label: `Kiểm duyệt & Phòng · ${data.rooms.length}`, icon: ShieldAlert },
             { id: 'users', label: `Chủ trọ, Khách & MK · ${data.users.length}`, icon: Users },
             { id: 'reports', label: `Báo cáo sai tin · ${data.stats.openReports} mở`, icon: Flag },
-            { id: 'traffic', label: 'Lưu lượng & Thiết bị' + (analytics ? ` · ${analytics.summary.onlineNow} online` : ''), icon: Activity },
+            { id: 'traffic', label: 'Lưu lượng & Thiết bị' + (analytics ? ` · ${analytics.summary.onlineDevices ?? analytics.summary.onlineNow} thiết bị` : ''), icon: Activity },
             { id: 'logs', label: 'Trang chủ, Khu vực & Nhật ký', icon: BarChart3 },
           ].map((item) => {
             const Icon = item.icon;
@@ -1638,9 +1638,8 @@ export function AdminSystemPage({
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] text-xs font-bold">
                       <span className="w-2 h-2 rounded-full bg-[#15803D]" />
                       <span>
-                        Trực tuyến: {analytics?.summary.onlineDevices ?? analytics?.summary.onlineNow ?? 0} thiết bị /{' '}
-                        {analytics?.summary.onlineNow ?? 0} tab ({analytics?.summary.activeViewingNow ?? 0} đang tương tác ·{' '}
-                        {analytics?.summary.idleHangingNow ?? 0} đang treo)
+                        Đang truy cập web: {analytics?.summary.onlineDevices ?? 0} thiết bị (
+                        {analytics?.summary.activeViewingNow ?? 0} đang xem · {analytics?.summary.idleHangingNow ?? 0} đang treo tab)
                       </span>
                     </span>
                     <span
@@ -1659,10 +1658,10 @@ export function AdminSystemPage({
                     </span>
                   </div>
                   <h2 className="mt-2 text-base font-extrabold text-[#0F172A]">
-                    Thống kê lượt truy cập &amp; thiết bị đang mở web theo thời gian thực
+                    Thống kê thiết bị &amp; lưu lượng truy cập công khai (Ẩn danh)
                   </h2>
                   <p className="text-xs text-[#475569] max-w-[65ch]">
-                    Dữ liệu thiết bị đang mở/đang treo tab (Mobile/Desktop), hệ điều hành, trình duyệt (Zalo/Chrome/Safari) và phòng được xem lưu trong SQL Server (VisitorSessions &amp; VisitorLogs).
+                    Chỉ thống kê số lượng thiết bị người thật đang truy cập trang web (Mobile / Desktop / Hệ điều hành / Trình duyệt), đã loại bỏ bot &amp; lượt thao tác Admin; hoàn toàn không lưu họ tên, tài khoản hay địa chỉ IP cá nhân.
                   </p>
                 </div>
 
@@ -1742,22 +1741,23 @@ export function AdminSystemPage({
               return (
                 <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
-                    <div className="text-xs font-bold text-[#475569]">Thiết bị / Tab đang mở</div>
+                    <div className="text-xs font-bold text-[#475569]">Thiết bị đang mở web</div>
                     <div className="mt-1.5 text-2xl font-extrabold text-[#15803D]">
-                      {s?.onlineDevices ?? s?.onlineNow ?? 0} máy · {s?.onlineNow ?? 0} tab
+                      {s?.onlineDevices ?? 0} thiết bị
                     </div>
                     <div className="mt-1 text-xs text-[#475569]">
-                      {s?.activeViewingNow ?? 0} đang tương tác · {s?.idleHangingNow ?? 0} đang treo ·{' '}
-                      {s?.publicOnlineNow ?? 0} khách/chủ trọ
+                      {analytics?.onlineByDevice.length
+                        ? analytics.onlineByDevice.map((d) => `${d.name}: ${d.count}`).join(' · ')
+                        : `${s?.activeViewingNow ?? 0} đang xem · ${s?.idleHangingNow ?? 0} treo tab`}
                     </div>
                   </div>
                   <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
-                    <div className="text-xs font-bold text-[#475569]">Lượt xem hôm nay</div>
+                    <div className="text-xs font-bold text-[#475569]">Thiết bị truy cập hôm nay</div>
                     <div className="mt-1.5 text-2xl font-extrabold text-[#0F766E]">
-                      {s?.todayVisits ?? 0} lượt
+                      {s?.todayUniqueSessions ?? 0} thiết bị
                     </div>
                     <div className="mt-1 text-xs text-[#475569]">
-                      {s?.todayUniqueSessions ?? 0} thiết bị / phiên riêng
+                      {s?.todayVisits ?? 0} lượt xem trang công khai
                     </div>
                   </div>
                   <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
@@ -1765,19 +1765,19 @@ export function AdminSystemPage({
                       Trong kỳ ({analyticsRange === '24h' ? '24h' : analyticsRange === '7d' ? '7 ngày' : '30 ngày'})
                     </div>
                     <div className="mt-1.5 text-2xl font-extrabold text-[#0F172A]">
-                      {s?.rangeVisits ?? 0} lượt
+                      {s?.rangeUniqueSessions ?? 0} thiết bị
                     </div>
                     <div className="mt-1 text-xs text-[#475569]">
-                      Tổng tích lũy: {s?.totalAllTimeVisits ?? 0} lượt
+                      {s?.rangeVisits ?? 0} lượt xem ({s?.botHitsRange ?? 0} bot đã lọc)
                     </div>
                   </div>
                   <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
-                    <div className="text-xs font-bold text-[#475569]">Tỉ lệ dùng Điện thoại</div>
+                    <div className="text-xs font-bold text-[#475569]">Tổng tích lũy (Người thật)</div>
                     <div className="mt-1.5 text-2xl font-extrabold text-[#0068FF]">
-                      {mobilePct}%
+                      {s?.totalUniqueDevicesAllTime ?? s?.rangeUniqueSessions ?? 0} thiết bị
                     </div>
                     <div className="mt-1 text-xs text-[#475569]">
-                      {mobileVisits} / {totalRangeVisits} lượt truy cập
+                      {s?.totalAllTimeVisits ?? 0} lượt xem · {mobilePct}% qua Mobile
                     </div>
                   </div>
                 </section>
@@ -1825,7 +1825,7 @@ export function AdminSystemPage({
                                   <span>{item.name}</span>
                                 </span>
                                 <span className="text-[#475569] font-semibold">
-                                  {item.visits} lượt ({pct}%)
+                                  {item.uniqueSessions} thiết bị · {item.visits} lượt ({pct}%)
                                 </span>
                               </div>
                               <div className="h-2 rounded-full bg-[#F1F5F9] overflow-hidden">
@@ -1893,163 +1893,6 @@ export function AdminSystemPage({
               </div>
             </section>
 
-            {/* Active & Idle ("Treo tab") Devices Live Table */}
-            <section className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
-              <div className="p-4 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-extrabold text-[#0F172A]">
-                  Tab &amp; Thiết bị đang kết nối · {analytics?.activeSessions?.length ?? 0} tab (Heartbeat 15s)
-                </h3>
-                <span className="text-xs text-[#475569]">
-                  Phân biệt tab đang tương tác và tab đang để nền / treo không thao tác &gt; 45s
-                </span>
-              </div>
-              <div className="h-px bg-[#E2E8F0]" />
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-[#F8FAFC] text-xs font-bold text-[#475569]">
-                      <th className="py-3 px-4">Trạng thái</th>
-                      <th className="py-3 px-4">Thiết bị / Hệ điều hành</th>
-                      <th className="py-3 px-4">Trang đang mở</th>
-                      <th className="py-3 px-4">Thời lượng giữ tab</th>
-                      <th className="py-3 px-4">IP / Mã tab &amp; máy</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F1F5F9] text-xs">
-                    {(!analytics?.activeSessions || analytics.activeSessions.length === 0) ? (
-                      <tr>
-                        <td colSpan={5} className="py-6 text-center text-[#475569]">
-                          Hiện chưa có tab nào giữ kết nối trong 90 giây qua.
-                        </td>
-                      </tr>
-                    ) : (
-                      analytics.activeSessions.map((sess) => {
-                        const totalSec = Math.max(0, Number(sess.durationSeconds || 0));
-                        const mins = Math.floor(totalSec / 60);
-                        const secs = totalSec % 60;
-                        const durLabel = mins > 0 ? `${mins}p ${secs}s` : `${secs}s`;
-                        const sid = (sess.sessionId || '').slice(0, 14);
-                        const did = (sess.deviceId || '').slice(0, 12);
-                        return (
-                          <tr key={sess.sessionId} className="hover:bg-[#F8FAFC]">
-                            <td className="py-3 px-4 whitespace-nowrap">
-                              <span
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${
-                                  sess.isTabVisible
-                                    ? 'bg-[#DCFCE7] text-[#15803D]'
-                                    : 'bg-amber-100 text-amber-800'
-                                }`}
-                              >
-                                <span
-                                  className={`w-1.5 h-1.5 rounded-full ${
-                                    sess.isTabVisible ? 'bg-[#15803D]' : 'bg-amber-600'
-                                  }`}
-                                />
-                                <span>{sess.isTabVisible ? 'Đang tương tác' : 'Đang treo / nền'}</span>
-                              </span>
-                            </td>
-                            <td className="py-3 px-4 whitespace-nowrap">
-                              <span className="font-bold text-[#0F172A]">{sess.deviceType}</span>
-                              <span className="ml-1.5 text-[#475569]">
-                                · {sess.osName} · {sess.browserName}
-                              </span>
-                            </td>
-                            <td className="py-3 px-4 text-[#0F172A] font-semibold">
-                              <span>{pageDisplayName(sess.currentPage, sess.currentRoomCode)}</span>
-                              {sess.userName && (
-                                <span className="ml-2 px-2 py-0.5 rounded-full bg-[#F0FDFA] text-[#0F766E] text-xs font-bold">
-                                  {sess.userName} ({sess.userRole === 'ADMIN' ? 'Admin' : sess.userRole === 'LANDLORD' ? 'Chủ trọ' : 'Khách'})
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-3 px-4 whitespace-nowrap text-[#334155]">
-                              <span className="font-bold">{durLabel}</span>
-                              <span className="ml-1.5 text-[#475569]">({sess.pageViews ?? 1} trang)</span>
-                            </td>
-                            <td className="py-3 px-4 whitespace-nowrap text-[#475569]">
-                              <div>{sess.clientIp || 'Ẩn danh'}</div>
-                              <div className="text-xs text-[#64748B]">
-                                {sid}{did && did !== sid ? ` · ${did}` : ''}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            {/* Real-time Recent Visits Log Table */}
-            <section className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
-              <div className="p-4 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-extrabold text-[#0F172A]">
-                  Nhật ký thiết bị truy cập gần nhất · {analytics?.recentVisits.length ?? 0} lượt
-                </h3>
-                <span className="text-xs text-[#475569]">
-                  Ghi nhận trực tiếp khi khách mở trang trên điện thoại / máy tính
-                </span>
-              </div>
-              <div className="h-px bg-[#E2E8F0]" />
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-[#F8FAFC] text-xs font-bold text-[#475569]">
-                      <th className="py-3 px-4">Thời gian</th>
-                      <th className="py-3 px-4">Thiết bị / Hệ điều hành</th>
-                      <th className="py-3 px-4">Trình duyệt &amp; Màn hình</th>
-                      <th className="py-3 px-4">Trang đang xem</th>
-                      <th className="py-3 px-4">Phiên / IP</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#F1F5F9] text-xs">
-                    {(!analytics || analytics.recentVisits.length === 0) ? (
-                      <tr>
-                        <td colSpan={5} className="py-8 text-center text-[#475569]">
-                          Chưa có bản ghi truy cập nào. Mở trang chủ hoặc trang phòng trọ để hệ thống ghi log tự động.
-                        </td>
-                      </tr>
-                    ) : (
-                      analytics.recentVisits.map((v) => (
-                        <tr key={v.visitId} className="hover:bg-[#F8FAFC]">
-                          <td className="py-3 px-4 whitespace-nowrap text-[#0F172A] font-semibold">
-                            {formatRelativeTime(v.visitedAt)}
-                          </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            <span className="inline-flex items-center gap-1.5 font-bold text-[#0F172A]">
-                              {v.deviceType === 'Mobile' && <Smartphone className="w-3.5 h-3.5 text-[#0F766E]" />}
-                              {v.deviceType === 'Tablet' && <Tablet className="w-3.5 h-3.5 text-[#0F766E]" />}
-                              {v.deviceType === 'Desktop' && <Monitor className="w-3.5 h-3.5 text-[#0F766E]" />}
-                              <span>{v.deviceType}</span>
-                            </span>
-                            <span className="ml-1.5 text-[#475569]">· {v.osName}</span>
-                          </td>
-                          <td className="py-3 px-4 whitespace-nowrap text-[#334155]">
-                            <span className="font-semibold">{v.browserName}</span>
-                            {v.screenResolution && (
-                              <span className="ml-1.5 text-[#475569]">({v.screenResolution})</span>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 text-[#0F172A] font-semibold">
-                            <span>{pageDisplayName(v.pageName, v.roomCode)}</span>
-                            {v.userName && (
-                              <span className="ml-2 px-2 py-0.5 rounded-full bg-[#F0FDFA] text-[#0F766E] text-xs font-bold">
-                                {v.userName}
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-3 px-4 whitespace-nowrap text-[#475569]">
-                            <div>{v.clientIp || 'Ẩn danh'}</div>
-                            <div className="text-xs text-[#64748B]">{(v.sessionId || '').slice(0, 14)}</div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
           </div>
         )}
 

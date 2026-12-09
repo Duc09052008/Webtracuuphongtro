@@ -512,10 +512,16 @@ public static class PublicEndpoints
         app.MapPost("/api/analytics/visit", async (
             HttpContext ctx,
             IDbConnection db,
-            SecurityService security,
             TrackVisitRequest req) =>
         {
-            var (deviceType, osName, browserName, rawIp, ua) = ParseTelemetry(ctx);
+            var pageName = ClipText(req.PageName, 40);
+            if (string.IsNullOrEmpty(pageName)) pageName = "landing";
+            if (string.Equals(pageName, "admin", StringComparison.OrdinalIgnoreCase))
+            {
+                return Results.Ok(new { recorded = false, deviceType = "Skipped", osName = "", browserName = "" });
+            }
+
+            var (deviceType, osName, browserName, _, _) = ParseTelemetry(ctx);
             var sessionId = ClipText(req.SessionId, 64);
             if (string.IsNullOrEmpty(sessionId))
             {
@@ -524,8 +530,6 @@ public static class PublicEndpoints
             var deviceId = ClipText(req.DeviceId, 64);
             if (string.IsNullOrEmpty(deviceId)) deviceId = sessionId;
 
-            var pageName = ClipText(req.PageName, 40);
-            if (string.IsNullOrEmpty(pageName)) pageName = "landing";
             var pagePath = ClipText(req.PagePath, 180);
             if (string.IsNullOrEmpty(pagePath)) pagePath = "/";
             var roomCode = string.IsNullOrWhiteSpace(req.RoomCode) ? null : ClipText(req.RoomCode, 24);
@@ -534,8 +538,6 @@ public static class PublicEndpoints
                 : null;
             var referrer = string.IsNullOrWhiteSpace(req.Referrer) ? null : ClipText(req.Referrer, 240);
 
-            var tokenUser = await security.ResolveLiveUserAsync(ctx, db);
-
             await db.ExecuteAsync("""
                 INSERT INTO dbo.VisitorLogs (
                     SessionId, DeviceId, PageName, PagePath, RoomCode, DeviceType, OsName, BrowserName,
@@ -543,7 +545,7 @@ public static class PublicEndpoints
                 )
                 VALUES (
                     @SessionId, @DeviceId, @PageName, @PagePath, @RoomCode, @DeviceType, @OsName, @BrowserName,
-                    @ScreenResolution, @ClientIp, @UserAgent, @Referrer, @UserId
+                    @ScreenResolution, NULL, NULL, @Referrer, NULL
                 );
 
                 IF EXISTS (SELECT 1 FROM dbo.VisitorSessions WHERE SessionId = @SessionId)
@@ -554,14 +556,14 @@ public static class PublicEndpoints
                         OsName = @OsName,
                         BrowserName = @BrowserName,
                         ScreenResolution = COALESCE(@ScreenResolution, ScreenResolution),
-                        ClientIp = @ClientIp,
+                        ClientIp = NULL,
                         CurrentPage = @PageName,
                         CurrentPath = @PagePath,
                         CurrentRoomCode = @RoomCode,
                         IsTabVisible = 1,
                         IsClosed = 0,
                         PageViews = PageViews + 1,
-                        UserId = COALESCE(@UserId, UserId),
+                        UserId = NULL,
                         LastSeenAt = SYSDATETIME()
                     WHERE SessionId = @SessionId;
                 END
@@ -572,8 +574,8 @@ public static class PublicEndpoints
                         CurrentPage, CurrentPath, CurrentRoomCode, IsTabVisible, IsClosed, PageViews, UserId
                     )
                     VALUES (
-                        @SessionId, @DeviceId, @DeviceType, @OsName, @BrowserName, @ScreenResolution, @ClientIp,
-                        @PageName, @PagePath, @RoomCode, 1, 0, 1, @UserId
+                        @SessionId, @DeviceId, @DeviceType, @OsName, @BrowserName, @ScreenResolution, NULL,
+                        @PageName, @PagePath, @RoomCode, 1, 0, 1, NULL
                     );
                 END
                 """,
@@ -588,10 +590,7 @@ public static class PublicEndpoints
                     OsName = osName,
                     BrowserName = browserName,
                     ScreenResolution = screenRes,
-                    ClientIp = ClipText(rawIp, 64),
-                    UserAgent = ClipText(ua, 400),
-                    Referrer = referrer,
-                    UserId = tokenUser?.UserId
+                    Referrer = referrer
                 });
 
             return Results.Ok(new { recorded = true, deviceType, osName, browserName });
@@ -600,9 +599,15 @@ public static class PublicEndpoints
         app.MapPost("/api/analytics/heartbeat", async (
             HttpContext ctx,
             IDbConnection db,
-            SecurityService security,
             HeartbeatRequest req) =>
         {
+            var pageName = ClipText(req.PageName, 40);
+            if (string.IsNullOrEmpty(pageName)) pageName = "landing";
+            if (string.Equals(pageName, "admin", StringComparison.OrdinalIgnoreCase))
+            {
+                return Results.Ok(new { alive = false, isVisible = false });
+            }
+
             var sessionId = ClipText(req.SessionId, 64);
             if (string.IsNullOrEmpty(sessionId))
             {
@@ -611,16 +616,13 @@ public static class PublicEndpoints
             var deviceId = ClipText(req.DeviceId, 64);
             if (string.IsNullOrEmpty(deviceId)) deviceId = sessionId;
 
-            var (deviceType, osName, browserName, rawIp, _) = ParseTelemetry(ctx);
-            var pageName = ClipText(req.PageName, 40);
-            if (string.IsNullOrEmpty(pageName)) pageName = "landing";
+            var (deviceType, osName, browserName, _, _) = ParseTelemetry(ctx);
             var pagePath = ClipText(req.PagePath, 180);
             if (string.IsNullOrEmpty(pagePath)) pagePath = "/";
             var roomCode = string.IsNullOrWhiteSpace(req.RoomCode) ? null : ClipText(req.RoomCode, 24);
             var screenRes = (req.ScreenWidth > 0 && req.ScreenHeight > 0)
                 ? ClipText($"{req.ScreenWidth}x{req.ScreenHeight}", 24)
                 : null;
-            var tokenUser = await security.ResolveLiveUserAsync(ctx, db);
 
             await db.ExecuteAsync("""
                 IF EXISTS (SELECT 1 FROM dbo.VisitorSessions WHERE SessionId = @SessionId)
@@ -631,13 +633,13 @@ public static class PublicEndpoints
                         OsName = @OsName,
                         BrowserName = @BrowserName,
                         ScreenResolution = COALESCE(@ScreenResolution, ScreenResolution),
-                        ClientIp = @ClientIp,
+                        ClientIp = NULL,
                         CurrentPage = @PageName,
                         CurrentPath = @PagePath,
                         CurrentRoomCode = @RoomCode,
                         IsTabVisible = @IsVisible,
                         IsClosed = @IsClosing,
-                        UserId = COALESCE(@UserId, UserId),
+                        UserId = NULL,
                         LastSeenAt = SYSDATETIME()
                     WHERE SessionId = @SessionId;
                 END
@@ -648,8 +650,8 @@ public static class PublicEndpoints
                         CurrentPage, CurrentPath, CurrentRoomCode, IsTabVisible, IsClosed, PageViews, UserId
                     )
                     VALUES (
-                        @SessionId, @DeviceId, @DeviceType, @OsName, @BrowserName, @ScreenResolution, @ClientIp,
-                        @PageName, @PagePath, @RoomCode, @IsVisible, @IsClosing, 1, @UserId
+                        @SessionId, @DeviceId, @DeviceType, @OsName, @BrowserName, @ScreenResolution, NULL,
+                        @PageName, @PagePath, @RoomCode, @IsVisible, @IsClosing, 1, NULL
                     );
                 END
                 """,
@@ -661,13 +663,11 @@ public static class PublicEndpoints
                     OsName = osName,
                     BrowserName = browserName,
                     ScreenResolution = screenRes,
-                    ClientIp = ClipText(rawIp, 64),
                     PageName = pageName,
                     PagePath = pagePath,
                     RoomCode = roomCode,
                     req.IsVisible,
-                    req.IsClosing,
-                    UserId = tokenUser?.UserId
+                    req.IsClosing
                 });
 
             return Results.Ok(new { alive = !req.IsClosing, isVisible = req.IsVisible });

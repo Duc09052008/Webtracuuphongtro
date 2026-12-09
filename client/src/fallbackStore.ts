@@ -2190,21 +2190,15 @@ export const staticApi = {
         onlineDevices: liveSessions.length,
         activeViewingNow: liveSessions.filter((s) => s.isTabVisible).length,
         idleHangingNow: liveSessions.filter((s) => !s.isTabVisible).length,
-        publicOnlineNow: liveSessions.filter((s) => s.currentPage !== 'admin' && s.userRole !== 'ADMIN').length,
         todayVisits: todayLogs.length,
         todayUniqueSessions: uniq(todayLogs),
         rangeVisits: rangeLogs.length,
         rangeUniqueSessions: uniq(rangeLogs),
         totalAllTimeVisits: logs.length,
+        totalUniqueDevicesAllTime: uniq(logs),
+        botHitsRange: 0,
       },
       onlineByDevice: Array.from(onlineMap.entries()).map(([name, count]) => ({ name, count })),
-      activeSessions: liveSessions.slice(0, 30).map((s) => ({
-        ...s,
-        durationSeconds: Math.max(
-          0,
-          Math.round((new Date(s.lastSeenAt).getTime() - new Date(s.firstSeenAt).getTime()) / 1000)
-        ),
-      })),
       byDevice: groupBy(rangeLogs, (l) => l.deviceType),
       byOs: groupBy(rangeLogs, (l) => l.osName),
       byBrowser: groupBy(rangeLogs, (l) => l.browserName),
@@ -2214,7 +2208,6 @@ export const staticApi = {
         visits: list.length,
         uniqueSessions: uniq(list),
       })),
-      recentVisits: logs.slice(0, 25),
     };
   },
 };

@@ -68,19 +68,13 @@ INNER JOIN dbo.Rooms r ON r.RoomId = zi.RoomId
 ORDER BY zi.CreatedAt DESC;
 GO
 
--- 5. Thong ke thiet bi dang truy cap & dang treo tab thoi gian thuc
-SELECT TOP 15
-    SessionId,
-    DeviceType AS ThietBi,
-    OsName AS HeDieuHanh,
-    BrowserName AS TrinhDuyet,
-    CurrentPage AS TrangDangXem,
-    CurrentRoomCode AS MaPhong,
-    CASE WHEN IsTabVisible = 1 THEN N'Dang xem' ELSE N'Dang treo tab' END AS TrangThaiTab,
-    PageViews AS SoLuotChuyenTrang,
-    ClientIp,
-    LastSeenAt
-FROM dbo.VisitorSessions
-WHERE IsClosed = 0
-ORDER BY LastSeenAt DESC;
+-- 5. Thong ke tong hop thiet bi truy cap an danh (bao ve quyen rieng tu)
+SELECT
+    DeviceType AS LoaiThietBi,
+    COUNT(*) AS TongLuotXem,
+    COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) AS SoThietBiRiengBiet
+FROM dbo.VisitorLogs
+WHERE DeviceType <> N'Bot' AND PageName <> N'admin'
+GROUP BY DeviceType
+ORDER BY SoThietBiRiengBiet DESC;
 GO
