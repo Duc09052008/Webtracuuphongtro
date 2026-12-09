@@ -312,7 +312,7 @@ export function RoomDetailPage({
           <img
             src={mainImage.imageUrl}
             alt={mainImage.caption || room.title}
-            className={`w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300 ${
+            className={`w-full h-full object-cover ${
               isAvailable ? '' : 'grayscale-[25%]'
             }`}
           />
@@ -330,7 +330,7 @@ export function RoomDetailPage({
             <img
               src={sideImage1.imageUrl}
               alt={sideImage1.caption || 'Ảnh phòng 2'}
-              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+              className="w-full h-full object-cover"
             />
           </button>
 
@@ -342,7 +342,7 @@ export function RoomDetailPage({
             <img
               src={sideImage2.imageUrl}
               alt={sideImage2.caption || 'Ảnh phòng 3'}
-              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+              className="w-full h-full object-cover"
             />
             <div className="absolute inset-0 bg-slate-900/35 group-hover:bg-slate-900/45 transition-colors flex items-center justify-center">
               <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/95 text-[#0F172A] text-sm font-bold shadow-md">
@@ -361,8 +361,8 @@ export function RoomDetailPage({
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6">
             <div className="flex flex-wrap items-center gap-2.5">
               {isAvailable ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#16A34A] text-white">
-                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#15803D] text-white">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
                   Còn trống
                 </span>
               ) : (
@@ -466,28 +466,22 @@ export function RoomDetailPage({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-3.5 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0]">
-                <div className="text-[11px] font-bold text-[#15803D] uppercase">
+            <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] rounded-xl bg-[#F8FAFC]">
+              <div className="p-4">
+                <div className="text-xs font-bold text-[#15803D]">
                   Xác nhận đúng thực tế
                 </div>
                 <div className="mt-1 text-xl font-extrabold text-[#14532D]">
                   {verifiedCount} lượt
                 </div>
-                <p className="text-[11px] text-[#166534] mt-0.5">
+                <p className="text-xs text-[#166534] mt-0.5">
                   Khách đã gọi/xem &amp; khớp giá
                 </p>
               </div>
-              <div
-                className={`p-3.5 rounded-xl border ${
-                  openReportsLocal > 0
-                    ? 'bg-[#FEF2F2] border-[#FECACA]'
-                    : 'bg-[#F8FAFC] border-[#E2E8F0]'
-                }`}
-              >
+              <div className={`p-4 ${openReportsLocal > 0 ? 'bg-[#FEF2F2]' : ''}`}>
                 <div
-                  className={`text-[11px] font-bold uppercase ${
-                    openReportsLocal > 0 ? 'text-[#DC2626]' : 'text-[#64748B]'
+                  className={`text-xs font-bold ${
+                    openReportsLocal > 0 ? 'text-[#B91C1C]' : 'text-[#475569]'
                   }`}
                 >
                   Phản ánh sai lệch mở
@@ -499,14 +493,14 @@ export function RoomDetailPage({
                 >
                   {openReportsLocal} tin
                 </div>
-                <p className="text-[11px] text-[#64748B] mt-0.5">
+                <p className="text-xs text-[#475569] mt-0.5">
                   {(room.ownerPenaltyCount ?? 0) > 0
                     ? `Chủ từng bị phạt ${room.ownerPenaltyCount} lần`
                     : 'Chưa ghi nhận chủ báo sai giá'}
                 </p>
               </div>
-              <div className="p-3.5 rounded-xl bg-[#F0FDFA] border border-[#CCFBF1] flex flex-col justify-between">
-                <div className="text-[11px] font-bold text-[#0F766E] uppercase">
+              <div className="p-4 bg-[#F0FDFA] flex flex-col justify-between">
+                <div className="text-xs font-bold text-[#0F766E]">
                   Bằng chứng chốt giá
                 </div>
                 <button
@@ -563,10 +557,10 @@ export function RoomDetailPage({
 
             {/* Area Price Benchmark & Real-time Status Log Proof */}
             {(areaAvgPrice !== undefined || recentLogs.length > 0) && (
-              <div className="pt-4 border-t border-[#F1F5F9] grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="pt-4 border-t border-[#F1F5F9] grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 {areaAvgPrice !== undefined && (
-                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  <div className="p-4 rounded-xl bg-[#F8FAFC]">
+                    <div className="text-xs font-bold text-[#475569]">
                       Đối chiếu mặt bằng giá {room.wardName}
                     </div>
                     <div className="mt-1 text-sm font-extrabold text-[#0F172A]">
@@ -581,8 +575,8 @@ export function RoomDetailPage({
                 )}
 
                 {recentLogs.length > 0 && (
-                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1.5">
+                  <div className="p-4 rounded-xl bg-[#F8FAFC]">
+                    <div className="text-xs font-bold text-[#475569] mb-1.5">
                       Nhật ký cập nhật trạng thái thực tế
                     </div>
                     <div className="space-y-1">
@@ -591,7 +585,7 @@ export function RoomDetailPage({
                           <span className="truncate font-medium">
                             • {lg.note || (lg.newStatus === 'AVAILABLE' ? 'Còn trống' : 'Đã nhận cọc')}
                           </span>
-                          <span className="text-[11px] text-[#64748B] shrink-0">
+                          <span className="text-xs text-[#64748B] shrink-0">
                             {formatRelativeTime(lg.changedAt)}
                           </span>
                         </div>
@@ -631,13 +625,13 @@ export function RoomDetailPage({
         {/* Right Sticky Contact Card (35%) */}
         <aside className="lg:col-span-4 lg:sticky lg:top-[88px]">
           {isAvailable ? (
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-lg shadow-slate-200/50 overflow-hidden">
+            <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-sm overflow-hidden">
               <div className="px-5 py-4 bg-[#F0FDFA] border-b border-[#CCFBF1]">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-base font-extrabold text-[#0F172A]">
                     Kết nối tư vấn trực tiếp qua Zalo
                   </h2>
-                  <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-[#0F766E] border border-[#CCFBF1]">
+                  <span className="shrink-0 text-xs font-bold px-2 py-0.5 rounded-full bg-white text-[#0F766E] border border-[#CCFBF1]">
                     Pilot
                   </span>
                 </div>
@@ -676,7 +670,7 @@ export function RoomDetailPage({
                   <p className="mt-2.5 text-xs font-semibold text-[#334155]">
                     Quét mã QR bằng Zalo để nhắn ngay ({effectiveZaloPhone})
                   </p>
-                  <span className="mt-0.5 text-[11px] text-[#64748B]">
+                  <span className="mt-0.5 text-xs text-[#64748B]">
                     {isOverridden
                       ? `Đang dùng SĐT test của bạn (mẫu gốc: ${room.zaloPhone})`
                       : 'Kênh Zalo trực tiếp của chủ trọ'}
@@ -684,7 +678,7 @@ export function RoomDetailPage({
                   <button
                     type="button"
                     onClick={() => setEditingTestPhone((p) => !p)}
-                    className="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-[#E2E8F0] hover:border-[#0068FF] text-[11px] font-semibold text-[#334155] cursor-pointer"
+                    className="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-[#E2E8F0] hover:border-[#0068FF] text-xs font-semibold text-[#334155] cursor-pointer"
                   >
                     <Smartphone className="w-3 h-3 text-[#0068FF]" />
                     <span>{isOverridden ? 'Đổi SĐT test QR khác' : 'Demo 1 mình? Đổi SĐT nhận Zalo test'}</span>
@@ -692,7 +686,7 @@ export function RoomDetailPage({
 
                   {editingTestPhone && (
                     <div className="mt-2.5 w-full p-2.5 rounded-lg bg-white border border-[#CBD5E1] text-left space-y-2">
-                      <label className="block text-[11px] font-bold text-[#334155]">
+                      <label className="block text-xs font-bold text-[#334155]">
                         SĐT Zalo của bạn để test quét QR:
                       </label>
                       <div className="flex gap-1.5">
@@ -746,7 +740,7 @@ export function RoomDetailPage({
                 </a>
 
                 {copiedMsg && (
-                  <div className="p-2.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-[11px] font-semibold text-[#15803D] text-center leading-relaxed">
+                  <div className="p-2.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-xs font-semibold text-[#15803D] text-center leading-relaxed">
                     ✓ Đã tự động sao chép thông tin phòng &amp; dự toán. Nếu mở từ trình duyệt khác bị chặn tự điền, hãy chạm giữ ô chat → Dán.
                   </div>
                 )}
@@ -767,8 +761,8 @@ export function RoomDetailPage({
                   >
                     {copiedLink ? (
                       <>
-                        <Check className="w-4 h-4 text-[#16A34A]" />
-                        <span className="text-[#16A34A]">Đã chép link!</span>
+                        <Check className="w-4 h-4 text-[#15803D]" />
+                        <span className="text-[#15803D]">Đã chép link!</span>
                       </>
                     ) : (
                       <>
@@ -788,7 +782,7 @@ export function RoomDetailPage({
               </div>
             </div>
           ) : (
-            <div className="bg-white rounded-2xl border border-[#FECACA] shadow-lg shadow-slate-200/50 overflow-hidden">
+            <div className="bg-white rounded-2xl border border-[#FECACA] shadow-sm overflow-hidden">
               <div className="px-5 py-4 bg-[#FEF2F2] border-b border-[#FECACA]">
                 <h2 className="text-base font-extrabold text-[#991B1B]">
                   Phòng này đã tạm ngưng nhận khách
@@ -845,7 +839,7 @@ export function RoomDetailPage({
         <section id="similar-rooms" className="mt-12 pt-8 border-t border-[#E2E8F0]">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-5">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-[#16A34A]">
+              <span className="text-xs font-bold text-[#15803D]">
                 Đang sẵn sàng cho thuê
               </span>
               <h2 className="mt-1 text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight">
@@ -943,7 +937,7 @@ export function RoomDetailPage({
       {/* Report Modal */}
       {reportOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl w-full max-w-md p-6">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-md w-full max-w-md p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-base font-extrabold text-[#0F172A]">
                 Báo cáo thông tin phòng
@@ -958,7 +952,7 @@ export function RoomDetailPage({
             </div>
 
             {reportSent ? (
-              <div className="py-6 text-center text-sm font-bold text-[#16A34A]">
+              <div className="py-6 text-center text-sm font-bold text-[#15803D]">
                 ✓ Đã gửi phản ánh tới Admin Nexus. Cảm ơn bạn đã giúp dữ liệu luôn chính xác!
               </div>
             ) : (

@@ -600,7 +600,7 @@ export function AdminSystemPage({
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-[#0F172A] text-white text-sm font-semibold shadow-xl flex items-center gap-2">
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-[#0F172A] text-white text-sm font-semibold shadow-md flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-[#4ADE80]" />
           <span>{toast}</span>
         </div>
@@ -616,11 +616,11 @@ export function AdminSystemPage({
                 <h1 className="text-base sm:text-lg font-extrabold">
                   Nexus Admin — Quản trị hệ thống &amp; Kiểm duyệt tin
                 </h1>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#14B8A6]/20 text-[#5EEAD4] border border-[#14B8A6]/40">
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#14B8A6]/20 text-[#5EEAD4] border border-[#14B8A6]/40">
                   {currentUser.fullName}
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-300">
                 Toàn quyền duyệt tin, quản lý phòng, tài khoản, mật khẩu &amp; thống kê khu vực
               </p>
             </div>
@@ -643,13 +643,13 @@ export function AdminSystemPage({
           <div className="flex items-start gap-2.5">
             <span className="px-2 py-0.5 rounded bg-[#0F766E] text-white font-extrabold shrink-0">ADMIN</span>
             <p className="text-[#0F172A] leading-relaxed">
-              Duyệt / từ chối tin toàn sàn, quản lý mọi phòng &amp; chủ sở hữu (<code className="text-[11px]">/api/admin/*</code>), khóa tài khoản vi phạm, xử lý tố cáo &amp; cấu hình khu vực.
+              Duyệt / từ chối tin toàn sàn, quản lý mọi phòng &amp; chủ sở hữu (<code className="text-xs">/api/admin/*</code>), khóa tài khoản vi phạm, xử lý tố cáo &amp; cấu hình khu vực.
             </p>
           </div>
           <div className="flex items-start gap-2.5">
             <span className="px-2 py-0.5 rounded bg-[#0F172A] text-white font-extrabold shrink-0">CHỦ TRỌ</span>
             <p className="text-[#475569] leading-relaxed">
-              Chỉ thao tác phòng, khách ở, hóa đơn điện nước &amp; lịch hẹn thuộc quyền sở hữu (<code className="text-[11px]">/api/landlord/*</code>); không tự duyệt tin hay can thiệp phòng chủ khác.
+              Chỉ thao tác phòng, khách ở, hóa đơn điện nước &amp; lịch hẹn thuộc quyền sở hữu (<code className="text-xs">/api/landlord/*</code>); không tự duyệt tin hay can thiệp phòng chủ khác.
             </p>
           </div>
         </section>
@@ -659,7 +659,7 @@ export function AdminSystemPage({
           {[
             { label: 'Tổng phòng', val: data.stats.totalRooms, color: 'text-[#0F172A]', onClick: () => { setTab('rooms'); setApprovalFilter('ALL'); } },
             { label: 'Chờ duyệt', val: data.stats.pendingRooms, color: 'text-amber-600', onClick: () => { setTab('rooms'); setApprovalFilter('PENDING'); } },
-            { label: 'Đang trống', val: data.stats.availableApprovedRooms, color: 'text-[#16A34A]', onClick: () => { setTab('rooms'); setApprovalFilter('APPROVED'); } },
+            { label: 'Đang trống', val: data.stats.availableApprovedRooms, color: 'text-[#15803D]', onClick: () => { setTab('rooms'); setApprovalFilter('APPROVED'); } },
             { label: 'Tài khoản Chủ trọ', val: data.stats.totalLandlords, color: 'text-[#0F766E]', onClick: () => { setTab('users'); setUserRoleFilter('LANDLORD'); } },
             { label: 'Lượt kết nối Zalo', val: data.stats.totalInquiries, color: 'text-[#0068FF]', onClick: () => setTab('logs') },
             { label: 'Báo cáo chờ xử lý', val: data.stats.openReports, color: 'text-[#DC2626]', onClick: () => setTab('reports') },
@@ -670,7 +670,7 @@ export function AdminSystemPage({
               onClick={kpi.onClick}
               className="bg-white rounded-xl border border-[#E2E8F0] hover:border-[#0F766E]/50 p-4 text-left transition-colors cursor-pointer"
             >
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+              <div className="text-xs font-bold text-[#64748B]">
                 {kpi.label}
               </div>
               <div className={`mt-1.5 text-2xl font-extrabold ${kpi.color}`}>{kpi.val}</div>
@@ -746,7 +746,7 @@ export function AdminSystemPage({
                       <button
                         type="button"
                         onClick={() => setRoomSearch('')}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#334155] cursor-pointer"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#475569] hover:text-[#334155] cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -770,7 +770,7 @@ export function AdminSystemPage({
                     className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-slate-100 text-xs font-bold text-[#0F172A] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                     title="Xuất danh sách phòng hiện tại ra Excel (.csv)"
                   >
-                    <FileSpreadsheet className="w-3.5 h-3.5 text-[#16A34A]" />
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-[#15803D]" />
                     <span className="hidden sm:inline">Xuất Excel</span>
                   </button>
                   {data.stats.pendingRooms > 0 && (
@@ -778,7 +778,7 @@ export function AdminSystemPage({
                       type="button"
                       disabled={bulkApproving}
                       onClick={handleBulkApprovePending}
-                      className="h-9 px-3 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
+                      className="h-9 px-3 rounded-lg bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>{bulkApproving ? 'Đang duyệt...' : `Duyệt hết (${data.stats.pendingRooms})`}</span>
@@ -868,7 +868,7 @@ export function AdminSystemPage({
                           {room.roomCode}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                             room.approvalStatus === 'APPROVED'
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : room.approvalStatus === 'PENDING'
@@ -907,7 +907,7 @@ export function AdminSystemPage({
                         <button
                           type="button"
                           onClick={() => handleApproval(room.roomId, 'APPROVED')}
-                          className="h-8 px-2.5 rounded-lg bg-[#16A34A] text-white text-xs font-bold cursor-pointer"
+                          className="h-8 px-2.5 rounded-lg bg-[#15803D] text-white text-xs font-bold cursor-pointer"
                         >
                           Duyệt
                         </button>
@@ -941,7 +941,7 @@ export function AdminSystemPage({
                       <button
                         type="button"
                         onClick={() => handleDeleteRoom(room)}
-                        className="w-8 h-8 rounded-lg border border-[#E2E8F0] text-[#94A3B8] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
+                        className="w-8 h-8 rounded-lg border border-[#E2E8F0] text-[#475569] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -955,7 +955,7 @@ export function AdminSystemPage({
             <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-xs font-bold text-[#64748B]">
                     <th className="py-3 px-3">Mã</th>
                     <th className="py-3 px-3">Phòng &amp; Chủ sở hữu</th>
                     <th className="py-3 px-3">Giá &amp; Khu vực</th>
@@ -984,7 +984,7 @@ export function AdminSystemPage({
                           <button
                             type="button"
                             onClick={() => handleToggleRoomAvailability(room)}
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold cursor-pointer ${
+                            className={`px-2.5 py-0.5 rounded-full text-xs font-bold cursor-pointer ${
                               room.status === 'AVAILABLE'
                                 ? 'bg-[#DCFCE7] text-[#15803D]'
                                 : 'bg-[#FEE2E2] text-[#B91C1C]'
@@ -993,7 +993,7 @@ export function AdminSystemPage({
                             {room.status === 'AVAILABLE' ? 'Còn trống' : 'Đã cọc'}
                           </button>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                               room.approvalStatus === 'APPROVED'
                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                 : room.approvalStatus === 'PENDING'
@@ -1011,7 +1011,7 @@ export function AdminSystemPage({
                             <button
                               type="button"
                               onClick={() => handleApproval(room.roomId, 'APPROVED')}
-                              className="h-8 px-2.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                              className="h-8 px-2.5 rounded-lg bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
                             >
                               <Check className="w-3.5 h-3.5" />
                               Duyệt
@@ -1049,7 +1049,7 @@ export function AdminSystemPage({
                           <button
                             type="button"
                             onClick={() => handleDeleteRoom(room)}
-                            className="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#DC2626] hover:text-[#DC2626] text-[#94A3B8] inline-flex items-center justify-center cursor-pointer"
+                            className="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#DC2626] hover:text-[#DC2626] text-[#475569] inline-flex items-center justify-center cursor-pointer"
                             title="Xóa phòng"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1098,7 +1098,7 @@ export function AdminSystemPage({
           <section className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
             {/* Quick Landlord Operational Health Strip */}
             <div className="p-4 bg-[#F8FAFC] border-b border-[#E2E8F0]">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#64748B] mb-2.5">
+              <div className="text-xs font-extrabold text-[#64748B] mb-2.5">
                 Hiệu suất &amp; Uy tín từng Chủ trọ đang hoạt động
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -1117,12 +1117,12 @@ export function AdminSystemPage({
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-extrabold text-[#0F172A] truncate">{landlord.fullName}</div>
-                        <div className="text-[11px] text-[#64748B] mt-0.5">
+                        <div className="text-xs text-[#64748B] mt-0.5">
                           {landlord.roomCount} phòng • {landlord.verifiedMatchCount ?? 0} xác nhận tốt
                         </div>
                       </div>
                       <span
-                        className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        className={`shrink-0 px-2 py-0.5 rounded-full text-xs font-bold ${
                           (landlord.openReportCount ?? 0) > 0 || (landlord.penaltyCount ?? 0) > 0
                             ? 'bg-red-50 text-[#DC2626]'
                             : 'bg-[#DCFCE7] text-[#15803D]'
@@ -1178,7 +1178,7 @@ export function AdminSystemPage({
                       <button
                         type="button"
                         onClick={() => setUserSearch('')}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-[#334155] cursor-pointer"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#475569] hover:text-[#334155] cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -1257,7 +1257,7 @@ export function AdminSystemPage({
                       </div>
                     </div>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                      className={`px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${
                         u.role === 'ADMIN'
                           ? 'bg-slate-900 text-white'
                           : u.role === 'LANDLORD'
@@ -1275,7 +1275,7 @@ export function AdminSystemPage({
                         <button
                           type="button"
                           onClick={() => handleToggleUserVerified(u.userId, u.isVerified)}
-                          className={`px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                          className={`px-2 py-1 rounded-lg text-xs font-bold cursor-pointer ${
                             u.isVerified ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-amber-100 text-amber-800'
                           }`}
                         >
@@ -1286,7 +1286,7 @@ export function AdminSystemPage({
                         type="button"
                         disabled={u.userId === currentUser.userId}
                         onClick={() => handleToggleUserActive(u.userId, u.isActive)}
-                        className={`px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer disabled:opacity-40 ${
+                        className={`px-2 py-1 rounded-lg text-xs font-bold cursor-pointer disabled:opacity-40 ${
                           u.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'
                         }`}
                       >
@@ -1313,7 +1313,7 @@ export function AdminSystemPage({
                         <button
                           type="button"
                           onClick={() => handleDeleteUser(u)}
-                          className="w-8 h-8 rounded-lg border border-[#E2E8F0] text-[#94A3B8] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
+                          className="w-8 h-8 rounded-lg border border-[#E2E8F0] text-[#475569] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1328,7 +1328,7 @@ export function AdminSystemPage({
             <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-xs font-bold text-[#64748B]">
                     <th className="py-3 px-3">Thành viên &amp; Liên hệ</th>
                     <th className="py-3 px-3">Vai trò &amp; Phòng</th>
                     <th className="py-3 px-3">Xác thực</th>
@@ -1362,7 +1362,7 @@ export function AdminSystemPage({
                         </span>
                         {u.role === 'LANDLORD' && (
                           <span
-                            className={`ml-2 text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                            className={`ml-2 text-xs font-bold px-2 py-0.5 rounded-full ${
                               (u.penaltyCount ?? 0) > 0
                                 ? 'bg-red-50 text-[#DC2626]'
                                 : 'bg-emerald-50 text-[#15803D]'
@@ -1387,7 +1387,7 @@ export function AdminSystemPage({
                             <span>{u.isVerified ? 'Đã xác thực' : 'Chưa xác thực'}</span>
                           </button>
                         ) : (
-                          <span className="text-xs text-[#94A3B8]">—</span>
+                          <span className="text-xs text-[#475569]">—</span>
                         )}
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap">
@@ -1427,7 +1427,7 @@ export function AdminSystemPage({
                             <button
                               type="button"
                               onClick={() => handleDeleteUser(u)}
-                              className="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#DC2626] hover:text-[#DC2626] text-[#94A3B8] inline-flex items-center justify-center cursor-pointer"
+                              className="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#DC2626] hover:text-[#DC2626] text-[#475569] inline-flex items-center justify-center cursor-pointer"
                               title="Xóa tài khoản"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -1498,7 +1498,7 @@ export function AdminSystemPage({
                           {rep.reason}
                         </span>
                         <span
-                          className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                          className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                             rep.reportStatus === 'OPEN'
                               ? 'bg-amber-100 text-amber-800'
                               : 'bg-[#DCFCE7] text-[#15803D]'
@@ -1508,7 +1508,7 @@ export function AdminSystemPage({
                         </span>
                       </div>
                       <p className="mt-1 text-xs text-[#475569]">{rep.details || rep.roomTitle}</p>
-                      <p className="mt-0.5 text-[11px] text-[#94A3B8]">
+                      <p className="mt-0.5 text-xs text-[#475569]">
                         Chủ trọ: <strong className="text-[#475569]">{rep.ownerName || '—'}</strong> • Người báo: {rep.reporterName} • {formatRelativeTime(rep.createdAt)}
                         {rep.resolutionType === 'VIOLATION_PENALIZED' && (
                           <span className="ml-2 font-bold text-[#DC2626]">• Đã xử phạt -15đ uy tín</span>
@@ -1706,7 +1706,7 @@ export function AdminSystemPage({
                                 type="button"
                                 onClick={() => handleDeleteLandmark(lmObj)}
                                 title="Xóa điểm mốc"
-                                className="w-6 h-6 rounded border border-[#E2E8F0] bg-white hover:border-[#DC2626] text-[#94A3B8] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
+                                className="w-6 h-6 rounded border border-[#E2E8F0] bg-white hover:border-[#DC2626] text-[#475569] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
                               >
                                 <Trash2 className="w-3 h-3" />
                               </button>
@@ -1714,7 +1714,7 @@ export function AdminSystemPage({
                           )}
                         </div>
                         <div className="flex items-baseline justify-between text-xs">
-                          <span className="text-[#16A34A] font-bold">{ls.availableRooms} trống</span>
+                          <span className="text-[#15803D] font-bold">{ls.availableRooms} trống</span>
                           <span className="text-[#64748B]">/ {ls.totalRooms} phòng</span>
                         </div>
                         <div className="h-2 rounded-full bg-slate-200 overflow-hidden">
@@ -1723,7 +1723,7 @@ export function AdminSystemPage({
                             style={{ width: `${availPct}%` }}
                           />
                         </div>
-                        <div className="flex items-center justify-between text-[11px] text-[#475569] pt-1">
+                        <div className="flex items-center justify-between text-xs text-[#475569] pt-1">
                           <span>{ls.totalViews} lượt xem</span>
                           <span className="font-bold text-[#0068FF]">{ls.totalInquiries} Zalo</span>
                         </div>
@@ -1745,7 +1745,7 @@ export function AdminSystemPage({
                       >
                         <div className="min-w-0">
                           <div className="font-bold text-[#0F172A] truncate">{w.name}</div>
-                          <div className="text-[11px] text-[#64748B] truncate">
+                          <div className="text-xs text-[#64748B] truncate">
                             {w.district} • {w.isFilterFeatured ? 'Ưu tiên lọc' : 'Ẩn khỏi chip nhanh'}
                           </div>
                         </div>
@@ -1768,7 +1768,7 @@ export function AdminSystemPage({
                             type="button"
                             onClick={() => handleDeleteWard(w)}
                             title="Xóa khu vực"
-                            className="w-7 h-7 rounded border border-[#E2E8F0] bg-white hover:border-[#DC2626] text-[#94A3B8] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
+                            className="w-7 h-7 rounded border border-[#E2E8F0] bg-white hover:border-[#DC2626] text-[#475569] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -1841,7 +1841,7 @@ export function AdminSystemPage({
       {/* Modal: Thêm Khu vực / Phường mới */}
       {wardModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
             <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
               <h3 className="text-base font-extrabold text-[#0F172A]">
                 {editingWardId ? 'Cập nhật Khu vực / Phường' : 'Thêm Khu vực / Phường mới'}
@@ -1909,7 +1909,7 @@ export function AdminSystemPage({
       {/* Modal: Thêm Điểm mốc Trường ĐH / KCN mới */}
       {landmarkModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
             <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
               <h3 className="text-base font-extrabold text-[#0F172A]">
                 {editingLandmarkId ? 'Cập nhật Điểm mốc Trường / KCN' : 'Thêm Điểm mốc Trường / KCN'}
@@ -2006,7 +2006,7 @@ export function AdminSystemPage({
       {/* Modal: Create / Edit User */}
       {userModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-lg overflow-hidden">
+          <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-lg overflow-hidden">
             <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
               <h3 className="text-base font-extrabold text-[#0F172A]">
                 {editingUser ? `Cập nhật tài khoản: ${editingUser.fullName}` : 'Tạo tài khoản mới'}
@@ -2166,7 +2166,7 @@ export function AdminSystemPage({
       {/* Modal: Reset Password & Quick PIN */}
       {pwModalUser && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
             <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
               <div>
                 <h3 className="text-base font-extrabold text-[#0F172A]">

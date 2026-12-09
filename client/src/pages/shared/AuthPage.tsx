@@ -183,7 +183,7 @@ export function AuthPage({ initialMode, onAuthSuccess, onNavigateHome }: AuthPag
                       <User className="w-4 h-4 text-[#0F766E]" />
                       <span>Khách tìm trọ</span>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-[#64748B]">
+                    <p className="mt-0.5 text-xs text-[#64748B]">
                       Lưu tin &amp; theo dõi lịch hẹn
                     </p>
                   </button>
@@ -201,7 +201,7 @@ export function AuthPage({ initialMode, onAuthSuccess, onNavigateHome }: AuthPag
                       <Building2 className="w-4 h-4 text-[#0F766E]" />
                       <span>Chủ nhà trọ</span>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-[#64748B]">
+                    <p className="mt-0.5 text-xs text-[#64748B]">
                       Đăng phòng &amp; cập nhật 1 chạm
                     </p>
                   </button>
@@ -287,7 +287,7 @@ export function AuthPage({ initialMode, onAuthSuccess, onNavigateHome }: AuthPag
               </div>
 
               {regRole === 'LANDLORD' && (
-                <p className="text-[11px] text-[#64748B] bg-[#F8FAFC] p-2.5 rounded-lg border border-[#E2E8F0]">
+                <p className="text-xs text-[#64748B] bg-[#F8FAFC] p-2.5 rounded-lg border border-[#E2E8F0]">
                   Tài khoản Chủ trọ mới sẽ được Quản trị viên xác thực trước khi tin đăng hiển thị công khai.
                 </p>
               )}
@@ -302,7 +302,7 @@ export function AuthPage({ initialMode, onAuthSuccess, onNavigateHome }: AuthPag
             </form>
           )}
 
-          <div className="mt-6 pt-4 border-t border-[#F1F5F9] flex items-center gap-2 text-[11px] text-[#64748B]">
+          <div className="mt-6 pt-4 border-t border-[#F1F5F9] flex items-center gap-2 text-xs text-[#64748B]">
             <ShieldCheck className="w-4 h-4 text-[#0F766E] shrink-0" />
             <span>Mật khẩu được mã hóa an toàn và phân quyền riêng theo từng vai trò.</span>
           </div>

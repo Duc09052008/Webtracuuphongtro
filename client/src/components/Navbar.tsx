@@ -85,11 +85,11 @@ export function Navbar({
               <span className="text-[18px] sm:text-[19px] font-extrabold tracking-tight text-[#0F172A] group-hover:text-[#0F766E] transition-colors whitespace-nowrap">
                 Nexus Trọ
               </span>
-              <span className="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1] shrink-0">
+              <span className="hidden sm:inline-block text-xs font-bold px-2 py-0.5 rounded bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1] shrink-0">
                 Xác thực
               </span>
             </div>
-            <p className="hidden md:block text-[11px] text-[#64748B] font-medium">
+            <p className="hidden md:block text-xs text-[#475569] font-medium">
               Tìm trọ khu vực &amp; Kết nối Zalo
             </p>
           </div>
@@ -110,7 +110,7 @@ export function Navbar({
           {areaOpen && (
             <>
               <div className="fixed inset-0 z-30" onClick={() => setAreaOpen(false)} />
-              <div className="absolute left-0 mt-2 w-72 max-h-[400px] overflow-y-auto rounded-xl bg-white border border-[#E2E8F0] shadow-xl py-1.5 z-40">
+              <div className="absolute left-0 mt-2 w-72 max-h-[400px] overflow-y-auto rounded-xl bg-white border border-[#CBD5E1] shadow-md py-1.5 z-40">
                 <button
                   type="button"
                   onClick={() => {
@@ -144,9 +144,9 @@ export function Navbar({
                   >
                     <div>
                       <div>{ward.name}</div>
-                      <div className="text-[11px] text-[#94A3B8]">{ward.district}</div>
+                      <div className="text-xs text-[#475569]">{ward.district}</div>
                     </div>
-                    <span className="text-xs font-semibold text-[#16A34A] bg-[#DCFCE7] px-2 py-0.5 rounded-full">
+                    <span className="text-xs font-semibold text-[#15803D] bg-[#DCFCE7] px-2 py-0.5 rounded-full">
                       {ward.availableCount} trống
                     </span>
                   </button>
@@ -164,8 +164,8 @@ export function Navbar({
               type="text"
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
-              placeholder="Tìm khu vực, trường ĐH hoặc KCN..."
-              className="w-full h-10 pl-9 pr-16 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15 outline-none text-sm text-[#0F172A] placeholder:text-[#94A3B8] transition-all"
+              placeholder="Tìm trường, KCN, khu vực..."
+              className="w-full h-10 pl-9 pr-16 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] focus:bg-white focus:border-[#0F766E] outline-none text-sm text-[#0F172A] placeholder:text-[#64748B] transition-colors"
             />
             {localSearch && (
               <button
@@ -175,7 +175,7 @@ export function Navbar({
                   onSearchSubmit('');
                 }}
                 aria-label="Xóa tìm kiếm"
-                className="absolute right-13 p-1 text-[#94A3B8] hover:text-[#334155] cursor-pointer"
+                className="absolute right-13 p-1 text-[#475569] hover:text-[#0F172A] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -198,7 +198,7 @@ export function Navbar({
             title="Hotline / Zalo hỗ trợ trực tiếp"
             className="hidden xl:inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-xs font-bold text-[#15803D] hover:bg-[#DCFCE7] transition-colors whitespace-nowrap"
           >
-            <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
+            <span className="w-2 h-2 rounded-full bg-[#15803D]" />
             <span>Hotline / Zalo: {siteConfig?.defaultZaloPhone || '0901002026'}</span>
           </a>
           {!currentUser ? (
@@ -260,7 +260,7 @@ export function Navbar({
                   <div className="text-xs font-bold text-[#0F172A] truncate">
                     {currentUser.fullName}
                   </div>
-                  <div className="text-[10px] font-semibold text-[#0F766E]">{roleBadgeLabel}</div>
+                  <div className="text-xs font-semibold text-[#0F766E]">{roleBadgeLabel}</div>
                 </div>
                 <button
                   type="button"
@@ -318,7 +318,7 @@ export function Navbar({
             />
             <button
               type="submit"
-              className="absolute right-1 h-7 px-2.5 rounded-md bg-[#0F766E] text-white text-[11px] font-bold cursor-pointer"
+              className="absolute right-1 h-7 px-2.5 rounded-md bg-[#0F766E] text-white text-xs font-bold cursor-pointer"
             >
               Tìm
             </button>

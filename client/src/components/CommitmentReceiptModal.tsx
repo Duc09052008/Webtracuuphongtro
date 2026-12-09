@@ -88,7 +88,7 @@ export function CommitmentReceiptModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-xl overflow-hidden my-auto">
+      <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-xl overflow-hidden my-auto">
         <div className="px-5 py-4 bg-[#0F766E] text-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
@@ -98,7 +98,7 @@ export function CommitmentReceiptModal({
               <h3 className="text-sm sm:text-base font-extrabold leading-tight">
                 Phiếu Cam Kết Giá &amp; An Toàn Đặt Cọc
               </h3>
-              <p className="text-[11px] text-teal-100">
+              <p className="text-xs text-teal-100">
                 Mã đối chiếu {receiptId} • Xuất lúc {nowStr}
               </p>
             </div>
@@ -128,7 +128,7 @@ export function CommitmentReceiptModal({
           <div className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                <span className="text-xs font-bold text-[#64748B]">
                   Thông số niêm yết công khai
                 </span>
                 <div className="text-sm font-extrabold text-[#0F172A]">
@@ -173,11 +173,11 @@ export function CommitmentReceiptModal({
           {/* 5 Golden Rules Checklist */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A] inline-flex items-center gap-1.5">
+              <h4 className="text-xs font-extrabold text-[#0F172A] inline-flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-[#0F766E]" />
                 Checklist 5 bước chống lật kèo &amp; lừa cọc
               </h4>
-              <span className="text-[11px] font-bold text-[#0F766E]">
+              <span className="text-xs font-bold text-[#0F766E]">
                 {checkedSteps.length}/{DEPOSIT_SAFETY_RULES.length} đã kiểm tra
               </span>
             </div>
@@ -196,9 +196,9 @@ export function CommitmentReceiptModal({
                     }`}
                   >
                     {checked ? (
-                      <CheckSquare className="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" />
+                      <CheckSquare className="w-4 h-4 text-[#15803D] shrink-0 mt-0.5" />
                     ) : (
-                      <Square className="w-4 h-4 text-[#94A3B8] shrink-0 mt-0.5" />
+                      <Square className="w-4 h-4 text-[#475569] shrink-0 mt-0.5" />
                     )}
                     <span className="leading-relaxed">{rule}</span>
                   </button>
@@ -227,7 +227,7 @@ export function CommitmentReceiptModal({
                 onClick={handleCopy}
                 className="h-10 rounded-xl border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs font-bold text-[#334155] inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                {copied ? <Check className="w-3.5 h-3.5 text-[#16A34A]" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? <Check className="w-3.5 h-3.5 text-[#15803D]" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? 'Đã sao chép phiếu!' : 'Sao chép làm bằng chứng'}</span>
               </button>
               <button

@@ -316,23 +316,23 @@ export function LandlordRoomModal({
     <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
       <form
         onSubmit={handleSubmit}
-        className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
       >
-        {/* Fixed Modal Header + 3 Clean Step Tabs */}
-        <div className="px-6 pt-5 pb-4 bg-[#F8FAFC] border-b border-[#E2E8F0] shrink-0">
+        {/* Fixed Modal Header + Step Tabs */}
+        <div className="px-6 sm:px-7 pt-5 pb-4 bg-[#F8FAFC] border-b border-[#E2E8F0] shrink-0">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-extrabold text-[#0F172A]">
                 {editingRoom ? `Cập nhật phòng ${editingRoom.roomCode}` : 'Thêm phòng trọ mới'}
               </h2>
-              <p className="text-xs text-[#64748B] mt-0.5">
+              <p className="text-xs text-[#475569] mt-0.5">
                 Nhập thông tin chuẩn xác để đồng bộ bảng dự toán &amp; kết nối Zalo
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg hover:bg-slate-200/70 text-[#64748B] cursor-pointer"
+              className="p-1.5 rounded-lg hover:bg-slate-200/70 text-[#475569] cursor-pointer"
               aria-label="Đóng"
             >
               <X className="w-5 h-5" />
@@ -362,8 +362,8 @@ export function LandlordRoomModal({
           </div>
         </div>
 
-        {/* Clean Scrollable Body (No cramped overload) */}
-        <div className="p-6 overflow-y-auto space-y-4 flex-1">
+        {/* Clean Scrollable Body */}
+        <div className="px-6 sm:px-7 py-6 overflow-y-auto space-y-5 flex-1">
           {error && (
             <div className="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs font-semibold text-[#B91C1C]">
               {error}
@@ -491,7 +491,7 @@ export function LandlordRoomModal({
                       onClick={() => setFormState({ ...formState, status: 'AVAILABLE' })}
                       className={`rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                         formState.status === 'AVAILABLE'
-                          ? 'bg-[#16A34A] border-[#16A34A] text-white'
+                          ? 'bg-[#15803D] border-[#15803D] text-white'
                           : 'bg-white border-[#E2E8F0] text-[#475569]'
                       }`}
                     >
@@ -524,7 +524,7 @@ export function LandlordRoomModal({
               </div>
 
               {ownerOptions && ownerOptions.length > 0 && (
-                <div className="p-3.5 rounded-xl bg-[#F0FDFA] border border-[#CCFBF1] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="pt-4 border-t border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-[#0F766E] shrink-0">
                     <Building2 className="w-4 h-4" />
                     <span>Chủ sở hữu phòng:</span>
@@ -545,7 +545,7 @@ export function LandlordRoomModal({
                             }),
                       }));
                     }}
-                    className="flex-1 h-9 px-3 rounded-lg border border-[#99F6E4] bg-white outline-none text-xs font-semibold text-[#0F172A]"
+                    className="flex-1 h-10 px-3 rounded-xl border border-[#CBD5E1] bg-white outline-none text-xs font-semibold text-[#0F172A]"
                   >
                     {ownerOptions.map((opt) => (
                       <option key={opt.userId} value={opt.userId}>
@@ -617,9 +617,9 @@ export function LandlordRoomModal({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-                <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  <span className="text-[#64748B] font-medium mr-1">Gợi ý tiền cọc:</span>
+              <div className="flex flex-wrap items-center justify-between gap-2.5 py-3 border-y border-[#E2E8F0]">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-[#475569] font-semibold mr-1">Gợi ý tiền cọc:</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -629,7 +629,7 @@ export function LandlordRoomModal({
                         noticeDays: Math.max(15, p.noticeDays || 30),
                       }))
                     }
-                    className="px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
+                    className="h-8 px-3 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
                   >
                     = 1 tháng ({formatMoney(formState.monthlyPrice)})
                   </button>
@@ -642,20 +642,20 @@ export function LandlordRoomModal({
                         noticeDays: 15,
                       }))
                     }
-                    className="px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
+                    className="h-8 px-3 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
                   >
                     = 50%
                   </button>
                   <button
                     type="button"
                     onClick={() => setFormState((p) => ({ ...p, depositAmount: 0, noticeDays: 0 }))}
-                    className="px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
+                    className="h-8 px-3 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
                   >
                     Không cọc (0đ)
                   </button>
                 </div>
                 {depositExceedsWarning && (
-                  <span className="text-xs font-bold text-[#DC2626]">{depositExceedsWarning}</span>
+                  <span className="text-xs font-bold text-[#B91C1C]">{depositExceedsWarning}</span>
                 )}
               </div>
 
@@ -709,25 +709,25 @@ export function LandlordRoomModal({
                 </div>
               </div>
 
-              {/* Service fee visibility toggle for landlords */}
-              <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              {/* Service fee visibility toggle for landlords (flat, non-nested) */}
+              <div className="pt-4 border-t border-[#E2E8F0] space-y-3.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <div className="text-xs font-extrabold text-[#0F172A]">
                       Cách hiển thị phụ phí (Wi-Fi, Rác, Gửi xe)
                     </div>
-                    <p className="text-[11px] text-[#64748B]">
+                    <p className="text-xs text-[#475569] mt-0.5">
                       Chủ trọ có thể chọn ẩn phí lẻ nếu thu linh hoạt theo số người / số xe thực tế.
                     </p>
                   </div>
-                  <div className="inline-flex rounded-lg border border-[#CBD5E1] bg-white p-0.5 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => setFormState({ ...formState, showDetailedFees: true })}
-                      className={`h-8 px-2.5 rounded-md text-xs font-bold cursor-pointer ${
+                      className={`h-9 px-3 rounded-lg text-xs font-bold border cursor-pointer ${
                         formState.showDetailedFees !== false
-                          ? 'bg-[#0F766E] text-white'
-                          : 'text-[#475569]'
+                          ? 'bg-[#0F766E] border-[#0F766E] text-white'
+                          : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#334155]'
                       }`}
                     >
                       Công khai sẵn
@@ -735,10 +735,10 @@ export function LandlordRoomModal({
                     <button
                       type="button"
                       onClick={() => setFormState({ ...formState, showDetailedFees: false })}
-                      className={`h-8 px-2.5 rounded-md text-xs font-bold cursor-pointer ${
+                      className={`h-9 px-3 rounded-lg text-xs font-bold border cursor-pointer ${
                         formState.showDetailedFees === false
-                          ? 'bg-[#0F766E] text-white'
-                          : 'text-[#475569]'
+                          ? 'bg-[#0F766E] border-[#0F766E] text-white'
+                          : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#334155]'
                       }`}
                     >
                       Thỏa thuận khi xem
@@ -747,7 +747,7 @@ export function LandlordRoomModal({
                 </div>
 
                 {formState.showDetailedFees !== false && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2 border-t border-[#E2E8F0]">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
                     <div>
                       <label className="block text-xs font-bold text-[#334155] mb-1.5">Phí Wi-Fi (đ/tháng)</label>
                       <input
@@ -803,7 +803,7 @@ export function LandlordRoomModal({
                   <p className="text-xs font-extrabold text-[#0F172A]">
                     Tải ảnh phòng thật từ điện thoại / máy tính
                   </p>
-                  <p className="text-[11px] text-[#475569] mt-0.5">
+                  <p className="text-xs text-[#475569] mt-0.5">
                     Chọn nhiều ảnh cùng lúc (tự tối ưu kích thước). Nếu để trống khi tạo mới, hệ thống tự gán bộ ảnh mẫu.
                   </p>
                 </div>
@@ -850,7 +850,7 @@ export function LandlordRoomModal({
                   Danh sách ảnh hiển thị cho Khách ({formState.images?.length ?? 0}/12)
                 </div>
                 {(formState.images?.length ?? 0) === 0 ? (
-                  <p className="text-xs text-[#64748B] bg-[#F8FAFC] p-3 rounded-xl border border-[#E2E8F0]">
+                  <p className="text-xs text-[#475569] bg-[#F8FAFC] p-3.5 rounded-xl">
                     Chưa có ảnh riêng nào — bạn có thể tải ảnh từ máy, dán URL hoặc bấm nhanh vào kho ảnh mẫu bên dưới.
                   </p>
                 ) : (
@@ -881,27 +881,27 @@ export function LandlordRoomModal({
                               }));
                             }}
                             placeholder="Chú thích ảnh..."
-                            className="w-full h-7 px-2 rounded border border-[#E2E8F0] text-[11px]"
+                            className="w-full h-8 px-2.5 rounded border border-[#CBD5E1] text-xs"
                           />
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => handleSetPrimaryImage(idx)}
-                              className={`h-6 px-2 rounded text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+                              className={`h-7 px-2.5 rounded text-xs font-bold inline-flex items-center gap-1 cursor-pointer ${
                                 img.isPrimary
                                   ? 'bg-[#0F766E] text-white'
-                                  : 'bg-[#F1F5F9] text-[#475569] hover:text-[#0F766E]'
+                                  : 'bg-[#F1F5F9] text-[#334155] hover:text-[#0F766E]'
                               }`}
                             >
-                              <Star className="w-2.5 h-2.5" />
-                              {img.isPrimary ? 'Ảnh bìa chính' : 'Đặt ảnh bìa'}
+                              <Star className="w-3 h-3" />
+                              {img.isPrimary ? 'Ảnh bìa' : 'Đặt bìa'}
                             </button>
                             <button
                               type="button"
                               onClick={() => handleRemoveImage(idx)}
-                              className="h-6 px-2 rounded border border-[#FECACA] text-[#DC2626] text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ml-auto"
+                              className="h-7 px-2.5 rounded border border-[#FECACA] text-[#B91C1C] text-xs font-bold inline-flex items-center gap-1 cursor-pointer ml-auto"
                             >
-                              <Trash2 className="w-2.5 h-2.5" />
+                              <Trash2 className="w-3 h-3" />
                               Xóa
                             </button>
                           </div>
@@ -914,7 +914,7 @@ export function LandlordRoomModal({
 
               {/* Quick Pick Presets */}
               <div>
-                <div className="text-[11px] font-bold text-[#64748B] mb-1.5">
+                <div className="text-xs font-bold text-[#475569] mb-2">
                   Chọn nhanh từ thư viện ảnh mẫu (bấm để thêm):
                 </div>
                 <div className="grid grid-cols-5 gap-2">
@@ -941,7 +941,7 @@ export function LandlordRoomModal({
                       title={`Thêm: ${preset.caption}`}
                       className="rounded-lg overflow-hidden border border-[#E2E8F0] hover:border-[#0F766E] cursor-pointer group relative"
                     >
-                      <img src={preset.url} alt="" className="w-full h-11 object-cover group-hover:scale-105 transition-transform" />
+                      <img src={preset.url} alt="" className="w-full h-11 object-cover" />
                     </button>
                   ))}
                 </div>

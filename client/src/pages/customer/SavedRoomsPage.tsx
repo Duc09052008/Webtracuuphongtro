@@ -117,7 +117,7 @@ export function SavedRoomsPage({
   return (
     <div className="max-w-[1200px] mx-auto px-4 lg:px-6 py-6 pb-16 space-y-8 relative">
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-[#0F172A] text-white text-xs sm:text-sm font-semibold shadow-xl flex items-center gap-2">
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-[#0F172A] text-white text-xs sm:text-sm font-semibold shadow-md flex items-center gap-2">
           <Check className="w-4 h-4 text-[#4ADE80]" />
           <span>{toast}</span>
         </div>
@@ -180,7 +180,7 @@ export function SavedRoomsPage({
         </div>
 
         {loading ? (
-          <div className="h-56 rounded-2xl bg-slate-200 animate-pulse" />
+          <div className="h-56 rounded-2xl bg-slate-200" />
         ) : savedRooms.length === 0 ? (
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-10 text-center">
             <p className="text-sm font-bold text-[#0F172A]">Bạn chưa lưu phòng trọ nào</p>
@@ -234,7 +234,7 @@ export function SavedRoomsPage({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-[#0F172A]">{inq.title}</span>
                     <span
-                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                      className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
                         inq.leadStatus === 'DEPOSITED'
                           ? 'bg-[#DCFCE7] text-[#15803D]'
                           : inq.leadStatus === 'SCHEDULED'
@@ -325,7 +325,7 @@ export function SavedRoomsPage({
                       {rep.reason}
                     </span>
                     <span
-                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                      className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
                         rep.reportStatus === 'OPEN'
                           ? 'bg-amber-100 text-amber-800'
                           : rep.resolutionType === 'VIOLATION_PENALIZED'
@@ -360,7 +360,7 @@ export function SavedRoomsPage({
       {/* Customer Profile Modal */}
       {profileOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
             <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
               <h3 className="text-base font-extrabold text-[#0F172A]">Cập nhật Hồ sơ Khách thuê</h3>
               <button

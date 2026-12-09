@@ -225,7 +225,7 @@ export function CostEstimatorCard({ room, onEstimateChange }: CostEstimatorCardP
               <div className="text-sm font-extrabold text-[#0F172A]">
                 {showDetailed ? 'Tổng chi phí dự kiến mỗi tháng' : 'Dự kiến Phòng + Điện + Nước'}
               </div>
-              <div className="text-[11px] text-[#64748B]">
+              <div className="text-xs text-[#64748B]">
                 {showDetailed
                   ? 'Tự động gửi kèm sang Zalo để chủ trọ xác nhận'
                   : 'Chưa tính dịch vụ phát sinh tùy nhu cầu sử dụng'}
@@ -237,7 +237,7 @@ export function CostEstimatorCard({ room, onEstimateChange }: CostEstimatorCardP
           {occupants > 1 && (
             <div className="p-2.5 rounded-xl bg-[#ECFDF5] border border-[#86EFAC] flex items-center justify-between text-xs font-bold text-[#14532D]">
               <span>Chia đều cho {occupants} người ở ghép:</span>
-              <span className="text-sm font-extrabold text-[#16A34A]">
+              <span className="text-sm font-extrabold text-[#15803D]">
                 ~{formatMoney(grandTotal / occupants)} / người / tháng
               </span>
             </div>

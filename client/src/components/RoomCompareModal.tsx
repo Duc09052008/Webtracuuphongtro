@@ -26,7 +26,7 @@ export function RoomCompareModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-4xl overflow-hidden my-6">
+      <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-4xl overflow-hidden my-6">
         <div className="px-5 py-4 bg-[#0F172A] text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <Scale className="w-5 h-5 text-[#14B8A6]" />
@@ -51,7 +51,7 @@ export function RoomCompareModal({
           <table className="w-full text-left border-collapse text-sm min-w-[600px]">
             <thead>
               <tr className="border-b border-[#E2E8F0]">
-                <th className="py-3 pr-4 w-44 text-xs font-bold uppercase tracking-wider text-[#64748B] align-top">
+                <th className="py-3 pr-4 w-44 text-xs font-bold text-[#64748B] align-top">
                   Tiêu chí
                 </th>
                 {rooms.map((r) => (
@@ -66,11 +66,11 @@ export function RoomCompareModal({
                         <X className="w-3.5 h-3.5" />
                       </button>
                       <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="text-[11px] font-bold text-[#0F766E] truncate">
+                        <span className="text-xs font-bold text-[#0F766E] truncate">
                           {r.wardName}
                         </span>
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                          className={`text-xs font-bold px-2 py-0.5 rounded-full shrink-0 ${
                             r.status === 'AVAILABLE'
                               ? 'bg-[#DCFCE7] text-[#15803D]'
                               : 'bg-[#FEE2E2] text-[#B91C1C]'
@@ -106,7 +106,7 @@ export function RoomCompareModal({
               <tr className="bg-[#F0FDFA]/60">
                 <td className="py-3 pr-4 font-bold text-[#0F766E]">
                   Tổng dự toán / tháng
-                  <div className="text-[10px] font-normal text-[#64748B]">(50kWh điện, 4m³/1ng nước, wifi, rác, xe)</div>
+                  <div className="text-xs font-normal text-[#64748B]">(50kWh điện, 4m³/1ng nước, wifi, rác, xe)</div>
                 </td>
                 {rooms.map((r) => {
                   const total = computeDefaultMonthlyEstimate(r);
@@ -116,7 +116,7 @@ export function RoomCompareModal({
                         ~{formatMoney(total)}
                       </span>
                       {rooms.length > 1 && total === minTotal && (
-                        <span className="ml-1.5 inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#DCFCE7] text-[#15803D]">
+                        <span className="ml-1.5 inline-block text-xs font-bold px-1.5 py-0.5 rounded bg-[#DCFCE7] text-[#15803D]">
                           Tiết kiệm nhất
                         </span>
                       )}
@@ -164,7 +164,7 @@ export function RoomCompareModal({
                   <td key={r.roomId} className="py-3 px-3 font-semibold text-[#0F172A]">
                     {r.areaSqm} m²
                     {rooms.length > 1 && r.areaSqm === maxArea && (
-                      <span className="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">
+                      <span className="ml-1.5 text-xs font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">
                         Rộng nhất
                       </span>
                     )}
@@ -180,7 +180,7 @@ export function RoomCompareModal({
                     Cách {r.landmarkShortName}{' '}
                     <span className="font-bold text-[#0F766E]">{formatDistance(r.distanceMeters)}</span>
                     {rooms.length > 1 && r.distanceMeters === minDist && (
-                      <span className="ml-1 inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#DCFCE7] text-[#15803D]">
+                      <span className="ml-1 inline-block text-xs font-bold px-1.5 py-0.5 rounded bg-[#DCFCE7] text-[#15803D]">
                         Gần nhất
                       </span>
                     )}
@@ -195,7 +195,7 @@ export function RoomCompareModal({
                       {r.amenities.slice(0, 4).map((a) => (
                         <span
                           key={a.amenityId}
-                          className="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#334155]"
+                          className="inline-flex items-center gap-0.5 text-xs font-medium px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#334155]"
                         >
                           <Check className="w-2.5 h-2.5 text-[#0F766E]" />
                           {a.label}

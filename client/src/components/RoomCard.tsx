@@ -39,21 +39,21 @@ export function RoomCard({
         <img
           src={room.primaryImageUrl}
           alt={room.title}
-          className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03] ${
+          className={`w-full h-full object-cover ${
             isAvailable ? '' : 'grayscale-[25%] opacity-90'
           }`}
           loading="lazy"
         />
       </button>
 
-      <div className="absolute inset-x-0 top-0 p-3 flex items-center justify-between gap-2 bg-gradient-to-b from-black/45 via-black/10 to-transparent pointer-events-none">
+      <div className="absolute inset-x-0 top-0 p-3 flex items-center justify-between gap-2 bg-gradient-to-b from-black/50 via-black/15 to-transparent pointer-events-none">
         {isAvailable ? (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#16A34A] text-white shadow-sm">
-            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#15803D] text-white shadow-sm">
+            <span className="w-1.5 h-1.5 rounded-full bg-white" />
             Còn trống
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#DC2626] text-white shadow-sm">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#B91C1C] text-white shadow-sm">
             Đã nhận cọc
           </span>
         )}
@@ -61,7 +61,7 @@ export function RoomCard({
 
       <div className="absolute inset-x-0 bottom-0 p-2.5 flex items-center justify-between pointer-events-none">
         {room.ownerVerified ? (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/95 text-[#0F766E] text-[11px] font-bold shadow-xs backdrop-blur-xs border border-white/60">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white text-[#0F766E] text-xs font-bold shadow-xs border border-[#E2E8F0]">
             <BadgeCheck className="w-3.5 h-3.5 text-[#0F766E]" />
             Chính chủ duyệt
           </span>
@@ -92,7 +92,7 @@ export function RoomCard({
 
   return (
     <article
-      className={`group bg-white rounded-2xl border border-[#E2E8F0] hover:border-[#0F766E]/45 hover:shadow-lg hover:shadow-slate-200/60 transition-all duration-200 overflow-hidden ${
+      className={`group bg-white rounded-2xl border border-[#CBD5E1] hover:border-[#0F766E] hover:shadow-md transition-all duration-200 overflow-hidden ${
         isList ? 'flex flex-col sm:flex-row' : 'flex flex-col'
       }`}
     >
@@ -121,7 +121,7 @@ export function RoomCard({
               >
                 {formatMoney(room.monthlyPrice)}
               </span>
-              <span className="text-xs text-[#64748B] font-medium">/tháng</span>
+              <span className="text-xs text-[#475569] font-medium">/tháng</span>
             </div>
             <span className="inline-flex items-center text-xs font-bold text-[#475569] bg-[#F1F5F9] px-2.5 py-0.5 rounded-md shrink-0">
               {room.areaSqm}m²
@@ -137,11 +137,11 @@ export function RoomCard({
           </div>
 
           {/* Feature Pills */}
-          <div className="mt-3 flex flex-wrap gap-1.5 min-h-[26px]">
+          <div className="mt-3 flex flex-wrap gap-1.5 min-h-[28px]">
             {room.amenities.slice(0, isList ? 5 : 3).map((am) => (
               <span
                 key={am.amenityId}
-                className="text-[11px] font-medium text-[#334155] bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 rounded-md"
+                className="text-xs font-medium text-[#334155] bg-[#F8FAFC] border border-[#CBD5E1] px-2.5 py-0.5 rounded-md"
               >
                 {am.label}
               </span>
@@ -149,11 +149,11 @@ export function RoomCard({
           </div>
 
           {(room.openReportCount ?? 0) > 0 ? (
-            <div className="mt-2.5 text-[11px] font-bold text-[#DC2626] flex items-center gap-1">
+            <div className="mt-2.5 text-xs font-bold text-[#B91C1C] flex items-center gap-1">
               <span>⚠ Đang kiểm chứng phản ánh</span>
             </div>
           ) : (
-            <div className="mt-2.5 text-[11px] font-semibold text-[#0F766E] truncate">
+            <div className="mt-2.5 text-xs font-semibold text-[#0F766E] truncate">
               {(room.verifiedMatchCount ?? 0) > 0
                 ? '✓ Đã xác thực thực tế'
                 : room.showDetailedFees === false
@@ -182,7 +182,7 @@ export function RoomCard({
             <button
               type="button"
               onClick={() => onOpenDetail(room)}
-              className="flex-1 h-9 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#64748B] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="flex-1 h-9 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <Lock className="w-3.5 h-3.5" />
               <span>Đã cọc · Xem phòng khác</span>

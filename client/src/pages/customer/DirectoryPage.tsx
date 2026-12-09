@@ -270,8 +270,8 @@ export function DirectoryPage({
           <span className="text-[#0F766E] font-semibold">{selectedAreaHeading}</span>
         </nav>
 
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-[11px] sm:text-xs font-semibold text-[#15803D]">
-          <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse" />
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-xs sm:text-xs font-semibold text-[#15803D]">
+          <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
           <span>Cập nhật phòng chính chủ mỗi 15 phút</span>
         </div>
       </div>
@@ -331,7 +331,7 @@ export function DirectoryPage({
                 <button
                   type="button"
                   onClick={() => updateFilters({ q: '' })}
-                  className="absolute right-2 text-[#94A3B8] hover:text-[#334155] cursor-pointer"
+                  className="absolute right-2 text-[#475569] hover:text-[#334155] cursor-pointer"
                   aria-label="Xóa từ khóa"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -344,7 +344,7 @@ export function DirectoryPage({
           <div className="mt-3.5 p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-between gap-2">
             <div>
               <div className="text-[13px] font-bold text-[#14532D]">Chỉ hiện phòng còn trống</div>
-              <div className="text-[11px] text-[#15803D]">Ẩn các phòng đã nhận cọc</div>
+              <div className="text-xs text-[#15803D]">Ẩn các phòng đã nhận cọc</div>
             </div>
             <button
               type="button"
@@ -366,10 +366,10 @@ export function DirectoryPage({
           {/* Khu vực & Phường xã */}
           <div className="mt-5 pt-4 border-t border-[#F1F5F9]">
             <div className="flex items-center justify-between mb-2.5">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F172A]">
+              <h3 className="text-xs font-bold text-[#0F172A]">
                 Khu vực &amp; Phường xã
               </h3>
-              <span className="text-[11px] font-medium text-[#94A3B8]">Đồng Nai</span>
+              <span className="text-xs font-medium text-[#475569]">Đồng Nai</span>
             </div>
 
             <div className="space-y-2">
@@ -383,7 +383,7 @@ export function DirectoryPage({
                   />
                   <span className="font-semibold">Tất cả khu vực</span>
                 </span>
-                <span className="text-xs font-semibold text-[#94A3B8]">{totalWardRooms}</span>
+                <span className="text-xs font-semibold text-[#475569]">{totalWardRooms}</span>
               </label>
 
               {featuredWards.map((ward) => (
@@ -400,7 +400,7 @@ export function DirectoryPage({
                     />
                     <span className="font-medium truncate">{ward.name}</span>
                   </span>
-                  <span className="text-xs text-[#94A3B8] shrink-0">{ward.roomCount}</span>
+                  <span className="text-xs text-[#475569] shrink-0">{ward.roomCount}</span>
                 </label>
               ))}
             </div>
@@ -418,7 +418,7 @@ export function DirectoryPage({
 
           {/* Điểm trọng yếu quanh đây (Radio List) */}
           <div className="mt-5 pt-4 border-t border-[#F1F5F9]">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-2.5">
+            <h3 className="text-xs font-bold text-[#0F172A] mb-2.5">
               Điểm trọng yếu quanh đây
             </h3>
 
@@ -483,7 +483,7 @@ export function DirectoryPage({
                       maxDistance: filters.maxDistance === meters ? null : meters,
                     })
                   }
-                  className={`flex-1 h-7 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                  className={`flex-1 h-7 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                     filters.maxDistance === meters
                       ? 'bg-[#F0FDFA] border-[#0F766E] text-[#0F766E]'
                       : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#64748B] hover:border-[#CBD5E1]'
@@ -498,10 +498,10 @@ export function DirectoryPage({
           {/* Mức giá thuê (2x2 Button Grid) */}
           <div className="mt-5 pt-4 border-t border-[#F1F5F9]">
             <div className="flex items-center justify-between mb-2.5">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F172A]">
+              <h3 className="text-xs font-bold text-[#0F172A]">
                 Mức giá thuê
               </h3>
-              <span className="text-[11px] font-medium text-[#94A3B8]">VNĐ/tháng</span>
+              <span className="text-xs font-medium text-[#475569]">VNĐ/tháng</span>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -539,7 +539,7 @@ export function DirectoryPage({
 
           {/* Tiện ích & Lối sống */}
           <div className="mt-5 pt-4 border-t border-[#F1F5F9]">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F172A] mb-2.5">
+            <h3 className="text-xs font-bold text-[#0F172A] mb-2.5">
               Tiện ích &amp; Lối sống
             </h3>
             <div className="space-y-2">
@@ -660,7 +660,7 @@ export function DirectoryPage({
             <div className="mt-3.5 pt-3.5 border-t border-[#F1F5F9] flex flex-wrap items-center gap-2">
               <span className="text-xs text-[#64748B] font-medium">Đang lọc:</span>
               {activeChips.length === 0 ? (
-                <span className="text-xs font-medium text-[#94A3B8]">Tất cả phòng hệ thống</span>
+                <span className="text-xs font-medium text-[#475569]">Tất cả phòng hệ thống</span>
               ) : (
                 activeChips.map((chip) => (
                   <button
@@ -688,13 +688,13 @@ export function DirectoryPage({
                 {quickAddOpen && (
                   <>
                     <div className="fixed inset-0 z-20" onClick={() => setQuickAddOpen(false)} />
-                    <div className="absolute left-0 mt-2 w-72 sm:w-80 rounded-2xl bg-white border border-[#E2E8F0] shadow-xl p-3.5 z-30 space-y-3">
+                    <div className="absolute left-0 mt-2 w-72 sm:w-80 rounded-2xl bg-white border border-[#E2E8F0] shadow-md p-3.5 z-30 space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-extrabold text-[#0F172A]">Chọn nhanh tiêu chí lọc</span>
                         <button
                           type="button"
                           onClick={() => setQuickAddOpen(false)}
-                          className="p-1 text-[#94A3B8] hover:text-[#334155] cursor-pointer"
+                          className="p-1 text-[#475569] hover:text-[#334155] cursor-pointer"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -706,7 +706,7 @@ export function DirectoryPage({
                           onClick={() => updateFilters({ onlyAvailable: !filters.onlyAvailable })}
                           className={`px-2.5 py-1 rounded-full text-xs font-bold border cursor-pointer ${
                             filters.onlyAvailable
-                              ? 'bg-[#16A34A] border-[#16A34A] text-white'
+                              ? 'bg-[#15803D] border-[#15803D] text-white'
                               : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#334155]'
                           }`}
                         >
@@ -782,7 +782,7 @@ export function DirectoryPage({
               {Array.from({ length: 6 }).map((_, i) => (
                 <div
                   key={i}
-                  className="bg-white rounded-2xl border border-[#E2E8F0] h-[360px] animate-pulse p-4"
+                  className="bg-white rounded-2xl border border-[#E2E8F0] h-[360px] p-4"
                 >
                   <div className="aspect-[16/10] bg-slate-200 rounded-lg" />
                   <div className="mt-4 h-4 bg-slate-200 rounded w-3/4" />

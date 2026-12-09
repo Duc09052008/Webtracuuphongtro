@@ -97,27 +97,26 @@ export function LandingPage({
           src="./images/rooms/room-set-1-main.png"
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 w-full h-full object-cover object-center scale-105 opacity-45"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-35"
         />
         <div className="hero-scrim absolute inset-0 pointer-events-none" />
-        <div className="hero-grid-overlay absolute inset-0 pointer-events-none" />
 
         <div className="relative max-w-[1200px] mx-auto px-4 lg:px-6 py-11 lg:py-14">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             {/* Left 7 Cols: Editorial Headline + Search */}
             <div className="lg:col-span-7">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/12 border border-white/25 text-xs font-semibold tracking-wide text-emerald-100 mb-4 backdrop-blur-md">
-                <span className="w-2 h-2 rounded-full bg-[#4ADE80] animate-pulse" />
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#064E3B] border border-white/25 text-xs font-semibold text-white mb-4">
+                <span className="w-2 h-2 rounded-full bg-[#4ADE80]" />
                 <span>
                   Xác thực trực tiếp {summary.availableRooms}/{summary.totalRooms} phòng còn trống • Đồng Nai &amp; Vùng lân cận
                 </span>
               </div>
 
-              <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold leading-[1.16] tracking-tight text-white drop-shadow-xs">
+              <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold leading-[1.16] tracking-tight text-white">
                 Tìm phòng trọ xác thực quanh trường &amp; KCN – Kết nối Zalo 1 chạm
               </h1>
 
-              <p className="mt-3.5 text-base sm:text-[17px] text-teal-100/95 font-normal max-w-xl leading-relaxed">
+              <p className="mt-3.5 text-base sm:text-[17px] text-[#E2E8F0] font-normal max-w-xl leading-relaxed">
                 {siteConfig?.heroNotice?.trim() ||
                   'Cập nhật trạng thái còn trống theo thời gian thực, dự toán trọn gói điện nước và phụ phí minh bạch trước khi đi xem.'}
               </p>
@@ -125,7 +124,7 @@ export function LandingPage({
               {/* Central Search Bar */}
               <form
                 onSubmit={handleHeroSubmit}
-                className="mt-7 bg-white rounded-2xl p-2 shadow-2xl shadow-teal-950/40 border border-white/40 flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+                className="mt-7 bg-white rounded-2xl p-2 shadow-sm border border-[#CBD5E1] flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
               >
                 <div className="relative flex-1 flex items-center">
                   <Search className="w-5 h-5 text-[#0F766E] absolute left-3.5 pointer-events-none" />
@@ -134,7 +133,7 @@ export function LandingPage({
                     value={heroQuery}
                     onChange={(e) => setHeroQuery(e.target.value)}
                     placeholder="Tìm tên trường ĐH, KCN, phường/xã hoặc tên phòng..."
-                    className="w-full h-12 pl-11 pr-4 text-sm sm:text-[15px] text-[#0F172A] placeholder:text-[#94A3B8] bg-transparent outline-none"
+                    className="w-full h-12 pl-11 pr-4 text-sm sm:text-[15px] text-[#0F172A] placeholder:text-[#64748B] bg-transparent outline-none"
                   />
                 </div>
 
@@ -142,14 +141,14 @@ export function LandingPage({
                   <button
                     type="button"
                     onClick={onBrowseAllAvailable}
-                    className="h-12 px-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#F0FDFA] hover:border-[#0F766E]/40 text-[#0F766E] text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    className="h-12 px-4 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-[#F0FDFA] hover:border-[#0F766E] text-[#0F766E] text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <SlidersHorizontal className="w-4 h-4" />
                     <span>Lọc nhanh</span>
                   </button>
                   <button
                     type="submit"
-                    className="h-12 px-6 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-md shadow-teal-900/20 transition-colors cursor-pointer"
+                    className="h-12 px-6 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <span>Tìm phòng</span>
                     <ArrowRight className="w-4 h-4" />
@@ -159,13 +158,13 @@ export function LandingPage({
 
               {/* Quick Suggestion Chips */}
               <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-teal-100/85 font-medium">Tìm nhanh:</span>
+                <span className="text-[#E2E8F0] font-medium">Tìm nhanh:</span>
                 {['ĐH Lạc Hồng', 'ĐH Đồng Nai', 'KCN Amata', 'KCN Long Thành', 'Làng ĐH – Dĩ An'].map((chip) => (
                   <button
                     key={chip}
                     type="button"
                     onClick={() => onSearch(chip)}
-                    className="px-3 py-1 rounded-full bg-white/12 hover:bg-white/25 border border-white/20 text-white font-semibold transition-colors cursor-pointer backdrop-blur-xs"
+                    className="px-3 py-1 rounded-full bg-[#064E3B] hover:bg-[#0F766E] border border-white/25 text-white font-semibold transition-colors cursor-pointer"
                   >
                     {chip}
                   </button>
@@ -173,56 +172,54 @@ export function LandingPage({
               </div>
             </div>
 
-            {/* Right 5 Cols: Glassmorphic Featured Room & Live Stats Showcase */}
-            <div className="hidden lg:block lg:col-span-5">
-              <div className="rounded-2xl bg-white/10 border border-white/20 backdrop-blur-md p-4 shadow-2xl space-y-3.5">
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div className="rounded-xl bg-white/12 border border-white/15 px-3 py-2.5 text-center">
-                    <div className="text-xl font-extrabold text-[#4ADE80]">{summary.availableRooms}</div>
-                    <div className="text-[11px] text-teal-100 font-medium">Còn trống</div>
-                  </div>
-                  <div className="rounded-xl bg-white/12 border border-white/15 px-3 py-2.5 text-center">
-                    <div className="text-xl font-extrabold text-amber-300">100%</div>
-                    <div className="text-[11px] text-teal-100 font-medium">Minh bạch phí</div>
-                  </div>
-                  <div className="rounded-xl bg-white/12 border border-white/15 px-3 py-2.5 text-center">
-                    <div className="text-xl font-extrabold text-white">&lt; 1 phút</div>
-                    <div className="text-[11px] text-teal-100 font-medium">Phản hồi Zalo</div>
-                  </div>
+            {/* Right 5 Cols: Flat Non-Nested Live Stats & Spotlight Room */}
+            <div className="hidden lg:block lg:col-span-5 space-y-3.5">
+              <div className="rounded-2xl bg-[#064E3B] border border-white/25 grid grid-cols-3 divide-x divide-white/20">
+                <div className="px-3 py-3.5 text-center">
+                  <div className="text-xl font-extrabold text-[#4ADE80]">{summary.availableRooms}</div>
+                  <div className="text-xs text-[#E2E8F0] font-medium mt-0.5">Còn trống</div>
                 </div>
-
-                {spotlightRoom && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenDetail(spotlightRoom)}
-                    className="w-full text-left rounded-xl bg-white text-[#0F172A] p-3 shadow-lg hover:shadow-xl transition-all flex items-center gap-3.5 group cursor-pointer"
-                  >
-                    <img
-                      src={spotlightRoom.primaryImageUrl}
-                      alt={spotlightRoom.title}
-                      className="w-24 h-20 rounded-lg object-cover shrink-0"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#DCFCE7] text-[#15803D]">
-                          <BadgeCheck className="w-3 h-3" />
-                          Phòng nổi bật
-                        </span>
-                        <span className="text-xs font-extrabold text-[#0F766E]">
-                          {formatPriceVnd(spotlightRoom.monthlyPrice)}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs font-bold text-[#0F172A] line-clamp-2 group-hover:text-[#0F766E] transition-colors">
-                        {spotlightRoom.title}
-                      </p>
-                      <p className="mt-1 text-[11px] text-[#64748B] flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-[#0F766E]" />
-                        Cách {spotlightRoom.landmarkShortName} {formatDistance(spotlightRoom.distanceMeters)}
-                      </p>
-                    </div>
-                  </button>
-                )}
+                <div className="px-3 py-3.5 text-center">
+                  <div className="text-xl font-extrabold text-[#FCD34D]">100%</div>
+                  <div className="text-xs text-[#E2E8F0] font-medium mt-0.5">Minh bạch phí</div>
+                </div>
+                <div className="px-3 py-3.5 text-center">
+                  <div className="text-xl font-extrabold text-white">&lt; 1 phút</div>
+                  <div className="text-xs text-[#E2E8F0] font-medium mt-0.5">Phản hồi Zalo</div>
+                </div>
               </div>
+
+              {spotlightRoom && (
+                <button
+                  type="button"
+                  onClick={() => onOpenDetail(spotlightRoom)}
+                  className="w-full text-left rounded-2xl bg-white text-[#0F172A] p-4 border border-[#CBD5E1] shadow-sm hover:border-[#0F766E] transition-colors flex items-center gap-3.5 group cursor-pointer"
+                >
+                  <img
+                    src={spotlightRoom.primaryImageUrl}
+                    alt={spotlightRoom.title}
+                    className="w-24 h-20 rounded-xl object-cover shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#DCFCE7] text-[#15803D]">
+                        <BadgeCheck className="w-3.5 h-3.5" />
+                        Phòng nổi bật
+                      </span>
+                      <span className="text-xs font-extrabold text-[#0F766E]">
+                        {formatPriceVnd(spotlightRoom.monthlyPrice)}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-xs font-bold text-[#0F172A] line-clamp-2 group-hover:text-[#0F766E] transition-colors">
+                      {spotlightRoom.title}
+                    </p>
+                    <p className="mt-1 text-xs text-[#475569] flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />
+                      Cách {spotlightRoom.landmarkShortName} {formatDistance(spotlightRoom.distanceMeters)}
+                    </p>
+                  </div>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -255,7 +252,7 @@ export function LandingPage({
           <section className="mt-7 bg-white rounded-2xl border border-[#CCFBF1] shadow-sm p-5 sm:p-6">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
-                <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0F766E]">
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F766E]">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Gợi ý trọ thông minh trong 10 giây</span>
                 </div>
@@ -263,14 +260,14 @@ export function LandingPage({
                   Chọn nơi học / làm việc &amp; ngân sách để lọc đúng phòng phù hợp nhất
                 </h2>
               </div>
-              <span className="text-xs font-semibold text-[#64748B] bg-[#F8FAFC] px-3 py-1.5 rounded-full border border-[#E2E8F0] self-start lg:self-auto">
+              <span className="text-xs font-semibold text-[#475569] bg-[#F8FAFC] px-3 py-1.5 rounded-full border border-[#CBD5E1] self-start lg:self-auto">
                 Dành riêng cho Sinh viên &amp; Công nhân đi làm ca
               </span>
             </div>
 
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">
+                <label className="block text-xs font-bold text-[#334155] mb-1.5">
                   1. Bạn học / làm ở đâu?
                 </label>
                 <select
@@ -288,7 +285,7 @@ export function LandingPage({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">
+                <label className="block text-xs font-bold text-[#334155] mb-1.5">
                   2. Giá thuê hàng tháng?
                 </label>
                 <select
@@ -304,7 +301,7 @@ export function LandingPage({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">
+                <label className="block text-xs font-bold text-[#334155] mb-1.5">
                   3. Ưu tiên số 1?
                 </label>
                 <select
@@ -345,7 +342,7 @@ export function LandingPage({
         <section className="mt-9">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-5">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">
+              <span className="text-xs font-bold text-[#0F766E]">
                 Khám phá theo vị trí
               </span>
               <h2 className="mt-1 text-xl sm:text-2xl font-extrabold text-[#0F172A] tracking-tight">
@@ -375,7 +372,7 @@ export function LandingPage({
                     <div className="w-10 h-10 rounded-lg bg-[#F0FDFA] border border-[#CCFBF1] text-[#0F766E] group-hover:bg-[#0F766E] group-hover:text-white flex items-center justify-center transition-colors shrink-0">
                       <DynamicIcon name={lm.iconName} className="w-5 h-5" />
                     </div>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#DCFCE7] text-[#15803D]">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#DCFCE7] text-[#15803D]">
                       {lm.availableCount} trống
                     </span>
                   </div>
@@ -399,7 +396,7 @@ export function LandingPage({
         <section ref={roomsSectionRef} className="mt-12 scroll-mt-20">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
             <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#16A34A]">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#15803D]">
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Trạng thái xác thực theo thời gian thực</span>
               </div>
