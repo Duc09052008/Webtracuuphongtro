@@ -83,14 +83,14 @@ export function Navbar({
           <div className="leading-tight">
             <div className="flex items-center gap-1.5">
               <span className="text-[18px] sm:text-[19px] font-extrabold tracking-tight text-[#0F172A] group-hover:text-[#0F766E] transition-colors whitespace-nowrap">
-                Nexus Trọ
+                Phòng Trọ Nexus
               </span>
               <span className="hidden sm:inline-block text-xs font-bold px-2 py-0.5 rounded bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1] shrink-0">
                 Xác thực
               </span>
             </div>
             <p className="hidden md:block text-xs text-[#475569] font-medium">
-              Tìm trọ khu vực &amp; Kết nối Zalo
+              Tra cứu phòng xác thực &amp; Kết nối Zalo
             </p>
           </div>
         </button>

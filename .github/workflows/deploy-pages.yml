@@ -31,6 +31,8 @@ jobs:
         run: npm ci
       - name: Build static bundle for GitHub Pages
         working-directory: client
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
         run: npx tsc -b && npx vite build --outDir dist
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

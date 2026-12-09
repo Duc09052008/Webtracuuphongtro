@@ -370,3 +370,38 @@ export interface AdminOverviewResponse {
   }[];
   siteConfig?: SiteConfig;
 }
+
+export interface VisitorAnalyticsResponse {
+  range: '24h' | '7d' | '30d';
+  generatedAt: string;
+  summary: {
+    onlineNow: number;
+    todayVisits: number;
+    todayUniqueSessions: number;
+    rangeVisits: number;
+    rangeUniqueSessions: number;
+    totalAllTimeVisits: number;
+  };
+  onlineByDevice: { name: string; count: number }[];
+  byDevice: { name: string; visits: number; uniqueSessions: number }[];
+  byOs: { name: string; visits: number; uniqueSessions: number }[];
+  byBrowser: { name: string; visits: number; uniqueSessions: number }[];
+  topPages: { pageName: string; roomCode: string; visits: number; uniqueSessions: number }[];
+  hourlyTrend: { hourLabel: string; visits: number; uniqueSessions: number }[];
+  recentVisits: {
+    visitId: number;
+    sessionId: string;
+    pageName: string;
+    pagePath: string;
+    roomCode?: string | null;
+    deviceType: string;
+    osName: string;
+    browserName: string;
+    screenResolution?: string | null;
+    clientIp?: string | null;
+    referrer?: string | null;
+    visitedAt: string;
+    userName?: string | null;
+    userRole?: string | null;
+  }[];
+}

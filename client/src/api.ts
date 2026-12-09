@@ -23,19 +23,84 @@ import type {
   UpsertTenantPayload,
   UserRole,
   CreateMonthlyBillPayload,
+  VisitorAnalyticsResponse,
 } from './types';
 
 const TOKEN_STORAGE_KEY = 'nexus_auth_token';
+const API_BASE_STORAGE_KEY = 'nexus_api_base';
+const VISITOR_SESSION_KEY = 'nexus_visitor_session_id';
 
-// Detects whether live .NET + SQL Server backend is reachable; falls back cleanly for GitHub Pages static hosting
+function resolveInitialApiBase(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const paramApi = params.get('api');
+    if (paramApi) {
+      const trimmed = paramApi.trim().replace(/\/+$/, '');
+      if (trimmed === 'clear' || trimmed === 'local' || trimmed === 'static') {
+        localStorage.removeItem(API_BASE_STORAGE_KEY);
+      } else if (/^https?:\/\//i.test(trimmed)) {
+        localStorage.setItem(API_BASE_STORAGE_KEY, trimmed);
+        return trimmed;
+      }
+    }
+    const stored = localStorage.getItem(API_BASE_STORAGE_KEY);
+    if (stored && /^https?:\/\//i.test(stored.trim())) {
+      return stored.trim().replace(/\/+$/, '');
+    }
+  } catch {
+    // ignore storage access issues
+  }
+  const envUrl = (import.meta.env.VITE_API_URL as string | undefined)?.trim() ?? '';
+  return envUrl ? envUrl.replace(/\/+$/, '') : '';
+}
+
+let customApiBase = resolveInitialApiBase();
+
+// Detects whether live .NET + SQL Server backend is reachable; allows Option C remote API URL even on static hosts
 let useStaticFallback =
   typeof window !== 'undefined' &&
+  !customApiBase &&
   (window.location.hostname.endsWith('github.io') ||
     window.location.hostname.endsWith('pages.dev') ||
+    window.location.hostname.endsWith('vercel.app') ||
     window.location.protocol === 'file:');
 
 export function isStaticFallbackMode(): boolean {
   return useStaticFallback;
+}
+
+export function getApiConnectionInfo(): { mode: 'live' | 'static'; apiBase: string } {
+  return {
+    mode: useStaticFallback ? 'static' : 'live',
+    apiBase: customApiBase || (typeof window !== 'undefined' ? window.location.origin : ''),
+  };
+}
+
+export function setCustomApiBase(url: string | null): void {
+  const clean = (url ?? '').trim().replace(/\/+$/, '');
+  if (!clean) {
+    localStorage.removeItem(API_BASE_STORAGE_KEY);
+    customApiBase = (import.meta.env.VITE_API_URL as string | undefined)?.trim().replace(/\/+$/, '') ?? '';
+  } else {
+    localStorage.setItem(API_BASE_STORAGE_KEY, clean);
+    customApiBase = clean;
+    useStaticFallback = false;
+  }
+}
+
+export function getVisitorSessionId(): string {
+  try {
+    let id = sessionStorage.getItem(VISITOR_SESSION_KEY) || localStorage.getItem(VISITOR_SESSION_KEY);
+    if (!id) {
+      id = `nx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+    sessionStorage.setItem(VISITOR_SESSION_KEY, id);
+    localStorage.setItem(VISITOR_SESSION_KEY, id);
+    return id;
+  } catch {
+    return `nx-${Date.now().toString(36)}`;
+  }
 }
 
 export function getStoredToken(): string | null {
@@ -82,7 +147,8 @@ async function requestJson<T>(url: string, init: RequestInit | undefined, fallba
   }
 
   try {
-    const res = await fetch(url, { ...init, headers });
+    const targetUrl = customApiBase && url.startsWith('/') ? `${customApiBase}${url}` : url;
+    const res = await fetch(targetUrl, { ...init, headers });
     const contentType = res.headers.get('content-type') || '';
 
     // If static host returns 404 HTML instead of API JSON, switch gracefully to static fallback store
@@ -680,5 +746,36 @@ export function adminDeleteRoom(
     `/api/admin/rooms/${roomId}`,
     { method: 'DELETE' },
     () => staticApi.adminDeleteRoom(roomId, getStoredToken())
+  );
+}
+
+export function trackVisitorPage(
+  pageName: string,
+  pagePath: string,
+  roomCode?: string | null
+): Promise<{ recorded: boolean }> {
+  const payload = {
+    sessionId: getVisitorSessionId(),
+    pageName,
+    pagePath,
+    roomCode: roomCode ?? null,
+    screenWidth: typeof window !== 'undefined' ? window.screen?.width || window.innerWidth : undefined,
+    screenHeight: typeof window !== 'undefined' ? window.screen?.height || window.innerHeight : undefined,
+    referrer: typeof document !== 'undefined' && document.referrer ? document.referrer.slice(0, 220) : null,
+  };
+  return requestJson(
+    '/api/analytics/visit',
+    { method: 'POST', body: JSON.stringify(payload) },
+    () => staticApi.recordVisit(payload, getStoredToken())
+  ).catch(() => ({ recorded: false }));
+}
+
+export function fetchAdminAnalytics(
+  range: '24h' | '7d' | '30d' = '24h'
+): Promise<VisitorAnalyticsResponse> {
+  return requestJson(
+    `/api/admin/analytics?range=${range}`,
+    undefined,
+    () => staticApi.adminAnalytics(range, getStoredToken())
   );
 }

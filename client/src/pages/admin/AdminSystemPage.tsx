@@ -1,4 +1,5 @@
 import {
+  Activity,
   ArrowLeft,
   BadgeCheck,
   BarChart3,
@@ -13,17 +14,22 @@ import {
   Flag,
   KeyRound,
   MessageCircle,
+  Monitor,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
+  Server,
   ShieldAlert,
   SlidersHorizontal,
+  Smartphone,
+  Tablet,
   Trash2,
   UserPlus,
   Users,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   adminCreateLandmark,
   adminCreateRoom,
@@ -40,8 +46,11 @@ import {
   adminUpdateSettings,
   adminUpdateUser,
   adminUpdateWard,
+  fetchAdminAnalytics,
   fetchAdminOverview,
+  getApiConnectionInfo,
   resolveReport,
+  setCustomApiBase,
   updateRoomApproval,
   updateUserStatus,
 } from '../../api';
@@ -55,6 +64,7 @@ import type {
   Room,
   UpsertRoomPayload,
   UserRole,
+  VisitorAnalyticsResponse,
   Ward,
 } from '../../types';
 import { formatPriceVnd, formatRelativeTime, isValidVnPhone } from '../../utils/format';
@@ -70,8 +80,19 @@ interface AdminSystemPageProps {
   onViewRoom: (room: Room) => void;
 }
 
-type AdminTab = 'rooms' | 'users' | 'reports' | 'logs';
+type AdminTab = 'rooms' | 'users' | 'reports' | 'traffic' | 'logs';
 const ADMIN_ROOM_PAGE_SIZE = 10;
+
+function pageDisplayName(pageName: string, roomCode?: string | null): string {
+  if (pageName === 'detail' && roomCode) return `Chi tiết phòng ${roomCode}`;
+  if (pageName === 'landing') return 'Trang chủ';
+  if (pageName === 'directory') return 'Danh sách tìm trọ';
+  if (pageName === 'saved') return 'Phòng đã lưu & Lịch sử';
+  if (pageName === 'landlord') return 'Cổng Chủ trọ';
+  if (pageName === 'admin') return 'Trang Quản trị';
+  if (pageName === 'auth') return 'Đăng nhập / Đăng ký';
+  return pageName;
+}
 
 function approvalViLabel(s: ApprovalStatus): string {
   if (s === 'APPROVED') return 'Đã duyệt';
@@ -165,15 +186,41 @@ export function AdminSystemPage({
   const [siteDefaultContact, setSiteDefaultContact] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
 
+  // Real-time Visitor & Device Analytics + Option C Connector
+  const [analytics, setAnalytics] = useState<VisitorAnalyticsResponse | null>(null);
+  const [analyticsRange, setAnalyticsRange] = useState<'24h' | '7d' | '30d'>('24h');
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [autoRefreshTraffic, setAutoRefreshTraffic] = useState(true);
+  const [connInfo, setConnInfo] = useState(() => getApiConnectionInfo());
+  const [apiBaseInput, setApiBaseInput] = useState(() =>
+    getApiConnectionInfo().mode === 'live' ? getApiConnectionInfo().apiBase : ''
+  );
+
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 2800);
   };
 
+  const loadAnalytics = useCallback(async (range: '24h' | '7d' | '30d', silent = false) => {
+    if (!silent) setAnalyticsLoading(true);
+    try {
+      const res = await fetchAdminAnalytics(range);
+      setAnalytics(res);
+      setConnInfo(getApiConnectionInfo());
+    } catch {
+      // ignore transient poll error
+    } finally {
+      if (!silent) setAnalyticsLoading(false);
+    }
+  }, []);
+
   const loadOverview = async () => {
     setLoading(true);
     try {
-      const res = await fetchAdminOverview();
+      const [res] = await Promise.all([
+        fetchAdminOverview(),
+        loadAnalytics(analyticsRange, true),
+      ]);
       setData(res);
       if (res.siteConfig) {
         setSiteHeroNotice(res.siteConfig.heroNotice);
@@ -189,6 +236,30 @@ export function AdminSystemPage({
   useEffect(() => {
     loadOverview();
   }, []);
+
+  useEffect(() => {
+    loadAnalytics(analyticsRange);
+  }, [analyticsRange, loadAnalytics]);
+
+  useEffect(() => {
+    if (tab !== 'traffic' || !autoRefreshTraffic) return;
+    const timer = window.setInterval(() => {
+      void loadAnalytics(analyticsRange, true);
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [tab, autoRefreshTraffic, analyticsRange, loadAnalytics]);
+
+  const handleSaveApiBase = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = apiBaseInput.trim();
+    if (trimmed && !/^https?:\/\//i.test(trimmed)) {
+      showToast('URL máy chủ API phải bắt đầu bằng https:// hoặc http://');
+      return;
+    }
+    setCustomApiBase(trimmed || null);
+    showToast(trimmed ? 'Đang kết nối lại tới máy chủ SQL Server từ xa...' : 'Đã khôi phục chế độ mặc định, đang tải lại...');
+    setTimeout(() => window.location.reload(), 500);
+  };
 
   const visibleRooms = useMemo(() => {
     if (!data) return [];
@@ -684,6 +755,11 @@ export function AdminSystemPage({
             { id: 'rooms', label: `Kiểm duyệt & Phòng · ${data.rooms.length}`, icon: ShieldAlert },
             { id: 'users', label: `Chủ trọ, Khách & MK · ${data.users.length}`, icon: Users },
             { id: 'reports', label: `Báo cáo sai tin · ${data.stats.openReports} mở`, icon: Flag },
+            {
+              id: 'traffic',
+              label: `Lưu lượng & Thiết bị · ${analytics?.summary.onlineNow ?? 0} online`,
+              icon: Activity,
+            },
             { id: 'logs', label: 'Trang chủ, Khu vực & Nhật ký', icon: BarChart3 },
           ].map((item) => {
             const Icon = item.icon;
@@ -692,7 +768,7 @@ export function AdminSystemPage({
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id as AdminTab)}
-                className={`h-10 px-4 rounded-lg text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                className={`py-2 px-4 rounded-lg text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer ${
                   tab === item.id ? 'bg-[#0F766E] text-white' : 'text-[#475569] hover:bg-[#F8FAFC]'
                 }`}
               >
@@ -1553,6 +1629,341 @@ export function AdminSystemPage({
               })
             )}
           </section>
+        )}
+
+        {/* TAB 3.5: REAL-TIME VISITOR TRAFFIC & DEVICE ANALYTICS */}
+        {tab === 'traffic' && (
+          <div className="space-y-5">
+            {/* Live Control Bar + Option C Backend Link */}
+            <section className="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] text-xs font-bold">
+                      <span className="w-2 h-2 rounded-full bg-[#15803D]" />
+                      <span>Đang trực tuyến: {analytics?.summary.onlineNow ?? 0} phiên (5 phút qua)</span>
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${
+                        connInfo.mode === 'live'
+                          ? 'bg-[#F0FDFA] text-[#0F766E]'
+                          : 'bg-amber-50 text-amber-800'
+                      }`}
+                    >
+                      <Server className="w-3.5 h-3.5" />
+                      <span>
+                        {connInfo.mode === 'live'
+                          ? 'Kết nối SQL Server trực tiếp'
+                          : 'Chế độ tĩnh trình duyệt (chưa gắn Backend SQL)'}
+                      </span>
+                    </span>
+                  </div>
+                  <h2 className="mt-2 text-base font-extrabold text-[#0F172A]">
+                    Thống kê lượt truy cập &amp; thiết bị theo thời gian thực
+                  </h2>
+                  <p className="text-xs text-[#475569] max-w-[65ch]">
+                    Dữ liệu thiết bị (Mobile/Desktop), hệ điều hành, trình duyệt (Zalo/Chrome/Safari) và phòng được xem nhiều nhất lưu trong bảng VisitorLogs trên SQL Server.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-lg bg-[#F1F5F9] p-1 gap-1">
+                    {(['24h', '7d', '30d'] as const).map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => setAnalyticsRange(r)}
+                        className={`py-1.5 px-3 rounded-md text-xs font-bold cursor-pointer transition-colors ${
+                          analyticsRange === r
+                            ? 'bg-white text-[#0F172A] shadow-xs'
+                            : 'text-[#475569] hover:text-[#0F172A]'
+                        }`}
+                      >
+                        {r === '24h' ? '24 giờ' : r === '7d' ? '7 ngày' : '30 ngày'}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAutoRefreshTraffic((prev) => !prev)}
+                    className={`py-2 px-3 rounded-lg text-xs font-bold border cursor-pointer ${
+                      autoRefreshTraffic
+                        ? 'bg-[#F0FDFA] border-[#99F6E4] text-[#0F766E]'
+                        : 'bg-white border-[#CBD5E1] text-[#475569]'
+                    }`}
+                  >
+                    {autoRefreshTraffic ? 'Tự động cập nhật: Bật (15s)' : 'Tự động cập nhật: Tắt'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => loadAnalytics(analyticsRange)}
+                    disabled={analyticsLoading}
+                    className="py-2 px-3 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${analyticsLoading ? 'animate-spin' : ''}`} />
+                    <span>Làm mới</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="h-px bg-[#E2E8F0]" />
+
+              {/* Option C Remote API Connector */}
+              <form onSubmit={handleSaveApiBase} className="flex flex-col sm:flex-row sm:items-end gap-3">
+                <div className="flex-1 min-w-0">
+                  <label className="block text-xs font-bold text-[#334155] mb-1">
+                    Địa chỉ Backend API / Cloudflare Tunnel (Phương án C nối web tĩnh về SQL Server)
+                  </label>
+                  <input
+                    type="url"
+                    value={apiBaseInput}
+                    onChange={(e) => setApiBaseInput(e.target.value)}
+                    placeholder="VD: https://api-nexus.trycloudflare.com (để trống nếu dùng cùng máy chủ / mặc định)"
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-medium text-[#0F172A] outline-none focus:border-[#0F766E]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="py-2.5 px-4 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-bold cursor-pointer shrink-0"
+                >
+                  Áp dụng nguồn SQL
+                </button>
+              </form>
+            </section>
+
+            {/* 4 Real-time KPI Cards */}
+            {(() => {
+              const s = analytics?.summary;
+              const totalRangeVisits = s?.rangeVisits ?? 0;
+              const mobileVisits =
+                analytics?.byDevice.find((d) => d.name === 'Mobile')?.visits ?? 0;
+              const mobilePct =
+                totalRangeVisits > 0 ? Math.round((mobileVisits / totalRangeVisits) * 100) : 0;
+              return (
+                <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
+                    <div className="text-xs font-bold text-[#475569]">Đang truy cập (5 phút qua)</div>
+                    <div className="mt-1.5 text-2xl font-extrabold text-[#15803D]">
+                      {s?.onlineNow ?? 0} phiên
+                    </div>
+                    <div className="mt-1 text-xs text-[#475569]">
+                      {analytics?.onlineByDevice.length
+                        ? analytics.onlineByDevice.map((d) => `${d.name}: ${d.count}`).join(' · ')
+                        : 'Cập nhật mỗi 15 giây'}
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
+                    <div className="text-xs font-bold text-[#475569]">Lượt xem hôm nay</div>
+                    <div className="mt-1.5 text-2xl font-extrabold text-[#0F766E]">
+                      {s?.todayVisits ?? 0} lượt
+                    </div>
+                    <div className="mt-1 text-xs text-[#475569]">
+                      {s?.todayUniqueSessions ?? 0} thiết bị / phiên riêng
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
+                    <div className="text-xs font-bold text-[#475569]">
+                      Trong kỳ ({analyticsRange === '24h' ? '24h' : analyticsRange === '7d' ? '7 ngày' : '30 ngày'})
+                    </div>
+                    <div className="mt-1.5 text-2xl font-extrabold text-[#0F172A]">
+                      {s?.rangeVisits ?? 0} lượt
+                    </div>
+                    <div className="mt-1 text-xs text-[#475569]">
+                      Tổng tích lũy: {s?.totalAllTimeVisits ?? 0} lượt
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
+                    <div className="text-xs font-bold text-[#475569]">Tỉ lệ dùng Điện thoại</div>
+                    <div className="mt-1.5 text-2xl font-extrabold text-[#0068FF]">
+                      {mobilePct}%
+                    </div>
+                    <div className="mt-1 text-xs text-[#475569]">
+                      {mobileVisits} / {totalRangeVisits} lượt truy cập
+                    </div>
+                  </div>
+                </section>
+              );
+            })()}
+
+            {/* Device, OS & Browser Breakdowns */}
+            <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {[
+                {
+                  title: 'Loại thiết bị',
+                  items: analytics?.byDevice ?? [],
+                  barColor: 'bg-[#0F766E]',
+                },
+                {
+                  title: 'Hệ điều hành',
+                  items: analytics?.byOs ?? [],
+                  barColor: 'bg-[#0068FF]',
+                },
+                {
+                  title: 'Trình duyệt & Nền tảng',
+                  items: analytics?.byBrowser ?? [],
+                  barColor: 'bg-[#15803D]',
+                },
+              ].map((panel) => {
+                const maxVal = Math.max(1, ...panel.items.map((i) => i.visits));
+                const total = Math.max(1, panel.items.reduce((acc, i) => acc + i.visits, 0));
+                return (
+                  <div key={panel.title} className="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-3">
+                    <h3 className="text-sm font-extrabold text-[#0F172A]">{panel.title}</h3>
+                    {panel.items.length === 0 ? (
+                      <p className="text-xs text-[#475569]">Chưa có dữ liệu truy cập trong khoảng thời gian này.</p>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {panel.items.map((item) => {
+                          const pct = Math.round((item.visits / total) * 100);
+                          const widthPct = Math.max(6, Math.round((item.visits / maxVal) * 100));
+                          return (
+                            <div key={item.name} className="space-y-1">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="font-bold text-[#0F172A] inline-flex items-center gap-1.5">
+                                  {item.name === 'Mobile' && <Smartphone className="w-3.5 h-3.5 text-[#0F766E]" />}
+                                  {item.name === 'Tablet' && <Tablet className="w-3.5 h-3.5 text-[#0F766E]" />}
+                                  {item.name === 'Desktop' && <Monitor className="w-3.5 h-3.5 text-[#0F766E]" />}
+                                  <span>{item.name}</span>
+                                </span>
+                                <span className="text-[#475569] font-semibold">
+                                  {item.visits} lượt ({pct}%)
+                                </span>
+                              </div>
+                              <div className="h-2 rounded-full bg-[#F1F5F9] overflow-hidden">
+                                <div className={`h-full rounded-full ${panel.barColor}`} style={{ width: `${widthPct}%` }} />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </section>
+
+            {/* Hourly Trend + Top Pages Viewed */}
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div className="lg:col-span-7 bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-extrabold text-[#0F172A]">Lưu lượng theo giờ (24h qua)</h3>
+                  <span className="text-xs text-[#475569]">Số lượt xem theo khung giờ</span>
+                </div>
+                {!analytics || analytics.hourlyTrend.length === 0 ? (
+                  <p className="text-xs text-[#475569] py-6">Chưa ghi nhận lượt truy cập trong 24 giờ qua.</p>
+                ) : (
+                  <div className="flex items-end gap-2 h-40 pt-4 overflow-x-auto pb-1">
+                    {(() => {
+                      const maxH = Math.max(1, ...analytics.hourlyTrend.map((h) => h.visits));
+                      return analytics.hourlyTrend.map((h, idx) => {
+                        const barHeight = Math.max(12, Math.round((h.visits / maxH) * 100));
+                        return (
+                          <div key={`${h.hourLabel}-${idx}`} className="flex-1 min-w-[34px] flex flex-col items-center justify-end h-full gap-1">
+                            <span className="text-xs font-bold text-[#0F766E]">{h.visits}</span>
+                            <div className="w-full max-w-[28px] bg-[#0F766E] rounded-t-md" style={{ height: `${barHeight}%` }} />
+                            <span className="text-xs text-[#475569] whitespace-nowrap">{h.hourLabel}</span>
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
+                )}
+              </div>
+
+              <div className="lg:col-span-5 bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-3">
+                <h3 className="text-sm font-extrabold text-[#0F172A]">Trang &amp; Phòng được xem nhiều nhất</h3>
+                {!analytics || analytics.topPages.length === 0 ? (
+                  <p className="text-xs text-[#475569]">Chưa có dữ liệu trang được xem.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {analytics.topPages.map((pg, idx) => (
+                      <div
+                        key={`${pg.pageName}-${pg.roomCode}-${idx}`}
+                        className="px-3 py-2 rounded-lg bg-[#F8FAFC] flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="font-bold text-[#0F172A] truncate">
+                          {pageDisplayName(pg.pageName, pg.roomCode)}
+                        </div>
+                        <div className="text-[#475569] shrink-0">
+                          <strong className="text-[#0F766E]">{pg.visits}</strong> lượt · {pg.uniqueSessions} phiên
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* Real-time Recent Visits Log Table */}
+            <section className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
+              <div className="p-4 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-extrabold text-[#0F172A]">
+                  Nhật ký thiết bị truy cập gần nhất · {analytics?.recentVisits.length ?? 0} lượt
+                </h3>
+                <span className="text-xs text-[#475569]">
+                  Ghi nhận trực tiếp khi khách mở trang trên điện thoại / máy tính
+                </span>
+              </div>
+              <div className="h-px bg-[#E2E8F0]" />
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-[#F8FAFC] text-xs font-bold text-[#475569]">
+                      <th className="py-3 px-4">Thời gian</th>
+                      <th className="py-3 px-4">Thiết bị / Hệ điều hành</th>
+                      <th className="py-3 px-4">Trình duyệt &amp; Màn hình</th>
+                      <th className="py-3 px-4">Trang đang xem</th>
+                      <th className="py-3 px-4">Phiên / IP</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9] text-xs">
+                    {(!analytics || analytics.recentVisits.length === 0) ? (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-[#475569]">
+                          Chưa có bản ghi truy cập nào. Mở trang chủ hoặc trang phòng trọ để hệ thống ghi log tự động.
+                        </td>
+                      </tr>
+                    ) : (
+                      analytics.recentVisits.map((v) => (
+                        <tr key={v.visitId} className="hover:bg-[#F8FAFC]">
+                          <td className="py-3 px-4 whitespace-nowrap text-[#0F172A] font-semibold">
+                            {formatRelativeTime(v.visitedAt)}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1.5 font-bold text-[#0F172A]">
+                              {v.deviceType === 'Mobile' && <Smartphone className="w-3.5 h-3.5 text-[#0F766E]" />}
+                              {v.deviceType === 'Tablet' && <Tablet className="w-3.5 h-3.5 text-[#0F766E]" />}
+                              {v.deviceType === 'Desktop' && <Monitor className="w-3.5 h-3.5 text-[#0F766E]" />}
+                              <span>{v.deviceType}</span>
+                            </span>
+                            <span className="ml-1.5 text-[#475569]">· {v.osName}</span>
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap text-[#334155]">
+                            <span className="font-semibold">{v.browserName}</span>
+                            {v.screenResolution && (
+                              <span className="ml-1.5 text-[#475569]">({v.screenResolution})</span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 text-[#0F172A] font-semibold">
+                            <span>{pageDisplayName(v.pageName, v.roomCode)}</span>
+                            {v.userName && (
+                              <span className="ml-2 px-2 py-0.5 rounded-full bg-[#F0FDFA] text-[#0F766E] text-xs font-bold">
+                                {v.userName}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap text-[#475569]">
+                            <div>{v.clientIp || 'Ẩn danh'}</div>
+                            <div className="text-xs text-[#64748B]">{v.sessionId.slice(0, 12)}</div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
         )}
 
         {/* TAB 4: STOREFRONT CONTROL, LANDMARK ANALYTICS, WARD/LANDMARK CRUD & AUDIT LOGS */}

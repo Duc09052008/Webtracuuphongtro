@@ -55,6 +55,29 @@ public static class SchemaInitializer
                     CreatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
                 );
             END
+
+            IF OBJECT_ID(N'dbo.VisitorLogs', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.VisitorLogs (
+                    VisitId BIGINT IDENTITY(1,1) PRIMARY KEY,
+                    SessionId NVARCHAR(64) NOT NULL,
+                    PageName NVARCHAR(40) NOT NULL,
+                    PagePath NVARCHAR(180) NOT NULL,
+                    RoomCode NVARCHAR(24) NULL,
+                    DeviceType NVARCHAR(24) NOT NULL,
+                    OsName NVARCHAR(40) NOT NULL,
+                    BrowserName NVARCHAR(40) NOT NULL,
+                    ScreenResolution NVARCHAR(24) NULL,
+                    ClientIp NVARCHAR(64) NULL,
+                    UserAgent NVARCHAR(400) NULL,
+                    Referrer NVARCHAR(240) NULL,
+                    UserId INT NULL,
+                    VisitedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+                );
+                CREATE INDEX IX_VisitorLogs_VisitedAt
+                    ON dbo.VisitorLogs (VisitedAt DESC)
+                    INCLUDE (SessionId, DeviceType, OsName, BrowserName, PageName, RoomCode);
+            END
             """);
 
         var existingCount = await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM dbo.RoomTenants");

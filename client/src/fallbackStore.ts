@@ -24,6 +24,7 @@ import type {
   UpsertRoomPayload,
   UpsertTenantPayload,
   UserRole,
+  VisitorAnalyticsResponse,
   Ward,
   Landmark,
   Amenity,
@@ -88,6 +89,23 @@ interface StoredInquiry {
   createdAt: string;
 }
 
+interface StoredVisitorLog {
+  visitId: number;
+  sessionId: string;
+  pageName: string;
+  pagePath: string;
+  roomCode?: string | null;
+  deviceType: string;
+  osName: string;
+  browserName: string;
+  screenResolution?: string | null;
+  clientIp?: string | null;
+  referrer?: string | null;
+  visitedAt: string;
+  userName?: string | null;
+  userRole?: string | null;
+}
+
 interface StaticDbState {
   users: StoredUser[];
   wards: Ward[];
@@ -101,6 +119,7 @@ interface StaticDbState {
   logs: StoredLog[];
   tenants?: RoomTenant[];
   bills?: MonthlyBill[];
+  visitorLogs?: StoredVisitorLog[];
   siteConfig: SiteConfig;
 }
 
@@ -1911,5 +1930,163 @@ export const staticApi = {
 
   adminDeleteRoom(roomId: number, token: string | null) {
     return this.deleteLandlordRoom(roomId, token, true);
+  },
+
+  recordVisit(
+    payload: {
+      sessionId: string;
+      pageName: string;
+      pagePath: string;
+      roomCode?: string | null;
+      screenWidth?: number;
+      screenHeight?: number;
+      referrer?: string | null;
+    },
+    token: string | null
+  ) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!db.visitorLogs) db.visitorLogs = [];
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent.toLowerCase() : '';
+    const deviceType = /ipad|tablet/.test(ua)
+      ? 'Tablet'
+      : /mobi|iphone|ipod|android/.test(ua)
+      ? 'Mobile'
+      : 'Desktop';
+    const osName = /iphone|ipad|ipod/.test(ua)
+      ? 'iOS'
+      : /android/.test(ua)
+      ? 'Android'
+      : /windows/.test(ua)
+      ? 'Windows'
+      : /mac os|macintosh/.test(ua)
+      ? 'macOS'
+      : /linux/.test(ua)
+      ? 'Linux'
+      : 'Khác';
+    const browserName = /zalo/.test(ua)
+      ? 'Zalo WebView'
+      : /edg\//.test(ua)
+      ? 'Edge'
+      : /chrome\//.test(ua)
+      ? 'Chrome'
+      : /firefox\//.test(ua)
+      ? 'Firefox'
+      : /safari\//.test(ua)
+      ? 'Safari'
+      : 'Khác';
+
+    const nextId = Math.max(0, ...db.visitorLogs.map((v) => v.visitId)) + 1;
+    db.visitorLogs.unshift({
+      visitId: nextId,
+      sessionId: payload.sessionId,
+      pageName: payload.pageName,
+      pagePath: payload.pagePath,
+      roomCode: payload.roomCode ?? null,
+      deviceType,
+      osName,
+      browserName,
+      screenResolution:
+        payload.screenWidth && payload.screenHeight
+          ? `${payload.screenWidth}x${payload.screenHeight}`
+          : null,
+      clientIp: 'Static Demo (Browser)',
+      referrer: payload.referrer ?? null,
+      visitedAt: new Date().toISOString(),
+      userName: user?.fullName ?? null,
+      userRole: user?.role ?? null,
+    });
+    if (db.visitorLogs.length > 250) {
+      db.visitorLogs = db.visitorLogs.slice(0, 250);
+    }
+    saveDb(db);
+    return { recorded: true, deviceType, osName, browserName };
+  },
+
+  adminAnalytics(range: '24h' | '7d' | '30d', token: string | null): VisitorAnalyticsResponse {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    const logs = db.visitorLogs ?? [];
+    const now = Date.now();
+    const fiveMinAgo = now - 5 * 60_000;
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const rangeHours = range === '30d' ? 24 * 30 : range === '7d' ? 24 * 7 : 24;
+    const rangeStart = now - rangeHours * 3600_000;
+
+    const onlineLogs = logs.filter((l) => new Date(l.visitedAt).getTime() >= fiveMinAgo);
+    const todayLogs = logs.filter((l) => new Date(l.visitedAt).getTime() >= todayStart.getTime());
+    const rangeLogs = logs.filter((l) => new Date(l.visitedAt).getTime() >= rangeStart);
+
+    const uniq = (arr: StoredVisitorLog[]) => new Set(arr.map((i) => i.sessionId)).size;
+    const groupBy = (arr: StoredVisitorLog[], keyFn: (l: StoredVisitorLog) => string) => {
+      const map = new Map<string, StoredVisitorLog[]>();
+      arr.forEach((item) => {
+        const k = keyFn(item);
+        const list = map.get(k) ?? [];
+        list.push(item);
+        map.set(k, list);
+      });
+      return Array.from(map.entries())
+        .map(([name, list]) => ({ name, visits: list.length, uniqueSessions: uniq(list) }))
+        .sort((a, b) => b.visits - a.visits);
+    };
+
+    const onlineMap = new Map<string, Set<string>>();
+    onlineLogs.forEach((l) => {
+      const s = onlineMap.get(l.deviceType) ?? new Set<string>();
+      s.add(l.sessionId);
+      onlineMap.set(l.deviceType, s);
+    });
+
+    const pageMap = new Map<string, StoredVisitorLog[]>();
+    rangeLogs.forEach((l) => {
+      const k = `${l.pageName}::${l.roomCode ?? ''}`;
+      const list = pageMap.get(k) ?? [];
+      list.push(l);
+      pageMap.set(k, list);
+    });
+    const topPages = Array.from(pageMap.entries())
+      .map(([k, list]) => {
+        const [pageName, roomCode] = k.split('::');
+        return { pageName, roomCode, visits: list.length, uniqueSessions: uniq(list) };
+      })
+      .sort((a, b) => b.visits - a.visits)
+      .slice(0, 8);
+
+    const last24Logs = logs.filter((l) => new Date(l.visitedAt).getTime() >= now - 24 * 3600_000);
+    const hourBuckets = new Map<string, StoredVisitorLog[]>();
+    last24Logs.forEach((l) => {
+      const d = new Date(l.visitedAt);
+      const label = `${String(d.getHours()).padStart(2, '0')}:00`;
+      const list = hourBuckets.get(label) ?? [];
+      list.push(l);
+      hourBuckets.set(label, list);
+    });
+
+    return {
+      range,
+      generatedAt: new Date().toISOString(),
+      summary: {
+        onlineNow: uniq(onlineLogs),
+        todayVisits: todayLogs.length,
+        todayUniqueSessions: uniq(todayLogs),
+        rangeVisits: rangeLogs.length,
+        rangeUniqueSessions: uniq(rangeLogs),
+        totalAllTimeVisits: logs.length,
+      },
+      onlineByDevice: Array.from(onlineMap.entries()).map(([name, s]) => ({ name, count: s.size })),
+      byDevice: groupBy(rangeLogs, (l) => l.deviceType),
+      byOs: groupBy(rangeLogs, (l) => l.osName),
+      byBrowser: groupBy(rangeLogs, (l) => l.browserName),
+      topPages,
+      hourlyTrend: Array.from(hourBuckets.entries()).map(([hourLabel, list]) => ({
+        hourLabel,
+        visits: list.length,
+        uniqueSessions: uniq(list),
+      })),
+      recentVisits: logs.slice(0, 25),
+    };
   },
 };

@@ -507,6 +507,114 @@ public static class PublicEndpoints
                 message = "Cảm ơn bạn đã xác nhận tin đúng thực tế!"
             });
         });
+
+        app.MapPost("/api/analytics/visit", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            TrackVisitRequest req) =>
+        {
+            static string Clip(string? s, int max) =>
+                string.IsNullOrWhiteSpace(s) ? string.Empty : (s.Trim().Length <= max ? s.Trim() : s.Trim()[..max]);
+
+            var ua = ctx.Request.Headers.UserAgent.ToString();
+            var uaLower = ua.ToLowerInvariant();
+
+            string deviceType;
+            if (uaLower.Contains("bot") || uaLower.Contains("crawl") || uaLower.Contains("spider") || uaLower.Contains("headless"))
+                deviceType = "Bot";
+            else if (uaLower.Contains("ipad") || uaLower.Contains("tablet") || (uaLower.Contains("android") && !uaLower.Contains("mobile")))
+                deviceType = "Tablet";
+            else if (uaLower.Contains("mobi") || uaLower.Contains("iphone") || uaLower.Contains("ipod") || uaLower.Contains("android") || uaLower.Contains("windows phone"))
+                deviceType = "Mobile";
+            else
+                deviceType = "Desktop";
+
+            string osName;
+            if (uaLower.Contains("iphone") || uaLower.Contains("ipad") || uaLower.Contains("ipod"))
+                osName = "iOS";
+            else if (uaLower.Contains("android"))
+                osName = "Android";
+            else if (uaLower.Contains("windows"))
+                osName = "Windows";
+            else if (uaLower.Contains("mac os") || uaLower.Contains("macintosh"))
+                osName = "macOS";
+            else if (uaLower.Contains("linux") || uaLower.Contains("x11"))
+                osName = "Linux";
+            else
+                osName = "Khác";
+
+            string browserName;
+            if (uaLower.Contains("zalo"))
+                browserName = "Zalo WebView";
+            else if (uaLower.Contains("fban") || uaLower.Contains("fbav"))
+                browserName = "Facebook App";
+            else if (uaLower.Contains("edg/") || uaLower.Contains("edge/"))
+                browserName = "Edge";
+            else if (uaLower.Contains("coc_coc"))
+                browserName = "Cốc Cốc";
+            else if (uaLower.Contains("opr/") || uaLower.Contains("opera"))
+                browserName = "Opera";
+            else if (uaLower.Contains("chrome/") || uaLower.Contains("crios/"))
+                browserName = "Chrome";
+            else if (uaLower.Contains("firefox/") || uaLower.Contains("fxios/"))
+                browserName = "Firefox";
+            else if (uaLower.Contains("safari/"))
+                browserName = "Safari";
+            else
+                browserName = "Khác";
+
+            var rawIp = ctx.Request.Headers["CF-Connecting-IP"].FirstOrDefault()
+                ?? ctx.Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',').FirstOrDefault()
+                ?? ctx.Connection.RemoteIpAddress?.MapToIPv4().ToString()
+                ?? "unknown";
+
+            var sessionId = Clip(req.SessionId, 64);
+            if (string.IsNullOrEmpty(sessionId))
+            {
+                sessionId = Guid.NewGuid().ToString("N")[..16];
+            }
+
+            var pageName = Clip(req.PageName, 40);
+            if (string.IsNullOrEmpty(pageName)) pageName = "landing";
+            var pagePath = Clip(req.PagePath, 180);
+            if (string.IsNullOrEmpty(pagePath)) pagePath = "/";
+            var roomCode = string.IsNullOrWhiteSpace(req.RoomCode) ? null : Clip(req.RoomCode, 24);
+            var screenRes = (req.ScreenWidth > 0 && req.ScreenHeight > 0)
+                ? Clip($"{req.ScreenWidth}x{req.ScreenHeight}", 24)
+                : null;
+            var referrer = string.IsNullOrWhiteSpace(req.Referrer) ? null : Clip(req.Referrer, 240);
+
+            var tokenUser = await security.ResolveLiveUserAsync(ctx, db);
+
+            await db.ExecuteAsync("""
+                INSERT INTO dbo.VisitorLogs (
+                    SessionId, PageName, PagePath, RoomCode, DeviceType, OsName, BrowserName,
+                    ScreenResolution, ClientIp, UserAgent, Referrer, UserId
+                )
+                VALUES (
+                    @SessionId, @PageName, @PagePath, @RoomCode, @DeviceType, @OsName, @BrowserName,
+                    @ScreenResolution, @ClientIp, @UserAgent, @Referrer, @UserId
+                )
+                """,
+                new
+                {
+                    SessionId = sessionId,
+                    PageName = pageName,
+                    PagePath = pagePath,
+                    RoomCode = roomCode,
+                    DeviceType = deviceType,
+                    OsName = osName,
+                    BrowserName = browserName,
+                    ScreenResolution = screenRes,
+                    ClientIp = Clip(rawIp, 64),
+                    UserAgent = Clip(ua, 400),
+                    Referrer = referrer,
+                    UserId = tokenUser?.UserId
+                });
+
+            return Results.Ok(new { recorded = true, deviceType, osName, browserName });
+        });
     }
 }
 

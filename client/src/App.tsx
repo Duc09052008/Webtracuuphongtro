@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   fetchBootstrap,
   fetchCurrentUser,
@@ -7,6 +7,7 @@ import {
   getStoredToken,
   saveRoom,
   setStoredToken,
+  trackVisitorPage,
   unsaveRoom,
 } from './api';
 import { Scale } from 'lucide-react';
@@ -118,6 +119,36 @@ export function App() {
 
   const [quickZaloRoom, setQuickZaloRoom] = useState<{ room: Room; est?: number } | null>(null);
   const [compareRooms, setCompareRooms] = useState<Room[]>([]);
+  const lastTrackedRef = useRef<{ key: string; ts: number }>({ key: '', ts: 0 });
+
+  // Track real-time page visits & device telemetry into SQL Server
+  useEffect(() => {
+    const pageName = route.name;
+    const roomCode = route.name === 'detail' ? route.code : null;
+    const pagePath =
+      route.name === 'detail'
+        ? `/phong/${route.code}`
+        : route.name === 'directory'
+        ? '/phong-tro'
+        : route.name === 'saved'
+        ? '/da-luu'
+        : route.name === 'landlord'
+        ? '/chu-tro'
+        : route.name === 'admin'
+        ? '/admin'
+        : route.name === 'auth'
+        ? route.mode === 'register'
+          ? '/dang-ky'
+          : '/dang-nhap'
+        : '/';
+    const key = `${pageName}:${roomCode ?? ''}`;
+    const now = Date.now();
+    if (lastTrackedRef.current.key === key && now - lastTrackedRef.current.ts < 1500) {
+      return;
+    }
+    lastTrackedRef.current = { key, ts: now };
+    void trackVisitorPage(pageName, pagePath, roomCode);
+  }, [route]);
   const [compareOpen, setCompareOpen] = useState(false);
 
   const handleToggleCompare = useCallback((room: Room) => {
@@ -718,8 +749,8 @@ export function App() {
         <div className="max-w-[1200px] mx-auto px-4 lg:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
             <NexusLogo size={28} />
-            <div className="text-xs text-[#64748B]">
-              <span className="font-bold text-[#0F172A]">Nexus</span> · Tìm phòng trọ xác thực quanh trường &amp; KCN (Đồng Nai &amp; Vùng lân cận)
+            <div className="text-xs text-[#475569]">
+              <span className="font-bold text-[#0F172A]">Phòng Trọ Nexus</span> · Web tra cứu phòng trọ xác thực &amp; kết nối Zalo (Đồng Nai &amp; Vùng lân cận)
             </div>
           </div>
 

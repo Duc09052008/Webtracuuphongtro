@@ -665,6 +665,141 @@ public static class AdminEndpoints
 
             return Results.Ok(new { updated = true });
         });
+
+        group.MapGet("/analytics", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            string? range) =>
+        {
+            var (err, _) = await security.RequireRoleAsync(ctx, db, "ADMIN");
+            if (err is not null) return err;
+
+            var normalizedRange = (range ?? "24h").Trim().ToLowerInvariant();
+            var hoursBack = normalizedRange switch
+            {
+                "30d" => 24 * 30,
+                "7d" => 24 * 7,
+                _ => 24
+            };
+            if (normalizedRange != "7d" && normalizedRange != "30d")
+            {
+                normalizedRange = "24h";
+            }
+
+            var summary = await db.QuerySingleAsync("""
+                SELECT
+                    (SELECT COUNT(DISTINCT SessionId) FROM dbo.VisitorLogs WHERE VisitedAt >= DATEADD(MINUTE, -5, SYSDATETIME())) AS onlineNow,
+                    (SELECT COUNT(*) FROM dbo.VisitorLogs WHERE VisitedAt >= CAST(SYSDATETIME() AS DATE)) AS todayVisits,
+                    (SELECT COUNT(DISTINCT SessionId) FROM dbo.VisitorLogs WHERE VisitedAt >= CAST(SYSDATETIME() AS DATE)) AS todayUniqueSessions,
+                    (SELECT COUNT(*) FROM dbo.VisitorLogs WHERE VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())) AS rangeVisits,
+                    (SELECT COUNT(DISTINCT SessionId) FROM dbo.VisitorLogs WHERE VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())) AS rangeUniqueSessions,
+                    (SELECT COUNT(*) FROM dbo.VisitorLogs) AS totalAllTimeVisits
+                """,
+                new { HoursBack = hoursBack });
+
+            var onlineByDevice = (await db.QueryAsync("""
+                SELECT DeviceType AS name, COUNT(DISTINCT SessionId) AS count
+                FROM dbo.VisitorLogs
+                WHERE VisitedAt >= DATEADD(MINUTE, -5, SYSDATETIME())
+                GROUP BY DeviceType
+                ORDER BY COUNT(DISTINCT SessionId) DESC
+                """)).ToList();
+
+            var byDevice = (await db.QueryAsync("""
+                SELECT DeviceType AS name, COUNT(*) AS visits, COUNT(DISTINCT SessionId) AS uniqueSessions
+                FROM dbo.VisitorLogs
+                WHERE VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())
+                GROUP BY DeviceType
+                ORDER BY COUNT(*) DESC
+                """,
+                new { HoursBack = hoursBack })).ToList();
+
+            var byOs = (await db.QueryAsync("""
+                SELECT OsName AS name, COUNT(*) AS visits, COUNT(DISTINCT SessionId) AS uniqueSessions
+                FROM dbo.VisitorLogs
+                WHERE VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())
+                GROUP BY OsName
+                ORDER BY COUNT(*) DESC
+                """,
+                new { HoursBack = hoursBack })).ToList();
+
+            var byBrowser = (await db.QueryAsync("""
+                SELECT BrowserName AS name, COUNT(*) AS visits, COUNT(DISTINCT SessionId) AS uniqueSessions
+                FROM dbo.VisitorLogs
+                WHERE VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())
+                GROUP BY BrowserName
+                ORDER BY COUNT(*) DESC
+                """,
+                new { HoursBack = hoursBack })).ToList();
+
+            var topPages = (await db.QueryAsync("""
+                SELECT TOP 8
+                    PageName AS pageName,
+                    ISNULL(RoomCode, N'') AS roomCode,
+                    COUNT(*) AS visits,
+                    COUNT(DISTINCT SessionId) AS uniqueSessions
+                FROM dbo.VisitorLogs
+                WHERE VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())
+                GROUP BY PageName, ISNULL(RoomCode, N'')
+                ORDER BY COUNT(*) DESC
+                """,
+                new { HoursBack = hoursBack })).ToList();
+
+            var hourlyTrend = (await db.QueryAsync("""
+                SELECT
+                    RIGHT('0' + CAST(DATEPART(HOUR, VisitedAt) AS VARCHAR(2)), 2) + ':00' AS hourLabel,
+                    DATEPART(YEAR, VisitedAt) AS y,
+                    DATEPART(MONTH, VisitedAt) AS m,
+                    DATEPART(DAY, VisitedAt) AS d,
+                    DATEPART(HOUR, VisitedAt) AS h,
+                    COUNT(*) AS visits,
+                    COUNT(DISTINCT SessionId) AS uniqueSessions
+                FROM dbo.VisitorLogs
+                WHERE VisitedAt >= DATEADD(HOUR, -24, SYSDATETIME())
+                GROUP BY
+                    DATEPART(YEAR, VisitedAt),
+                    DATEPART(MONTH, VisitedAt),
+                    DATEPART(DAY, VisitedAt),
+                    DATEPART(HOUR, VisitedAt)
+                ORDER BY y ASC, m ASC, d ASC, h ASC
+                """)).ToList();
+
+            var recentVisits = (await db.QueryAsync("""
+                SELECT TOP 25
+                    v.VisitId,
+                    v.SessionId,
+                    v.PageName,
+                    v.PagePath,
+                    v.RoomCode,
+                    v.DeviceType,
+                    v.OsName,
+                    v.BrowserName,
+                    v.ScreenResolution,
+                    v.ClientIp,
+                    v.Referrer,
+                    v.VisitedAt,
+                    u.FullName AS UserName,
+                    u.Role AS UserRole
+                FROM dbo.VisitorLogs v
+                LEFT JOIN dbo.Users u ON u.UserId = v.UserId
+                ORDER BY v.VisitedAt DESC, v.VisitId DESC
+                """)).ToList();
+
+            return Results.Ok(new
+            {
+                range = normalizedRange,
+                generatedAt = DateTime.Now,
+                summary,
+                onlineByDevice,
+                byDevice,
+                byOs,
+                byBrowser,
+                topPages,
+                hourlyTrend,
+                recentVisits
+            });
+        });
     }
 }
 

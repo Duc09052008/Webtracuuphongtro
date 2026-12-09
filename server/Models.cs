@@ -314,3 +314,13 @@ public sealed record CreateMonthlyBillRequest(
 
 public sealed record ToggleBillPaidRequest(bool IsPaid);
 
+public sealed record TrackVisitRequest(
+    string? SessionId,
+    string? PageName,
+    string? PagePath,
+    string? RoomCode,
+    int? ScreenWidth,
+    int? ScreenHeight,
+    string? Referrer
+);
+
