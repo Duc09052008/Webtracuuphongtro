@@ -1,4 +1,4 @@
-import { Analytics, track } from '@vercel/analytics/react';
+import { Analytics } from '@vercel/analytics/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   fetchBootstrap,
@@ -172,13 +172,6 @@ export function App() {
     }
     lastTrackedRef.current = { key, ts: now };
     void trackVisitorPage(pageName, pagePath, roomCode);
-    if (isVercelRuntime()) {
-      track('route_view', {
-        page: pageName,
-        path: pagePath,
-        ...(roomCode ? { room: roomCode } : {}),
-      });
-    }
   }, [route]);
 
   // Keep live anonymous heartbeat for public pages (every 20s + visibility/close)
@@ -909,7 +902,15 @@ export function App() {
         onClose={() => setQuickZaloRoom(null)}
         onOpenDetail={handleOpenDetail}
       />
-      {isVercelRuntime() && <Analytics />}
+      {isVercelRuntime() && (() => {
+        const { pagePath, roomCode } = resolveRouteMeta(route);
+        return (
+          <Analytics
+            route={roomCode ? '/phong/[code]' : pagePath}
+            path={pagePath}
+          />
+        );
+      })()}
     </div>
   );
 }
