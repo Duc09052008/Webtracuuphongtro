@@ -13,6 +13,7 @@ import {
   List,
   Plus,
   RotateCcw,
+  Search,
   ShieldCheck,
   SlidersHorizontal,
   Snowflake,
@@ -315,8 +316,32 @@ export function DirectoryPage({
             </button>
           </div>
 
+          {/* Quick Keyword Filter inside Sidebar */}
+          <div className="mt-4">
+            <div className="relative flex items-center">
+              <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 pointer-events-none" />
+              <input
+                type="text"
+                value={filters.q}
+                onChange={(e) => updateFilters({ q: e.target.value })}
+                placeholder="Tìm tên đường, KCN, trường..."
+                className="w-full h-9 pl-8 pr-7 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#0F766E] outline-none text-xs text-[#0F172A]"
+              />
+              {filters.q && (
+                <button
+                  type="button"
+                  onClick={() => updateFilters({ q: '' })}
+                  className="absolute right-2 text-[#94A3B8] hover:text-[#334155] cursor-pointer"
+                  aria-label="Xóa từ khóa"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
           {/* Only Available Switch */}
-          <div className="mt-4 p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-between gap-2">
+          <div className="mt-3.5 p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-between gap-2">
             <div>
               <div className="text-[13px] font-bold text-[#14532D]">Chỉ hiện phòng còn trống</div>
               <div className="text-[11px] text-[#15803D]">Ẩn các phòng đã nhận cọc</div>

@@ -418,6 +418,63 @@ export function LandingPage({
           </div>
         </section>
 
+        {/* Market Solution Comparison: Why Nexus Tro exists */}
+        <section className="mt-12 bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden shadow-2xs">
+          <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0F766E]">
+                Khác biệt cốt lõi
+              </span>
+              <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A]">
+                Vì sao Sinh viên &amp; Công nhân chọn Nexus Trọ thay vì tìm qua hội nhóm?
+              </h2>
+            </div>
+            <span className="text-xs font-semibold text-[#64748B]">So sánh thực tế trước khi đi xem phòng</span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr className="border-b border-[#E2E8F0] text-[#64748B] text-[11px] uppercase tracking-wider">
+                  <th className="py-3 px-5">Tiêu chí</th>
+                  <th className="py-3 px-5">Facebook Group / Web rao vặt cũ</th>
+                  <th className="py-3 px-5 text-[#0F766E] bg-[#F0FDFA]/70">Giải pháp Nexus Trọ</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9]">
+                {[
+                  {
+                    label: 'Tình trạng phòng trống',
+                    oldWay: 'Hết phòng vẫn còn bài, gọi tới mới biết đã cho thuê',
+                    newWay: 'Chủ trọ gạt Còn trống 1 chạm + Tự khóa khi xác nhận cọc',
+                  },
+                  {
+                    label: 'Minh bạch chi phí & cọc',
+                    oldWay: 'Đăng giá rẻ câu khách, tới nơi phát sinh điện nước giá cao',
+                    newWay: 'Dự toán tổng chi phí (cả ở ghép) + Phiếu chốt giá trước khi cọc',
+                  },
+                  {
+                    label: 'Tìm đúng nơi học / làm',
+                    oldWay: 'Lọc theo quận rộng, không biết cách cổng KCN / trường bao xa',
+                    newWay: 'Chọn trực tiếp 10 Trường & KCN trọng yếu với bán kính dưới 1–2km',
+                  },
+                  {
+                    label: 'Thuận tiện cho Chủ trọ lớn tuổi',
+                    oldWay: 'Ghi sổ tay rời rạc, quên cập nhật trạng thái tin đăng',
+                    newWay: 'Chế độ Chữ To · Nút Rõ + Sổ tính tiền điện nước gửi Zalo 10 giây',
+                  },
+                ].map((row) => (
+                  <tr key={row.label}>
+                    <td className="py-3 px-5 font-bold text-[#0F172A]">{row.label}</td>
+                    <td className="py-3 px-5 text-[#64748B]">{row.oldWay}</td>
+                    <td className="py-3 px-5 font-semibold text-[#0F766E] bg-[#F0FDFA]/40">{row.newWay}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         {/* Clean Trust Strip */}
         <section className="mt-12 bg-white rounded-2xl border border-[#E2E8F0] p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
           {[

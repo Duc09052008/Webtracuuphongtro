@@ -155,9 +155,19 @@ export interface RoomsListResponse {
   summary: RoomSummaryStats;
 }
 
+export interface RoomStatusHistoryItem {
+  oldStatus: string;
+  newStatus: string;
+  changedAt: string;
+  note?: string | null;
+}
+
 export interface RoomDetailResponse {
   room: Room;
   similarAvailableRooms: Room[];
+  areaAvgPrice?: number;
+  areaRoomCount?: number;
+  recentLogs?: RoomStatusHistoryItem[];
 }
 
 export type PriceRangeKey = 'under_1_5' | '1_5_to_2_2' | 'over_2_2';

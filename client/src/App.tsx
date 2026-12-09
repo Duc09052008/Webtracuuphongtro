@@ -581,6 +581,9 @@ export function App() {
                 key={detailData.room.roomId}
                 room={detailData.room}
                 similarAvailableRooms={detailData.similarAvailableRooms}
+                areaAvgPrice={detailData.areaAvgPrice}
+                areaRoomCount={detailData.areaRoomCount}
+                recentLogs={detailData.recentLogs}
                 onNavigateHome={() => navigate({ name: 'landing' }, '/')}
                 onNavigateDirectory={() => navigate({ name: 'directory' }, '/phong-tro')}
                 onBrowseAvailableNearArea={() => {

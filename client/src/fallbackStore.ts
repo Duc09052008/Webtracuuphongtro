@@ -714,9 +714,27 @@ export const staticApi = {
       })
       .slice(0, 3);
 
+    const wardRooms = db.rooms.filter((r) => r.approvalStatus === 'APPROVED' && r.wardId === room.wardId);
+    const areaAvgPrice =
+      wardRooms.length > 0
+        ? Math.round(wardRooms.reduce((s, r) => s + r.monthlyPrice, 0) / wardRooms.length)
+        : room.monthlyPrice;
+    const recentLogs = db.logs
+      .filter((l) => l.roomId === room.roomId)
+      .slice(0, 4)
+      .map((l) => ({
+        oldStatus: l.oldStatus,
+        newStatus: l.newStatus,
+        changedAt: l.changedAt,
+        note: l.note ?? null,
+      }));
+
     return {
       room: decorateRooms(db, [room], user?.userId)[0],
       similarAvailableRooms: decorateRooms(db, similar, user?.userId),
+      areaAvgPrice,
+      areaRoomCount: wardRooms.length,
+      recentLogs,
     };
   },
 

@@ -272,10 +272,30 @@ public static class PublicEndpoints
 
             await RoomQueries.HydrateRoomsAsync(db, similar, tokenUser?.UserId);
 
+            var areaStats = await db.QuerySingleAsync<(int AreaRoomCount, int AreaAvgPrice)>("""
+                SELECT
+                    COUNT(*) AS AreaRoomCount,
+                    ISNULL(AVG(MonthlyPrice), @FallbackPrice) AS AreaAvgPrice
+                FROM dbo.Rooms
+                WHERE WardId = @WardId AND ApprovalStatus = N'APPROVED'
+                """,
+                new { room.WardId, FallbackPrice = room.MonthlyPrice });
+
+            var recentLogs = (await db.QueryAsync("""
+                SELECT TOP 4 OldStatus, NewStatus, ChangedAt, Note
+                FROM dbo.StatusChangeLogs
+                WHERE RoomId = @RoomId
+                ORDER BY ChangedAt DESC, LogId DESC
+                """,
+                new { room.RoomId })).ToList();
+
             return Results.Ok(new
             {
                 room,
-                similarAvailableRooms = similar
+                similarAvailableRooms = similar,
+                areaAvgPrice = areaStats.AreaAvgPrice,
+                areaRoomCount = areaStats.AreaRoomCount,
+                recentLogs
             });
         });
 

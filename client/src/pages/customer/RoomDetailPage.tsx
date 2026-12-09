@@ -26,7 +26,7 @@ import { CommitmentReceiptModal } from '../../components/CommitmentReceiptModal'
 import { CostEstimatorCard } from '../../components/CostEstimatorCard';
 import { DynamicIcon, ZaloBadgeIcon } from '../../components/Icons';
 import { RoomCard } from '../../components/RoomCard';
-import type { Room } from '../../types';
+import type { Room, RoomStatusHistoryItem } from '../../types';
 import {
   buildRoomShareUrl,
   buildZaloDeepLink,
@@ -44,6 +44,9 @@ import {
 interface RoomDetailPageProps {
   room: Room;
   similarAvailableRooms: Room[];
+  areaAvgPrice?: number;
+  areaRoomCount?: number;
+  recentLogs?: RoomStatusHistoryItem[];
   onNavigateHome: () => void;
   onNavigateDirectory: () => void;
   onBrowseAvailableNearArea: () => void;
@@ -55,6 +58,9 @@ interface RoomDetailPageProps {
 export function RoomDetailPage({
   room,
   similarAvailableRooms,
+  areaAvgPrice,
+  areaRoomCount,
+  recentLogs = [],
   onNavigateHome,
   onNavigateDirectory,
   onBrowseAvailableNearArea,
@@ -541,6 +547,47 @@ export function RoomDetailPage({
                 <span>Chủ báo khác thực tế? Tố cáo ngay</span>
               </button>
             </div>
+
+            {/* Area Price Benchmark & Real-time Status Log Proof */}
+            {(areaAvgPrice !== undefined || recentLogs.length > 0) && (
+              <div className="pt-4 border-t border-[#F1F5F9] grid grid-cols-1 md:grid-cols-2 gap-3">
+                {areaAvgPrice !== undefined && (
+                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                      Đối chiếu mặt bằng giá {room.wardName}
+                    </div>
+                    <div className="mt-1 text-sm font-extrabold text-[#0F172A]">
+                      Trung bình {areaRoomCount ?? 1} phòng khu vực: {formatMoney(areaAvgPrice)}/tháng
+                    </div>
+                    <p className="mt-1 text-xs font-semibold text-[#0F766E]">
+                      {room.monthlyPrice <= areaAvgPrice
+                        ? `✓ Rẻ hơn hoặc bằng mức trung bình ${formatMoney(Math.max(0, areaAvgPrice - room.monthlyPrice))}`
+                        : `Cao hơn trung bình ${formatMoney(room.monthlyPrice - areaAvgPrice)} (tùy diện tích/tiện nghi)`}
+                    </p>
+                  </div>
+                )}
+
+                {recentLogs.length > 0 && (
+                  <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1.5">
+                      Nhật ký cập nhật trạng thái thực tế
+                    </div>
+                    <div className="space-y-1">
+                      {recentLogs.slice(0, 3).map((lg, i) => (
+                        <div key={i} className="text-xs text-[#334155] flex items-center justify-between gap-2">
+                          <span className="truncate font-medium">
+                            • {lg.note || (lg.newStatus === 'AVAILABLE' ? 'Còn trống' : 'Đã nhận cọc')}
+                          </span>
+                          <span className="text-[11px] text-[#64748B] shrink-0">
+                            {formatRelativeTime(lg.changedAt)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
 
           {/* 3-Column Grid of Basic Amenity Icons */}
