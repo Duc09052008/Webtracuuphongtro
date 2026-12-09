@@ -24,18 +24,25 @@ if (-not $listening) {
 }
 Write-Host "[1/2] NexusServer dang chay tai http://localhost:5175" -ForegroundColor Green
 
-# 2. Check cloudflared
-$cf = Get-Command cloudflared -ErrorAction SilentlyContinue
-if (-not $cf) {
+# 2. Check cloudflared (with fallback Program Files paths)
+$cfExe = $null
+$cfCmd = Get-Command cloudflared -ErrorAction SilentlyContinue
+if ($cfCmd) { $cfExe = $cfCmd.Source }
+if (-not $cfExe) {
+    $cfExe = @('C:\Program Files (x86)\cloudflared\cloudflared.exe', 'C:\Program Files\cloudflared\cloudflared.exe') |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+if (-not $cfExe) {
     Write-Host "[2/2] Chua tim thay 'cloudflared'." -ForegroundColor Yellow
     $winget = Get-Command winget -ErrorAction SilentlyContinue
     if ($winget) {
         Write-Host "Dang cai cloudflared qua winget..." -ForegroundColor Cyan
-        winget install --id Cloudflare.cloudflared -e --accept-source-agreements --accept-package-agreements
-        $cf = Get-Command cloudflared -ErrorAction SilentlyContinue
+        winget install --id Cloudflare.cloudflared -e --source winget --accept-source-agreements --accept-package-agreements
+        $cfExe = @('C:\Program Files (x86)\cloudflared\cloudflared.exe', 'C:\Program Files\cloudflared\cloudflared.exe') |
+            Where-Object { Test-Path $_ } | Select-Object -First 1
     }
-    if (-not $cf) {
-        Write-Host "Vui long cai Cloudflare Tunnel: winget install --id Cloudflare.cloudflared -e" -ForegroundColor Red
+    if (-not $cfExe) {
+        Write-Host "Vui long cai Cloudflare Tunnel: winget install --id Cloudflare.cloudflared -e --source winget" -ForegroundColor Red
         exit 1
     }
 }
@@ -45,6 +52,7 @@ Write-Host "[2/2] Dang mo Cloudflare Quick Tunnel toi http://localhost:5175..." 
 Write-Host "Khi thay link https://....trycloudflare.com ben duoi:" -ForegroundColor White
 Write-Host "  - Dan link do vao Vercel (Environment Variable: VITE_API_URL) hoac mo:" -ForegroundColor White
 Write-Host "    https://<ten-web-vercel>.vercel.app/?api=https://....trycloudflare.com" -ForegroundColor Green
+Write-Host "  - Hoac dung truc tiep link https://....trycloudflare.com cho khach truy cap!" -ForegroundColor Green
 Write-Host ""
 
-& $cf.Source tunnel --url http://localhost:5175
+& $cfExe tunnel --url http://localhost:5175
