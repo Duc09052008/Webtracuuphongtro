@@ -37,7 +37,8 @@ export function computeDefaultMonthlyEstimate(room: Room, kwh = 50, waterUnits =
     room.waterBillingType === 'PER_PERSON'
       ? Math.max(1, people) * room.waterPrice
       : Math.max(0, waterUnits) * room.waterPrice;
-  return room.monthlyPrice + elec + water + room.wifiFee + room.garbageFee + room.parkingFee;
+  const serviceFees = room.showDetailedFees === false ? 0 : room.wifiFee + room.garbageFee + room.parkingFee;
+  return room.monthlyPrice + elec + water + serviceFees;
 }
 
 const DEMO_ZALO_KEY = 'nexus_demo_zalo_override';

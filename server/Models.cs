@@ -99,6 +99,7 @@ public sealed class RoomDto
     public int WifiFee { get; set; }
     public int GarbageFee { get; set; }
     public int ParkingFee { get; set; }
+    public bool ShowDetailedFees { get; set; } = true;
     public int DepositAmount { get; set; }
     public int NoticeDays { get; set; }
     public decimal AreaSqm { get; set; }
@@ -153,7 +154,8 @@ public sealed record UpsertRoomRequest(
     string? ContactName,
     List<int>? AmenityIds,
     int? OwnerUserId = null,
-    List<RoomImageInputDto>? Images = null
+    List<RoomImageInputDto>? Images = null,
+    bool ShowDetailedFees = true
 );
 
 public sealed record InquiryLogRequest(

@@ -1,6 +1,6 @@
 import { BadgeCheck, Heart, Lock, MapPin, Scale } from 'lucide-react';
 import type { Room } from '../types';
-import { computeDefaultMonthlyEstimate, formatDistance, formatMoney } from '../utils/format';
+import { formatDistance, formatMoney } from '../utils/format';
 import { ZaloBadgeIcon } from './Icons';
 
 interface RoomCardProps {
@@ -24,11 +24,6 @@ export function RoomCard({
 }: RoomCardProps) {
   const isAvailable = room.status === 'AVAILABLE';
   const isList = layout === 'list';
-  const estMonthly = computeDefaultMonthlyEstimate(room);
-  const commuteText =
-    room.distanceMeters <= 550
-      ? `~${Math.max(2, Math.round(room.distanceMeters / 80))} phút đi bộ`
-      : `~${Math.max(2, Math.round(room.distanceMeters / 350))} phút đi xe`;
 
   const photoNode = (
     <div
@@ -123,33 +118,28 @@ export function RoomCard({
             </h3>
           </button>
 
-          {/* Price + Area */}
+          {/* Price + Area (Clean, no cluttered second stacked price) */}
           <div className="mt-2.5 flex items-baseline justify-between gap-2">
-            <div>
-              <div className="flex items-baseline gap-1">
-                <span
-                  className={`text-lg font-extrabold tracking-tight ${
-                    isAvailable ? 'text-[#0F766E]' : 'text-[#64748B]'
-                  }`}
-                >
-                  {formatMoney(room.monthlyPrice)}
-                </span>
-                <span className="text-xs text-[#64748B] font-medium">/tháng</span>
-              </div>
-              <p className="text-[11px] text-[#64748B] font-medium">
-                Ước tính trọn gói: <strong className="text-[#334155]">~{formatMoney(estMonthly)}</strong>
-              </p>
+            <div className="flex items-baseline gap-1">
+              <span
+                className={`text-lg font-extrabold tracking-tight ${
+                  isAvailable ? 'text-[#0F766E]' : 'text-[#64748B]'
+                }`}
+              >
+                {formatMoney(room.monthlyPrice)}
+              </span>
+              <span className="text-xs text-[#64748B] font-medium">/tháng</span>
             </div>
             <span className="inline-flex items-center text-xs font-bold text-[#475569] bg-[#F1F5F9] px-2.5 py-0.5 rounded-md shrink-0">
               {room.areaSqm}m²
             </span>
           </div>
 
-          {/* Distance & Ward + Commute */}
-          <div className="mt-2.5 flex items-center gap-1.5 text-xs text-[#475569]">
+          {/* Distance & Ward */}
+          <div className="mt-2 flex items-center gap-1.5 text-xs text-[#475569]">
             <MapPin className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />
             <span className="truncate font-medium">
-              Cách {room.landmarkShortName} {formatDistance(room.distanceMeters)} ({commuteText}) • {room.wardName}
+              Cách {room.landmarkShortName} {formatDistance(room.distanceMeters)} • {room.wardName}
             </span>
           </div>
 
@@ -167,18 +157,15 @@ export function RoomCard({
 
           {(room.openReportCount ?? 0) > 0 ? (
             <div className="mt-2.5 text-[11px] font-bold text-[#DC2626] flex items-center gap-1">
-              <span>⚠ Đang kiểm chứng ({room.openReportCount} phản ánh)</span>
+              <span>⚠ Đang kiểm chứng phản ánh</span>
             </div>
           ) : (
-            <div className="mt-2.5 text-[11px] font-semibold text-[#0F766E] flex items-center justify-between gap-2">
-              <span className="truncate">
-                {(room.verifiedMatchCount ?? 0) > 0
-                  ? `✓ ${room.verifiedMatchCount} người xác nhận đúng tin`
-                  : '✓ Cam kết đúng giá niêm yết'}
-              </span>
-              <span className="text-[#64748B] font-bold shrink-0">
-                Uy tín {room.ownerTrustScore ?? 95}/100
-              </span>
+            <div className="mt-2.5 text-[11px] font-semibold text-[#0F766E] truncate">
+              {(room.verifiedMatchCount ?? 0) > 0
+                ? '✓ Đã xác thực thực tế'
+                : room.showDetailedFees === false
+                ? '✓ Rõ điện nước · Phụ phí thỏa thuận'
+                : '✓ Cam kết đúng giá niêm yết'}
             </div>
           )}
         </div>

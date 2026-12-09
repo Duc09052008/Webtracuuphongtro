@@ -408,7 +408,11 @@ export function RoomDetailPage({
 
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#F0FDFA] border border-[#CCFBF1] text-xs font-bold text-[#0F766E]">
-                  Cách {room.landmarkShortName} {formatDistance(room.distanceMeters)}
+                  Cách {room.landmarkShortName} {formatDistance(room.distanceMeters)} (
+                  {room.distanceMeters <= 550
+                    ? `~${Math.max(2, Math.round(room.distanceMeters / 80))} phút đi bộ`
+                    : `~${Math.max(2, Math.round(room.distanceMeters / 350))} phút đi xe`}
+                  )
                   {room.secondaryDistanceText ? ` • ${room.secondaryDistanceText}` : ''}
                 </span>
                 <span className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-semibold text-[#475569]">

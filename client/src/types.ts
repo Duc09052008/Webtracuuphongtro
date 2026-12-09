@@ -86,6 +86,7 @@ export interface Room {
   wifiFee: number;
   garbageFee: number;
   parkingFee: number;
+  showDetailedFees?: boolean;
   depositAmount: number;
   noticeDays: number;
   areaSqm: number;
@@ -189,6 +190,7 @@ export interface UpsertRoomPayload {
   wifiFee: number;
   garbageFee: number;
   parkingFee: number;
+  showDetailedFees?: boolean;
   depositAmount: number;
   noticeDays: number;
   areaSqm: number;

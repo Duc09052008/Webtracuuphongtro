@@ -99,6 +99,7 @@ export function LandlordRoomModal({
           wifiFee: editingRoom.wifiFee,
           garbageFee: editingRoom.garbageFee,
           parkingFee: editingRoom.parkingFee,
+          showDetailedFees: editingRoom.showDetailedFees ?? true,
           depositAmount: editingRoom.depositAmount,
           noticeDays: editingRoom.noticeDays,
           areaSqm: editingRoom.areaSqm,
@@ -129,6 +130,7 @@ export function LandlordRoomModal({
           wifiFee: 50000,
           garbageFee: 30000,
           parkingFee: 0,
+          showDetailedFees: true,
           depositAmount: 1800000,
           noticeDays: 30,
           areaSqm: 20,
@@ -705,49 +707,91 @@ export function LandlordRoomModal({
                     className="w-full h-10 px-3 rounded-xl border border-[#CBD5E1] outline-none text-sm"
                   />
                 </div>
+              </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] mb-1.5">Phí Wi-Fi (đ/tháng)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={300000}
-                    step={10000}
-                    value={formState.wifiFee}
-                    onChange={(e) => setFormState({ ...formState, wifiFee: Number(e.target.value) })}
-                    className="w-full h-10 px-3 rounded-xl border border-[#CBD5E1] outline-none text-sm"
-                  />
+              {/* Service fee visibility toggle for landlords */}
+              <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-extrabold text-[#0F172A]">
+                      Cách hiển thị phụ phí (Wi-Fi, Rác, Gửi xe)
+                    </div>
+                    <p className="text-[11px] text-[#64748B]">
+                      Chủ trọ có thể chọn ẩn phí lẻ nếu thu linh hoạt theo số người / số xe thực tế.
+                    </p>
+                  </div>
+                  <div className="inline-flex rounded-lg border border-[#CBD5E1] bg-white p-0.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setFormState({ ...formState, showDetailedFees: true })}
+                      className={`h-8 px-2.5 rounded-md text-xs font-bold cursor-pointer ${
+                        formState.showDetailedFees !== false
+                          ? 'bg-[#0F766E] text-white'
+                          : 'text-[#475569]'
+                      }`}
+                    >
+                      Công khai sẵn
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFormState({ ...formState, showDetailedFees: false })}
+                      className={`h-8 px-2.5 rounded-md text-xs font-bold cursor-pointer ${
+                        formState.showDetailedFees === false
+                          ? 'bg-[#0F766E] text-white'
+                          : 'text-[#475569]'
+                      }`}
+                    >
+                      Thỏa thuận khi xem
+                    </button>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] mb-1.5">Phí rác (đ/tháng)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={150000}
-                    step={5000}
-                    value={formState.garbageFee}
-                    onChange={(e) =>
-                      setFormState({ ...formState, garbageFee: Number(e.target.value) })
-                    }
-                    className="w-full h-10 px-3 rounded-xl border border-[#CBD5E1] outline-none text-sm"
-                  />
-                </div>
+                {formState.showDetailedFees !== false && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2 border-t border-[#E2E8F0]">
+                    <div>
+                      <label className="block text-xs font-bold text-[#334155] mb-1.5">Phí Wi-Fi (đ/tháng)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={300000}
+                        step={10000}
+                        value={formState.wifiFee}
+                        onChange={(e) => setFormState({ ...formState, wifiFee: Number(e.target.value) })}
+                        className="w-full h-10 px-3 rounded-xl border border-[#CBD5E1] bg-white outline-none text-sm"
+                      />
+                    </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] mb-1.5">Gửi xe (đ/tháng)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={300000}
-                    step={10000}
-                    value={formState.parkingFee}
-                    onChange={(e) =>
-                      setFormState({ ...formState, parkingFee: Number(e.target.value) })
-                    }
-                    className="w-full h-10 px-3 rounded-xl border border-[#CBD5E1] outline-none text-sm"
-                  />
-                </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#334155] mb-1.5">Phí rác (đ/tháng)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={150000}
+                        step={5000}
+                        value={formState.garbageFee}
+                        onChange={(e) =>
+                          setFormState({ ...formState, garbageFee: Number(e.target.value) })
+                        }
+                        className="w-full h-10 px-3 rounded-xl border border-[#CBD5E1] bg-white outline-none text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#334155] mb-1.5">Gửi xe (đ/tháng)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={300000}
+                        step={10000}
+                        value={formState.parkingFee}
+                        onChange={(e) =>
+                          setFormState({ ...formState, parkingFee: Number(e.target.value) })
+                        }
+                        className="w-full h-10 px-3 rounded-xl border border-[#CBD5E1] bg-white outline-none text-sm"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}

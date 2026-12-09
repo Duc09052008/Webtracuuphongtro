@@ -59,7 +59,9 @@ export function CommitmentReceiptModal({
     `• Người phụ trách: ${room.contactName} (Zalo: ${zaloPhone}) | Uy tín: ${trustScore}/100`,
     `• Giá thuê niêm yết: ${formatMoney(room.monthlyPrice)}/tháng`,
     `• Điện: ${formatMoney(room.electricityPrice)}/kWh | Nước: ${formatMoney(room.waterPrice)}/${waterUnit}`,
-    `• Phụ phí: Wifi ${formatMoney(room.wifiFee)}, Rác ${formatMoney(room.garbageFee)}, Xe ${room.parkingFee === 0 ? 'Miễn phí' : formatMoney(room.parkingFee)}`,
+    room.showDetailedFees === false
+      ? `• Dịch vụ khác (Wifi/Rác/Xe): Trao đổi trực tiếp theo nhu cầu khi xem phòng`
+      : `• Phụ phí: Wifi ${formatMoney(room.wifiFee)}, Rác ${formatMoney(room.garbageFee)}, Xe ${room.parkingFee === 0 ? 'Miễn phí' : formatMoney(room.parkingFee)}`,
     `• Tổng dự toán khách đã tính: ~${formatMoney(estimatedTotal)}/tháng`,
     `• Tiền cọc tối đa: ${formatMoney(room.depositAmount)} (Báo trước ${room.noticeDays} ngày hoàn 100%)`,
     `• Thời điểm xuất phiếu đối chiếu: ${nowStr}`,

@@ -11,6 +11,11 @@ public static class SchemaInitializer
         await conn.OpenAsync();
 
         await conn.ExecuteAsync("""
+            IF COL_LENGTH(N'dbo.Rooms', N'ShowDetailedFees') IS NULL
+            BEGIN
+                ALTER TABLE dbo.Rooms ADD ShowDetailedFees BIT NOT NULL CONSTRAINT DF_Rooms_ShowDetailedFees DEFAULT 1;
+            END
+
             IF OBJECT_ID(N'dbo.RoomTenants', N'U') IS NULL
             BEGIN
                 CREATE TABLE dbo.RoomTenants (

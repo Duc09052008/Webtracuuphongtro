@@ -42,12 +42,14 @@ export function CostEstimatorCard({ room, onEstimateChange }: CostEstimatorCardP
     }
   }, [kwhInput, waterInput, parsedKwh, parsedWater]);
 
+  const showDetailed = room.showDetailedFees !== false;
   const elecTotal = safeKwh * room.electricityPrice;
   const waterTotal = safeWater * room.waterPrice;
-  const wifiTotal = includeWifi ? room.wifiFee : 0;
-  const parkingTotal = includeParking ? room.parkingFee : 0;
+  const wifiTotal = showDetailed && includeWifi ? room.wifiFee : 0;
+  const parkingTotal = showDetailed && includeParking ? room.parkingFee : 0;
+  const garbageTotal = showDetailed ? room.garbageFee : 0;
   const grandTotal =
-    room.monthlyPrice + elecTotal + waterTotal + wifiTotal + room.garbageFee + parkingTotal;
+    room.monthlyPrice + elecTotal + waterTotal + wifiTotal + garbageTotal + parkingTotal;
 
   useEffect(() => {
     onEstimateChange?.(grandTotal);
@@ -165,57 +167,68 @@ export function CostEstimatorCard({ room, onEstimateChange }: CostEstimatorCardP
           </span>
           <span className="font-semibold">{formatMoney(waterTotal)}</span>
         </div>
-        <div className="flex items-center justify-between text-[#334155]">
-          <span className="inline-flex items-center gap-1.5">
-            <Trash2 className="w-3.5 h-3.5 text-[#64748B]" />
-            Phí vệ sinh &amp; thu gom rác
-          </span>
-          <span className="font-semibold">{formatMoney(room.garbageFee)}</span>
-        </div>
+        {showDetailed ? (
+          <>
+            <div className="flex items-center justify-between text-[#334155]">
+              <span className="inline-flex items-center gap-1.5">
+                <Trash2 className="w-3.5 h-3.5 text-[#64748B]" />
+                Phí vệ sinh &amp; thu gom rác
+              </span>
+              <span className="font-semibold">{formatMoney(room.garbageFee)}</span>
+            </div>
 
-        <label className="flex items-center justify-between text-[#334155] cursor-pointer">
-          <span className="inline-flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={includeWifi}
-              onChange={(e) => setIncludeWifi(e.target.checked)}
-              className="accent-[#0F766E]"
-            />
-            <Wifi className="w-3.5 h-3.5 text-[#0F766E]" />
-            <span>Wi-Fi tốc độ cao</span>
-          </span>
-          <span className="font-semibold">
-            {includeWifi ? formatMoney(room.wifiFee) : 'Không dùng'}
-          </span>
-        </label>
+            <label className="flex items-center justify-between text-[#334155] cursor-pointer">
+              <span className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={includeWifi}
+                  onChange={(e) => setIncludeWifi(e.target.checked)}
+                  className="accent-[#0F766E]"
+                />
+                <Wifi className="w-3.5 h-3.5 text-[#0F766E]" />
+                <span>Wi-Fi tốc độ cao</span>
+              </span>
+              <span className="font-semibold">
+                {includeWifi ? formatMoney(room.wifiFee) : 'Không dùng'}
+              </span>
+            </label>
 
-        <label className="flex items-center justify-between text-[#334155] cursor-pointer">
-          <span className="inline-flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={includeParking}
-              onChange={(e) => setIncludeParking(e.target.checked)}
-              className="accent-[#0F766E]"
-            />
-            <span>Phí gửi xe máy</span>
-          </span>
-          <span className="font-semibold">
-            {room.parkingFee === 0
-              ? 'Miễn phí'
-              : includeParking
-              ? formatMoney(room.parkingFee)
-              : 'Không gửi'}
-          </span>
-        </label>
+            <label className="flex items-center justify-between text-[#334155] cursor-pointer">
+              <span className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={includeParking}
+                  onChange={(e) => setIncludeParking(e.target.checked)}
+                  className="accent-[#0F766E]"
+                />
+                <span>Phí gửi xe máy</span>
+              </span>
+              <span className="font-semibold">
+                {room.parkingFee === 0
+                  ? 'Miễn phí'
+                  : includeParking
+                  ? formatMoney(room.parkingFee)
+                  : 'Không gửi'}
+              </span>
+            </label>
+          </>
+        ) : (
+          <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between text-xs text-[#475569]">
+            <span>Dịch vụ thêm (Wi-Fi, Rác, Gửi xe...)</span>
+            <span className="font-bold text-[#0F172A]">Trao đổi theo nhu cầu khi xem phòng</span>
+          </div>
+        )}
 
         <div className="pt-3 mt-2 border-t border-[#E2E8F0] space-y-2">
           <div className="flex items-center justify-between">
             <div>
               <div className="text-sm font-extrabold text-[#0F172A]">
-                Tổng chi phí dự kiến mỗi tháng
+                {showDetailed ? 'Tổng chi phí dự kiến mỗi tháng' : 'Dự kiến Phòng + Điện + Nước'}
               </div>
               <div className="text-[11px] text-[#64748B]">
-                Tự động gửi kèm sang Zalo để chủ trọ xác nhận
+                {showDetailed
+                  ? 'Tự động gửi kèm sang Zalo để chủ trọ xác nhận'
+                  : 'Chưa tính dịch vụ phát sinh tùy nhu cầu sử dụng'}
               </div>
             </div>
             <div className="text-xl font-extrabold text-[#0F766E]">{formatMoney(grandTotal)}</div>

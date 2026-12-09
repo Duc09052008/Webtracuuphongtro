@@ -100,6 +100,7 @@ CREATE TABLE dbo.Rooms (
     WifiFee INT NOT NULL DEFAULT 50000 CHECK (WifiFee >= 0),
     GarbageFee INT NOT NULL DEFAULT 30000 CHECK (GarbageFee >= 0),
     ParkingFee INT NOT NULL DEFAULT 0 CHECK (ParkingFee >= 0),
+    ShowDetailedFees BIT NOT NULL DEFAULT 1,
     DepositAmount INT NOT NULL DEFAULT 1500000 CHECK (DepositAmount >= 0),
     NoticeDays INT NOT NULL DEFAULT 30 CHECK (NoticeDays >= 0),
     AreaSqm DECIMAL(5,1) NOT NULL CHECK (AreaSqm > 0),

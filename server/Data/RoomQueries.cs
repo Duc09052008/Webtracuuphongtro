@@ -14,7 +14,7 @@ public static class RoomQueries
             r.PrimaryLandmarkId, l.Name AS LandmarkName, l.ShortName AS LandmarkShortName, l.Slug AS LandmarkSlug,
             r.DistanceMeters, r.SecondaryDistanceText,
             r.MonthlyPrice, r.ElectricityPrice, r.WaterPrice, r.WaterBillingType,
-            r.WifiFee, r.GarbageFee, r.ParkingFee, r.DepositAmount, r.NoticeDays,
+            r.WifiFee, r.GarbageFee, r.ParkingFee, r.ShowDetailedFees, r.DepositAmount, r.NoticeDays,
             r.AreaSqm, r.Status, r.ApprovalStatus,
             r.Description, r.ZaloPhone, r.ContactName, r.ViewCount,
             (SELECT COUNT(*) FROM dbo.ZaloInquiries zi WHERE zi.RoomId = r.RoomId) AS InquiryCount,

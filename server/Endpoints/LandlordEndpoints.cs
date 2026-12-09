@@ -186,12 +186,12 @@ public static class LandlordEndpoints
             var newId = await db.QuerySingleAsync<int>("""
                 INSERT INTO dbo.Rooms
                 (RoomCode, OwnerUserId, Title, Address, WardId, PrimaryLandmarkId, DistanceMeters, SecondaryDistanceText,
-                 MonthlyPrice, ElectricityPrice, WaterPrice, WaterBillingType, WifiFee, GarbageFee, ParkingFee, DepositAmount, NoticeDays,
+                 MonthlyPrice, ElectricityPrice, WaterPrice, WaterBillingType, WifiFee, GarbageFee, ParkingFee, ShowDetailedFees, DepositAmount, NoticeDays,
                  AreaSqm, Status, ApprovalStatus, Description, ZaloPhone, ContactName, UpdatedAt, CreatedAt)
                 OUTPUT INSERTED.RoomId
                 VALUES
                 (@RoomCode, @OwnerUserId, @Title, @Address, @WardId, @PrimaryLandmarkId, @DistanceMeters, @SecondaryDistanceText,
-                 @MonthlyPrice, @ElectricityPrice, @WaterPrice, @WaterBillingType, @WifiFee, @GarbageFee, @ParkingFee, @DepositAmount, @NoticeDays,
+                 @MonthlyPrice, @ElectricityPrice, @WaterPrice, @WaterBillingType, @WifiFee, @GarbageFee, @ParkingFee, @ShowDetailedFees, @DepositAmount, @NoticeDays,
                  @AreaSqm, @Status, @ApprovalStatus, @Description, @ZaloPhone, @ContactName, SYSDATETIME(), SYSDATETIME())
                 """,
                 new
@@ -211,6 +211,7 @@ public static class LandlordEndpoints
                     WifiFee = Math.Max(0, req.WifiFee),
                     GarbageFee = Math.Max(0, req.GarbageFee),
                     ParkingFee = Math.Max(0, req.ParkingFee),
+                    req.ShowDetailedFees,
                     DepositAmount = Math.Max(0, req.DepositAmount),
                     NoticeDays = Math.Max(0, req.NoticeDays),
                     AreaSqm = Math.Max(8m, req.AreaSqm),
@@ -367,6 +368,7 @@ public static class LandlordEndpoints
                     WifiFee = @WifiFee,
                     GarbageFee = @GarbageFee,
                     ParkingFee = @ParkingFee,
+                    ShowDetailedFees = @ShowDetailedFees,
                     DepositAmount = @DepositAmount,
                     NoticeDays = @NoticeDays,
                     AreaSqm = @AreaSqm,
@@ -395,6 +397,7 @@ public static class LandlordEndpoints
                     WifiFee = Math.Max(0, req.WifiFee),
                     GarbageFee = Math.Max(0, req.GarbageFee),
                     ParkingFee = Math.Max(0, req.ParkingFee),
+                    req.ShowDetailedFees,
                     DepositAmount = Math.Max(0, req.DepositAmount),
                     NoticeDays = Math.Max(0, req.NoticeDays),
                     AreaSqm = Math.Max(8m, req.AreaSqm),
