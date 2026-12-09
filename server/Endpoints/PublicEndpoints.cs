@@ -69,11 +69,9 @@ public static class PublicEndpoints
             var recentRooms = (await db.QueryAsync<RoomDto>(
                 RoomQueries.RoomSelectBase + " WHERE r.ApprovalStatus = N'APPROVED' AND u.IsActive = 1 AND r.Status = N'AVAILABLE' ORDER BY r.UpdatedAt DESC, r.RoomId ASC")).ToList();
             var featured = recentRooms.FirstOrDefault(r => string.Equals(r.RoomCode, spotlightCode, StringComparison.OrdinalIgnoreCase));
-            var picked = recentRooms.Take(6).ToList();
-            if (featured is not null && !picked.Any(r => r.RoomId == featured.RoomId))
-            {
-                picked = new[] { featured }.Concat(picked.Take(5)).ToList();
-            }
+            var picked = featured is not null
+                ? new[] { featured }.Concat(recentRooms.Where(r => r.RoomId != featured.RoomId)).ToList()
+                : recentRooms;
             await RoomQueries.HydrateRoomsAsync(db, picked, tokenUser?.UserId);
 
             return Results.Ok(new

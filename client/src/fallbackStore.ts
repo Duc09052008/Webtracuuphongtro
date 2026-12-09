@@ -611,10 +611,9 @@ export const staticApi = {
     const spotlightMatch = availableApproved.find(
       (r) => r.roomCode.toUpperCase() === cfg.spotlightRoomCode.toUpperCase()
     );
-    let picked = availableApproved.slice(0, 6);
-    if (spotlightMatch && !picked.some((r) => r.roomId === spotlightMatch.roomId)) {
-      picked = [spotlightMatch, ...picked.slice(0, 5)];
-    }
+    const picked = spotlightMatch
+      ? [spotlightMatch, ...availableApproved.filter((r) => r.roomId !== spotlightMatch.roomId)]
+      : availableApproved;
 
     const recent = decorateRooms(db, picked, user?.userId);
 

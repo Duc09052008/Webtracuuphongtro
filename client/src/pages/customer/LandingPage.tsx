@@ -3,6 +3,8 @@ import {
   BadgeCheck,
   Calculator,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Flame,
   Layers,
   MapPin,
@@ -11,7 +13,7 @@ import {
   Sparkles,
   Wallet,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { DynamicIcon } from '../../components/Icons';
 import { RoomCard } from '../../components/RoomCard';
 import type { CategoryTagKey, DirectoryFilters, Landmark, PriceRangeKey, Room, RoomSummaryStats, SiteConfig } from '../../types';
@@ -64,6 +66,19 @@ export function LandingPage({
   const [wizLandmarkId, setWizLandmarkId] = useState<string>('');
   const [wizPrice, setWizPrice] = useState<PriceRangeKey | ''>('');
   const [wizPriority, setWizPriority] = useState<'avail' | 'mezzanine' | 'free_hours'>('avail');
+  const [homePage, setHomePage] = useState(1);
+  const roomsSectionRef = useRef<HTMLElement | null>(null);
+  const HOME_PAGE_SIZE = 6;
+  const totalHomePages = Math.max(1, Math.ceil(recentAvailableRooms.length / HOME_PAGE_SIZE));
+  const safeHomePage = Math.min(homePage, totalHomePages);
+  const pagedAvailableRooms = recentAvailableRooms.slice(
+    (safeHomePage - 1) * HOME_PAGE_SIZE,
+    safeHomePage * HOME_PAGE_SIZE
+  );
+  const handleHomePageChange = (nextPage: number) => {
+    setHomePage(nextPage);
+    roomsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   const spotlightTarget = (siteConfig?.spotlightRoomCode || '#P102').toUpperCase();
   const spotlightRoom =
     recentAvailableRooms.find((r) => r.roomCode.toUpperCase() === spotlightTarget) ??
@@ -380,8 +395,8 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* Newly Updated Available Rooms */}
-        <section className="mt-12">
+        {/* Newly Updated Available Rooms (Paginated) */}
+        <section ref={roomsSectionRef} className="mt-12 scroll-mt-20">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
             <div>
               <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#16A34A]">
@@ -404,7 +419,7 @@ export function LandingPage({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {recentAvailableRooms.slice(0, 6).map((room) => (
+            {pagedAvailableRooms.map((room) => (
               <RoomCard
                 key={room.roomId}
                 room={room}
@@ -416,63 +431,59 @@ export function LandingPage({
               />
             ))}
           </div>
-        </section>
 
-        {/* Market Solution Comparison: Why Nexus Tro exists */}
-        <section className="mt-12 bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden shadow-2xs">
-          <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0F766E]">
-                Khác biệt cốt lõi
+          {totalHomePages > 1 && (
+            <div className="mt-7 flex flex-col sm:flex-row items-center justify-between gap-3 bg-white rounded-xl border border-[#E2E8F0] px-4 py-3">
+              <span className="text-xs sm:text-sm text-[#64748B]">
+                Trang <strong className="text-[#0F172A]">{safeHomePage}/{totalHomePages}</strong> • Hiển thị{' '}
+                <strong className="text-[#0F172A]">
+                  {(safeHomePage - 1) * HOME_PAGE_SIZE + 1}–
+                  {Math.min(safeHomePage * HOME_PAGE_SIZE, recentAvailableRooms.length)}
+                </strong>{' '}
+                trong tổng số <strong className="text-[#0F172A]">{recentAvailableRooms.length}</strong> phòng còn trống
               </span>
-              <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A]">
-                Vì sao Sinh viên &amp; Công nhân chọn Nexus Trọ thay vì tìm qua hội nhóm?
-              </h2>
-            </div>
-            <span className="text-xs font-semibold text-[#64748B]">So sánh thực tế trước khi đi xem phòng</span>
-          </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs sm:text-sm">
-              <thead>
-                <tr className="border-b border-[#E2E8F0] text-[#64748B] text-[11px] uppercase tracking-wider">
-                  <th className="py-3 px-5">Tiêu chí</th>
-                  <th className="py-3 px-5">Facebook Group / Web rao vặt cũ</th>
-                  <th className="py-3 px-5 text-[#0F766E] bg-[#F0FDFA]/70">Giải pháp Nexus Trọ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F1F5F9]">
-                {[
-                  {
-                    label: 'Tình trạng phòng trống',
-                    oldWay: 'Hết phòng vẫn còn bài, gọi tới mới biết đã cho thuê',
-                    newWay: 'Chủ trọ gạt Còn trống 1 chạm + Tự khóa khi xác nhận cọc',
-                  },
-                  {
-                    label: 'Minh bạch chi phí & cọc',
-                    oldWay: 'Đăng giá rẻ câu khách, tới nơi phát sinh điện nước giá cao',
-                    newWay: 'Dự toán tổng chi phí (cả ở ghép) + Phiếu chốt giá trước khi cọc',
-                  },
-                  {
-                    label: 'Tìm đúng nơi học / làm',
-                    oldWay: 'Lọc theo quận rộng, không biết cách cổng KCN / trường bao xa',
-                    newWay: 'Chọn trực tiếp 10 Trường & KCN trọng yếu với bán kính dưới 1–2km',
-                  },
-                  {
-                    label: 'Thuận tiện cho Chủ trọ lớn tuổi',
-                    oldWay: 'Ghi sổ tay rời rạc, quên cập nhật trạng thái tin đăng',
-                    newWay: 'Chế độ Chữ To · Nút Rõ + Sổ tính tiền điện nước gửi Zalo 10 giây',
-                  },
-                ].map((row) => (
-                  <tr key={row.label}>
-                    <td className="py-3 px-5 font-bold text-[#0F172A]">{row.label}</td>
-                    <td className="py-3 px-5 text-[#64748B]">{row.oldWay}</td>
-                    <td className="py-3 px-5 font-semibold text-[#0F766E] bg-[#F0FDFA]/40">{row.newWay}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safeHomePage <= 1}
+                  onClick={() => handleHomePageChange(Math.max(1, safeHomePage - 1))}
+                  className="h-9 px-2.5 rounded-lg border border-[#E2E8F0] text-sm font-medium text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer inline-flex items-center"
+                  aria-label="Trang trước"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+
+                {Array.from({ length: totalHomePages }).map((_, idx) => {
+                  const pageNum = idx + 1;
+                  return (
+                    <button
+                      key={pageNum}
+                      type="button"
+                      onClick={() => handleHomePageChange(pageNum)}
+                      className={`w-9 h-9 rounded-lg text-sm font-bold transition-colors cursor-pointer ${
+                        pageNum === safeHomePage
+                          ? 'bg-[#0F766E] text-white'
+                          : 'border border-[#E2E8F0] text-[#334155] hover:bg-[#F8FAFC]'
+                      }`}
+                    >
+                      {pageNum}
+                    </button>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  disabled={safeHomePage >= totalHomePages}
+                  onClick={() => handleHomePageChange(Math.min(totalHomePages, safeHomePage + 1))}
+                  className="h-9 px-2.5 rounded-lg border border-[#E2E8F0] text-sm font-medium text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer inline-flex items-center"
+                  aria-label="Trang sau"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Clean Trust Strip */}
