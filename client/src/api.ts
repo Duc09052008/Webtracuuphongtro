@@ -636,3 +636,49 @@ export function adminUpdateSettings(payload: Partial<SiteConfig>): Promise<{ upd
     () => staticApi.adminUpdateSettings(payload, getStoredToken())
   );
 }
+
+export async function adminToggleRoomStatus(
+  roomId: number,
+  status: RoomStatus,
+  note?: string
+): Promise<{ room: Room; summary: RoomSummaryStats }> {
+  const res = await requestJson<{ room: Room; summary: RoomSummaryStats }>(
+    `/api/admin/rooms/${roomId}/status`,
+    { method: 'PATCH', body: JSON.stringify({ status, note }) },
+    () => staticApi.adminToggleRoomStatus(roomId, status, note, getStoredToken())
+  );
+  return { ...res, room: normalizeRoomAssets(res.room) };
+}
+
+export async function adminCreateRoom(
+  payload: UpsertRoomPayload
+): Promise<{ room: Room; summary: RoomSummaryStats }> {
+  const res = await requestJson<{ room: Room; summary: RoomSummaryStats }>(
+    '/api/admin/rooms',
+    { method: 'POST', body: JSON.stringify(payload) },
+    () => staticApi.adminCreateRoom(payload, getStoredToken())
+  );
+  return { ...res, room: normalizeRoomAssets(res.room) };
+}
+
+export async function adminUpdateRoom(
+  roomId: number,
+  payload: UpsertRoomPayload
+): Promise<{ room: Room; summary: RoomSummaryStats }> {
+  const res = await requestJson<{ room: Room; summary: RoomSummaryStats }>(
+    `/api/admin/rooms/${roomId}`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    () => staticApi.adminUpdateRoom(roomId, payload, getStoredToken())
+  );
+  return { ...res, room: normalizeRoomAssets(res.room) };
+}
+
+export function adminDeleteRoom(
+  roomId: number
+): Promise<{ deleted: boolean; summary: RoomSummaryStats }> {
+  return requestJson(
+    `/api/admin/rooms/${roomId}`,
+    { method: 'DELETE' },
+    () => staticApi.adminDeleteRoom(roomId, getStoredToken())
+  );
+}

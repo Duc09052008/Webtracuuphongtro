@@ -26,22 +26,22 @@ import {
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   adminCreateLandmark,
+  adminCreateRoom,
   adminCreateUser,
   adminCreateWard,
   adminDeleteLandmark,
+  adminDeleteRoom,
   adminDeleteUser,
   adminDeleteWard,
   adminResetPassword,
+  adminToggleRoomStatus,
   adminUpdateLandmark,
+  adminUpdateRoom,
   adminUpdateSettings,
   adminUpdateUser,
   adminUpdateWard,
-  createLandlordRoom,
-  deleteLandlordRoom,
   fetchAdminOverview,
   resolveReport,
-  toggleLandlordRoomStatus,
-  updateLandlordRoom,
   updateRoomApproval,
   updateUserStatus,
 } from '../../api';
@@ -321,17 +321,17 @@ export function AdminSystemPage({
 
   const handleToggleRoomAvailability = async (room: Room) => {
     const next = room.status === 'AVAILABLE' ? 'BOOKED' : 'AVAILABLE';
-    await toggleLandlordRoomStatus(room.roomId, next, 'Admin hệ thống điều chỉnh trạng thái');
+    await adminToggleRoomStatus(room.roomId, next, 'Admin hệ thống điều chỉnh trạng thái');
     await Promise.all([loadOverview(), onDataChanged()]);
     showToast(`Đã đổi trạng thái ${room.roomCode} sang ${next === 'AVAILABLE' ? 'Còn trống' : 'Đã nhận cọc'}`);
   };
 
   const handleSaveRoom = async (payload: UpsertRoomPayload, editingRoomId?: number) => {
     if (editingRoomId) {
-      await updateLandlordRoom(editingRoomId, payload);
+      await adminUpdateRoom(editingRoomId, payload);
       showToast(`Admin đã cập nhật phòng ${payload.roomCode}`);
     } else {
-      await createLandlordRoom(payload);
+      await adminCreateRoom(payload);
       showToast(`Admin đã thêm phòng mới ${payload.roomCode}`);
     }
     await Promise.all([loadOverview(), onDataChanged()]);
@@ -339,7 +339,7 @@ export function AdminSystemPage({
 
   const handleDeleteRoom = async (room: Room) => {
     if (!window.confirm(`Xác nhận xóa vĩnh viễn phòng ${room.roomCode}?`)) return;
-    await deleteLandlordRoom(room.roomId);
+    await adminDeleteRoom(room.roomId);
     await Promise.all([loadOverview(), onDataChanged()]);
     showToast(`Đã xóa phòng ${room.roomCode}`);
   };
@@ -638,6 +638,22 @@ export function AdminSystemPage({
       </header>
 
       <main className="max-w-[1200px] mx-auto px-4 lg:px-6 py-7 space-y-6">
+        {/* RBAC Scope Matrix Summary */}
+        <section className="rounded-xl border border-[#CCFBF1] bg-[#F0FDFA]/80 px-4 py-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div className="flex items-start gap-2.5">
+            <span className="px-2 py-0.5 rounded bg-[#0F766E] text-white font-extrabold shrink-0">ADMIN</span>
+            <p className="text-[#0F172A] leading-relaxed">
+              Duyệt / từ chối tin toàn sàn, quản lý mọi phòng &amp; chủ sở hữu (<code className="text-[11px]">/api/admin/*</code>), khóa tài khoản vi phạm, xử lý tố cáo &amp; cấu hình khu vực.
+            </p>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <span className="px-2 py-0.5 rounded bg-[#0F172A] text-white font-extrabold shrink-0">CHỦ TRỌ</span>
+            <p className="text-[#475569] leading-relaxed">
+              Chỉ thao tác phòng, khách ở, hóa đơn điện nước &amp; lịch hẹn thuộc quyền sở hữu (<code className="text-[11px]">/api/landlord/*</code>); không tự duyệt tin hay can thiệp phòng chủ khác.
+            </p>
+          </div>
+        </section>
+
         {/* System KPI Grid */}
         <section className="grid grid-cols-2 lg:grid-cols-6 gap-3.5">
           {[

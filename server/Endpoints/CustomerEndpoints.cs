@@ -13,13 +13,15 @@ public static class CustomerEndpoints
 
         group.MapGet("/saved", async (HttpContext ctx, IDbConnection db, SecurityService security) =>
         {
-            var err = security.RequireRole(ctx, out var user, "CUSTOMER", "LANDLORD", "ADMIN");
+            var (err, user) = await security.RequireRoleAsync(ctx, db, "CUSTOMER", "LANDLORD", "ADMIN");
             if (err is not null) return err;
 
             var rooms = (await db.QueryAsync<RoomDto>(
                 RoomQueries.RoomSelectBase + """
                  INNER JOIN dbo.SavedRooms sr ON sr.RoomId = r.RoomId
                  WHERE sr.CustomerUserId = @UserId
+                   AND r.ApprovalStatus = N'APPROVED'
+                   AND u.IsActive = 1
                  ORDER BY sr.CreatedAt DESC
                 """,
                 new { user!.UserId })).ToList();
@@ -30,8 +32,16 @@ public static class CustomerEndpoints
 
         group.MapPost("/saved/{roomId:int}", async (HttpContext ctx, IDbConnection db, SecurityService security, int roomId) =>
         {
-            var err = security.RequireRole(ctx, out var user, "CUSTOMER", "LANDLORD", "ADMIN");
+            var (err, user) = await security.RequireRoleAsync(ctx, db, "CUSTOMER", "LANDLORD", "ADMIN");
             if (err is not null) return err;
+
+            var roomState = await db.QuerySingleOrDefaultAsync<(string ApprovalStatus, bool IsActive)?>(
+                "SELECT r.ApprovalStatus, u.IsActive FROM dbo.Rooms r INNER JOIN dbo.Users u ON u.UserId = r.OwnerUserId WHERE r.RoomId = @RoomId",
+                new { RoomId = roomId });
+            if (roomState is null || !roomState.Value.IsActive || roomState.Value.ApprovalStatus != "APPROVED")
+            {
+                return Results.NotFound(new { message = "Phòng trọ không tồn tại hoặc chưa được duyệt hiển thị." });
+            }
 
             var exists = await db.QuerySingleAsync<int>(
                 "SELECT COUNT(1) FROM dbo.SavedRooms WHERE CustomerUserId = @UserId AND RoomId = @RoomId",
@@ -49,7 +59,7 @@ public static class CustomerEndpoints
 
         group.MapDelete("/saved/{roomId:int}", async (HttpContext ctx, IDbConnection db, SecurityService security, int roomId) =>
         {
-            var err = security.RequireRole(ctx, out var user, "CUSTOMER", "LANDLORD", "ADMIN");
+            var (err, user) = await security.RequireRoleAsync(ctx, db, "CUSTOMER", "LANDLORD", "ADMIN");
             if (err is not null) return err;
 
             await db.ExecuteAsync(
@@ -61,7 +71,7 @@ public static class CustomerEndpoints
 
         group.MapGet("/inquiries", async (HttpContext ctx, IDbConnection db, SecurityService security) =>
         {
-            var err = security.RequireRole(ctx, out var user, "CUSTOMER", "LANDLORD", "ADMIN");
+            var (err, user) = await security.RequireRoleAsync(ctx, db, "CUSTOMER", "LANDLORD", "ADMIN");
             if (err is not null) return err;
 
             var inquiries = (await db.QueryAsync("""
@@ -85,7 +95,7 @@ public static class CustomerEndpoints
             SecurityService security,
             int inquiryId) =>
         {
-            var err = security.RequireRole(ctx, out var user, "CUSTOMER", "LANDLORD", "ADMIN");
+            var (err, user) = await security.RequireRoleAsync(ctx, db, "CUSTOMER", "LANDLORD", "ADMIN");
             if (err is not null) return err;
 
             var existing = await db.QuerySingleOrDefaultAsync<(int InquiryId, string LeadStatus)?>(
@@ -114,7 +124,7 @@ public static class CustomerEndpoints
 
         group.MapGet("/reports", async (HttpContext ctx, IDbConnection db, SecurityService security) =>
         {
-            var err = security.RequireRole(ctx, out var user, "CUSTOMER", "LANDLORD", "ADMIN");
+            var (err, user) = await security.RequireRoleAsync(ctx, db, "CUSTOMER", "LANDLORD", "ADMIN");
             if (err is not null) return err;
 
             var reports = (await db.QueryAsync("""

@@ -78,7 +78,6 @@ interface LandlordDashboardPageProps {
   onUserUpdated?: (user: AuthUser) => void;
   onNavigateHome: () => void;
   onNavigateDirectory?: () => void;
-  onNavigateAdmin?: () => void;
   onViewRoom: (room: Room) => void;
 }
 
@@ -94,7 +93,6 @@ export function LandlordDashboardPage({
   onUserUpdated,
   onNavigateHome,
   onNavigateDirectory,
-  onNavigateAdmin,
   onViewRoom,
 }: LandlordDashboardPageProps) {
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -2107,11 +2105,16 @@ export function LandlordDashboardPage({
                   <SlidersHorizontal className="w-5 h-5" />
                 </div>
                 <div>
-                  <h1 className="text-lg sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
-                    Nexus Quản lý - Cập nhật trạng thái phòng
-                  </h1>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-lg sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
+                      Nexus Quản lý - Cập nhật trạng thái phòng
+                    </h1>
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1]">
+                      Vai trò: Chủ trọ • Chỉ quản lý phòng của bạn
+                    </span>
+                  </div>
                   <p className="mt-1 text-xs sm:text-sm text-[#64748B]">
-                    Hệ thống cập nhật tức thì trạng thái phòng trên giao diện tìm kiếm người dùng
+                    Hệ thống cập nhật tức thì trạng thái phòng thuộc tài khoản {currentUser.fullName} trên giao diện tìm kiếm
                   </p>
                 </div>
               </div>
@@ -2147,26 +2150,8 @@ export function LandlordDashboardPage({
               </div>
             </section>
 
-            {/* Admin Note if Admin account opens Landlord dashboard */}
-            {currentUser.role === 'ADMIN' && rooms.length === 0 && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="text-xs sm:text-sm text-amber-900">
-                  <strong>Tài khoản Admin ({currentUser.email})</strong> không đứng tên phòng cá nhân. Để quản lý toàn bộ phòng và kiểm duyệt hệ thống, hãy mở <strong>Trang Admin</strong>.
-                </div>
-                {onNavigateAdmin && (
-                  <button
-                    type="button"
-                    onClick={onNavigateAdmin}
-                    className="h-9 px-3.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold shrink-0 cursor-pointer"
-                  >
-                    Mở Trang Admin →
-                  </button>
-                )}
-              </div>
-            )}
-
             {/* Trust Accountability Strip */}
-            {trustStats && currentUser.role === 'LANDLORD' && (
+            {trustStats && (
               <section
                 className={`rounded-xl border px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 ${
                   trustStats.openReportCount > 0

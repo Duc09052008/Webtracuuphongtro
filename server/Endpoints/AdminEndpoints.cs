@@ -13,7 +13,7 @@ public static class AdminEndpoints
 
         group.MapGet("/overview", async (HttpContext ctx, IDbConnection db, SecurityService security) =>
         {
-            var err = security.RequireRole(ctx, out var user, "ADMIN");
+            var (err, user) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
             var stats = await db.QuerySingleAsync("""
@@ -100,7 +100,7 @@ public static class AdminEndpoints
             int roomId,
             ApprovalUpdateRequest req) =>
         {
-            var err = security.RequireRole(ctx, out var user, "ADMIN");
+            var (err, user) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
             var status = (req.ApprovalStatus ?? string.Empty).Trim().ToUpperInvariant();
@@ -122,6 +122,53 @@ public static class AdminEndpoints
             return Results.Ok(new { roomId, approvalStatus = status });
         });
 
+        // Dedicated ADMIN room management endpoints (separate from Landlord self-portal)
+        group.MapPost("/rooms", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            UpsertRoomRequest req) =>
+        {
+            var (err, admin) = await security.RequireRoleAsync(ctx, db, "ADMIN");
+            if (err is not null) return err;
+            return await RoomMutations.CreateRoomAsync(db, admin!.UserId, "ADMIN", req);
+        });
+
+        group.MapPut("/rooms/{roomId:int}", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int roomId,
+            UpsertRoomRequest req) =>
+        {
+            var (err, admin) = await security.RequireRoleAsync(ctx, db, "ADMIN");
+            if (err is not null) return err;
+            return await RoomMutations.UpdateRoomAsync(db, admin!.UserId, "ADMIN", roomId, req);
+        });
+
+        group.MapPatch("/rooms/{roomId:int}/status", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int roomId,
+            UpdateStatusRequest req) =>
+        {
+            var (err, admin) = await security.RequireRoleAsync(ctx, db, "ADMIN");
+            if (err is not null) return err;
+            return await RoomMutations.ToggleStatusAsync(db, admin!.UserId, "ADMIN", roomId, req);
+        });
+
+        group.MapDelete("/rooms/{roomId:int}", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int roomId) =>
+        {
+            var (err, admin) = await security.RequireRoleAsync(ctx, db, "ADMIN");
+            if (err is not null) return err;
+            return await RoomMutations.DeleteRoomAsync(db, admin!.UserId, "ADMIN", roomId);
+        });
+
         group.MapPatch("/users/{userId:int}/status", async (
             HttpContext ctx,
             IDbConnection db,
@@ -129,7 +176,7 @@ public static class AdminEndpoints
             int userId,
             UserStatusUpdateRequest req) =>
         {
-            var err = security.RequireRole(ctx, out var actor, "ADMIN");
+            var (err, actor) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
             if (actor!.UserId == userId && req.IsActive == false)
@@ -154,7 +201,7 @@ public static class AdminEndpoints
             SecurityService security,
             AdminCreateUserRequest req) =>
         {
-            var err = security.RequireRole(ctx, out _, "ADMIN");
+            var (err, _) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
             var fullName = (req.FullName ?? string.Empty).Trim();
@@ -221,7 +268,7 @@ public static class AdminEndpoints
             int userId,
             AdminUpdateUserRequest req) =>
         {
-            var err = security.RequireRole(ctx, out var actor, "ADMIN");
+            var (err, actor) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
             var fullName = (req.FullName ?? string.Empty).Trim();
@@ -307,7 +354,7 @@ public static class AdminEndpoints
             int userId,
             AdminResetPasswordRequest req) =>
         {
-            var err = security.RequireRole(ctx, out _, "ADMIN");
+            var (err, _) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
             if (string.IsNullOrWhiteSpace(req.NewPassword) || req.NewPassword.Length < 6)
@@ -338,7 +385,7 @@ public static class AdminEndpoints
             SecurityService security,
             int userId) =>
         {
-            var err = security.RequireRole(ctx, out var actor, "ADMIN");
+            var (err, actor) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
             if (actor!.UserId == userId)
@@ -368,7 +415,7 @@ public static class AdminEndpoints
             int reportId,
             ReportStatusUpdateRequest req) =>
         {
-            var err = security.RequireRole(ctx, out var admin, "ADMIN");
+            var (err, admin) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
             var reportInfo = await db.QuerySingleOrDefaultAsync<(int ReportId, int RoomId, int OwnerUserId, string ReportStatus, string RoomCode)?>(
@@ -425,7 +472,7 @@ public static class AdminEndpoints
             SecurityService security,
             AdminCreateWardRequest req) =>
         {
-            var err = security.RequireRole(ctx, out _, "ADMIN");
+            var (err, _) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
             var name = (req.Name ?? string.Empty).Trim();
@@ -456,7 +503,7 @@ public static class AdminEndpoints
             int wardId,
             AdminCreateWardRequest req) =>
         {
-            var err = security.RequireRole(ctx, out _, "ADMIN");
+            var (err, _) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
             var name = (req.Name ?? string.Empty).Trim();
@@ -485,7 +532,7 @@ public static class AdminEndpoints
             SecurityService security,
             int wardId) =>
         {
-            var err = security.RequireRole(ctx, out _, "ADMIN");
+            var (err, _) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
             var roomCount = await db.QuerySingleAsync<int>("SELECT COUNT(1) FROM dbo.Rooms WHERE WardId = @WardId", new { WardId = wardId });
@@ -506,7 +553,7 @@ public static class AdminEndpoints
             SecurityService security,
             AdminCreateLandmarkRequest req) =>
         {
-            var err = security.RequireRole(ctx, out _, "ADMIN");
+            var (err, _) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
             var name = (req.Name ?? string.Empty).Trim();
@@ -539,7 +586,7 @@ public static class AdminEndpoints
             int landmarkId,
             AdminCreateLandmarkRequest req) =>
         {
-            var err = security.RequireRole(ctx, out _, "ADMIN");
+            var (err, _) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
             var name = (req.Name ?? string.Empty).Trim();
@@ -567,7 +614,7 @@ public static class AdminEndpoints
             SecurityService security,
             int landmarkId) =>
         {
-            var err = security.RequireRole(ctx, out _, "ADMIN");
+            var (err, _) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
             var roomCount = await db.QuerySingleAsync<int>("SELECT COUNT(1) FROM dbo.Rooms WHERE PrimaryLandmarkId = @Id", new { Id = landmarkId });
@@ -588,7 +635,7 @@ public static class AdminEndpoints
             SecurityService security,
             AdminUpdateSettingsRequest req) =>
         {
-            var err = security.RequireRole(ctx, out _, "ADMIN");
+            var (err, _) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
             if (!string.IsNullOrWhiteSpace(req.DefaultZaloPhone) && !RoomQueries.IsValidVnPhone(req.DefaultZaloPhone))

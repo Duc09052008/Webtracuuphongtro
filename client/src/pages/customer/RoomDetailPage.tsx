@@ -26,7 +26,7 @@ import { CommitmentReceiptModal } from '../../components/CommitmentReceiptModal'
 import { CostEstimatorCard } from '../../components/CostEstimatorCard';
 import { DynamicIcon, ZaloBadgeIcon } from '../../components/Icons';
 import { RoomCard } from '../../components/RoomCard';
-import type { Room, RoomStatusHistoryItem } from '../../types';
+import type { AuthUser, Room, RoomStatusHistoryItem } from '../../types';
 import {
   buildRoomShareUrl,
   buildZaloDeepLink,
@@ -42,6 +42,7 @@ import {
 } from '../../utils/format';
 
 interface RoomDetailPageProps {
+  currentUser?: AuthUser | null;
   room: Room;
   similarAvailableRooms: Room[];
   areaAvgPrice?: number;
@@ -56,6 +57,7 @@ interface RoomDetailPageProps {
 }
 
 export function RoomDetailPage({
+  currentUser = null,
   room,
   similarAvailableRooms,
   areaAvgPrice,
@@ -518,35 +520,46 @@ export function RoomDetailPage({
               </div>
             </div>
 
-            <div className="pt-1 flex flex-col sm:flex-row gap-2.5">
-              <button
-                type="button"
-                disabled={verifying || verifiedJustNow}
-                onClick={handleConfirmAccurate}
-                className={`flex-1 h-10 px-4 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-                  verifiedJustNow
-                    ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]'
-                    : 'bg-white border-[#16A34A] text-[#15803D] hover:bg-[#F0FDF4]'
-                }`}
-              >
-                <ThumbsUp className="w-4 h-4" />
+            {currentUser && (currentUser.userId === room.ownerUserId || currentUser.role === 'ADMIN') ? (
+              <div className="pt-1 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-4 py-3 text-xs text-[#475569] flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#0F766E] shrink-0" />
                 <span>
-                  {verifiedJustNow
-                    ? '✓ Cảm ơn! Đã ghi nhận tin đúng thực tế'
-                    : verifying
-                    ? 'Đang ghi nhận...'
-                    : 'Tôi đã hỏi/xem: Đúng giá & Đúng tin'}
+                  {currentUser.userId === room.ownerUserId
+                    ? 'Đây là tin phòng thuộc tài khoản quản lý của bạn (chủ trọ không thể tự xác nhận hoặc báo cáo phòng mình).'
+                    : 'Bạn đang xem ở chế độ Quản trị viên (chỉ khách thuê mới được gửi xác nhận cộng đồng).'}
                 </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setReportOpen(true)}
-                className="flex-1 h-10 px-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-red-100 text-[#DC2626] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
-              >
-                <AlertTriangle className="w-4 h-4" />
-                <span>Chủ báo khác thực tế? Tố cáo ngay</span>
-              </button>
-            </div>
+              </div>
+            ) : (
+              <div className="pt-1 flex flex-col sm:flex-row gap-2.5">
+                <button
+                  type="button"
+                  disabled={verifying || verifiedJustNow}
+                  onClick={handleConfirmAccurate}
+                  className={`flex-1 h-10 px-4 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                    verifiedJustNow
+                      ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]'
+                      : 'bg-white border-[#16A34A] text-[#15803D] hover:bg-[#F0FDF4]'
+                  }`}
+                >
+                  <ThumbsUp className="w-4 h-4" />
+                  <span>
+                    {verifiedJustNow
+                      ? '✓ Cảm ơn! Đã ghi nhận tin đúng thực tế'
+                      : verifying
+                      ? 'Đang ghi nhận...'
+                      : 'Tôi đã hỏi/xem: Đúng giá & Đúng tin'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReportOpen(true)}
+                  className="flex-1 h-10 px-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-red-100 text-[#DC2626] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <AlertTriangle className="w-4 h-4" />
+                  <span>Chủ báo khác thực tế? Tố cáo ngay</span>
+                </button>
+              </div>
+            )}
 
             {/* Area Price Benchmark & Real-time Status Log Proof */}
             {(areaAvgPrice !== undefined || recentLogs.length > 0) && (

@@ -12,7 +12,7 @@ public static class PublicEndpoints
     {
         app.MapGet("/api/bootstrap", async (HttpContext ctx, IDbConnection db, SecurityService security) =>
         {
-            var tokenUser = security.ValidateToken(ctx);
+            var tokenUser = await security.ResolveLiveUserAsync(ctx, db);
 
             var wards = (await db.QueryAsync<WardDto>("""
                 SELECT
@@ -20,7 +20,10 @@ public static class PublicEndpoints
                     COUNT(r.RoomId) AS RoomCount,
                     ISNULL(SUM(CASE WHEN r.Status = N'AVAILABLE' THEN 1 ELSE 0 END), 0) AS AvailableCount
                 FROM dbo.Wards w
-                LEFT JOIN dbo.Rooms r ON r.WardId = w.WardId AND r.ApprovalStatus = N'APPROVED'
+                LEFT JOIN dbo.Rooms r
+                    ON r.WardId = w.WardId
+                   AND r.ApprovalStatus = N'APPROVED'
+                   AND EXISTS (SELECT 1 FROM dbo.Users u WHERE u.UserId = r.OwnerUserId AND u.IsActive = 1)
                 GROUP BY w.WardId, w.Name, w.District, w.IsFilterFeatured, w.SortOrder
                 ORDER BY w.SortOrder, w.WardId
                 """)).ToList();
@@ -33,7 +36,10 @@ public static class PublicEndpoints
                     ISNULL(SUM(CASE WHEN r.Status = N'AVAILABLE' THEN 1 ELSE 0 END), 0) AS AvailableCount
                 FROM dbo.Landmarks l
                 INNER JOIN dbo.Wards w ON w.WardId = l.WardId
-                LEFT JOIN dbo.Rooms r ON r.PrimaryLandmarkId = l.LandmarkId AND r.ApprovalStatus = N'APPROVED'
+                LEFT JOIN dbo.Rooms r
+                    ON r.PrimaryLandmarkId = l.LandmarkId
+                   AND r.ApprovalStatus = N'APPROVED'
+                   AND EXISTS (SELECT 1 FROM dbo.Users u WHERE u.UserId = r.OwnerUserId AND u.IsActive = 1)
                 GROUP BY l.LandmarkId, l.Slug, l.Name, l.ShortName, l.Subtitle, l.Category, l.IconName, l.WardId, w.Name, l.SortOrder
                 ORDER BY l.SortOrder, l.LandmarkId
                 """)).ToList();
@@ -61,7 +67,7 @@ public static class PublicEndpoints
             };
 
             var recentRooms = (await db.QueryAsync<RoomDto>(
-                RoomQueries.RoomSelectBase + " WHERE r.ApprovalStatus = N'APPROVED' AND r.Status = N'AVAILABLE' ORDER BY r.UpdatedAt DESC, r.RoomId ASC")).ToList();
+                RoomQueries.RoomSelectBase + " WHERE r.ApprovalStatus = N'APPROVED' AND u.IsActive = 1 AND r.Status = N'AVAILABLE' ORDER BY r.UpdatedAt DESC, r.RoomId ASC")).ToList();
             var featured = recentRooms.FirstOrDefault(r => string.Equals(r.RoomCode, spotlightCode, StringComparison.OrdinalIgnoreCase));
             var picked = recentRooms.Take(6).ToList();
             if (featured is not null && !picked.Any(r => r.RoomId == featured.RoomId))
@@ -95,9 +101,9 @@ public static class PublicEndpoints
             string? categoryTag,
             string? sort) =>
         {
-            var tokenUser = security.ValidateToken(ctx);
+            var tokenUser = await security.ResolveLiveUserAsync(ctx, db);
             var sql = new StringBuilder(RoomQueries.RoomSelectBase);
-            sql.Append(" WHERE r.ApprovalStatus = N'APPROVED'");
+            sql.Append(" WHERE r.ApprovalStatus = N'APPROVED' AND u.IsActive = 1");
 
             var p = new DynamicParameters();
 
@@ -232,7 +238,7 @@ public static class PublicEndpoints
 
         app.MapGet("/api/rooms/{codeOrId}", async (HttpContext ctx, IDbConnection db, SecurityService security, string codeOrId) =>
         {
-            var tokenUser = security.ValidateToken(ctx);
+            var tokenUser = await security.ResolveLiveUserAsync(ctx, db);
             RoomDto? room;
             if (int.TryParse(codeOrId, out var roomId))
             {
@@ -251,15 +257,29 @@ public static class PublicEndpoints
                 return Results.NotFound(new { message = "Không tìm thấy phòng trọ yêu cầu." });
             }
 
-            // Increment view count
-            await db.ExecuteAsync("UPDATE dbo.Rooms SET ViewCount = ViewCount + 1 WHERE RoomId = @RoomId", new { room.RoomId });
-            room.ViewCount += 1;
+            var ownerActive = await db.QuerySingleOrDefaultAsync<bool>(
+                "SELECT IsActive FROM dbo.Users WHERE UserId = @OwnerId",
+                new { OwnerId = room.OwnerUserId });
+            var canBypassModeration = tokenUser is not null &&
+                (tokenUser.Role == "ADMIN" || (tokenUser.Role == "LANDLORD" && room.OwnerUserId == tokenUser.UserId && ownerActive));
+
+            if ((!ownerActive || room.ApprovalStatus != "APPROVED") && !canBypassModeration)
+            {
+                return Results.NotFound(new { message = "Phòng trọ không tồn tại hoặc đang chờ kiểm duyệt." });
+            }
+
+            if (tokenUser is null || (tokenUser.Role != "ADMIN" && tokenUser.UserId != room.OwnerUserId))
+            {
+                await db.ExecuteAsync("UPDATE dbo.Rooms SET ViewCount = ViewCount + 1 WHERE RoomId = @RoomId", new { room.RoomId });
+                room.ViewCount += 1;
+            }
 
             await RoomQueries.HydrateRoomsAsync(db, new List<RoomDto> { room }, tokenUser?.UserId);
 
             var similar = (await db.QueryAsync<RoomDto>(
                 RoomQueries.RoomSelectBase + """
                  WHERE r.ApprovalStatus = N'APPROVED'
+                   AND u.IsActive = 1
                    AND r.Status = N'AVAILABLE'
                    AND r.RoomId <> @RoomId
                  ORDER BY
@@ -275,9 +295,10 @@ public static class PublicEndpoints
             var areaStats = await db.QuerySingleAsync<(int AreaRoomCount, int AreaAvgPrice)>("""
                 SELECT
                     COUNT(*) AS AreaRoomCount,
-                    ISNULL(AVG(MonthlyPrice), @FallbackPrice) AS AreaAvgPrice
-                FROM dbo.Rooms
-                WHERE WardId = @WardId AND ApprovalStatus = N'APPROVED'
+                    ISNULL(AVG(r.MonthlyPrice), @FallbackPrice) AS AreaAvgPrice
+                FROM dbo.Rooms r
+                INNER JOIN dbo.Users u ON u.UserId = r.OwnerUserId
+                WHERE r.WardId = @WardId AND r.ApprovalStatus = N'APPROVED' AND u.IsActive = 1
                 """,
                 new { room.WardId, FallbackPrice = room.MonthlyPrice });
 
@@ -307,7 +328,19 @@ public static class PublicEndpoints
             int roomId,
             InquiryLogRequest req) =>
         {
-            var tokenUser = security.ValidateToken(ctx);
+            var tokenUser = await security.ResolveLiveUserAsync(ctx, db);
+            var targetRoom = await db.QuerySingleOrDefaultAsync<(int OwnerUserId, string ApprovalStatus, bool OwnerActive)?>(
+                "SELECT r.OwnerUserId, r.ApprovalStatus, u.IsActive FROM dbo.Rooms r INNER JOIN dbo.Users u ON u.UserId = r.OwnerUserId WHERE r.RoomId = @RoomId",
+                new { RoomId = roomId });
+            if (targetRoom is null || !targetRoom.Value.OwnerActive || targetRoom.Value.ApprovalStatus != "APPROVED")
+            {
+                return Results.NotFound(new { message = "Phòng trọ không tồn tại hoặc chưa hiển thị công khai." });
+            }
+            if (tokenUser is not null && tokenUser.UserId == targetRoom.Value.OwnerUserId)
+            {
+                return Results.Json(new { message = "Chủ trọ không thể tự tạo yêu cầu hỏi phòng của chính mình." }, statusCode: 403);
+            }
+
             string? custName = "Khách vãng lai";
             string? custPhone = null;
 
@@ -371,7 +404,19 @@ public static class PublicEndpoints
                 return Results.BadRequest(new { message = "Vui lòng chọn lý do báo cáo." });
             }
 
-            var tokenUser = security.ValidateToken(ctx);
+            var tokenUser = await security.ResolveLiveUserAsync(ctx, db);
+            var targetRoom = await db.QuerySingleOrDefaultAsync<(int OwnerUserId, string ApprovalStatus, bool OwnerActive)?>(
+                "SELECT r.OwnerUserId, r.ApprovalStatus, u.IsActive FROM dbo.Rooms r INNER JOIN dbo.Users u ON u.UserId = r.OwnerUserId WHERE r.RoomId = @RoomId",
+                new { RoomId = roomId });
+            if (targetRoom is null || !targetRoom.Value.OwnerActive || targetRoom.Value.ApprovalStatus != "APPROVED")
+            {
+                return Results.NotFound(new { message = "Không tìm thấy phòng trọ." });
+            }
+            if (tokenUser is not null && tokenUser.UserId == targetRoom.Value.OwnerUserId)
+            {
+                return Results.Json(new { message = "Chủ trọ không thể tự gửi báo cáo vi phạm cho phòng của chính mình." }, statusCode: 403);
+            }
+
             await db.ExecuteAsync("""
                 INSERT INTO dbo.RoomReports (RoomId, ReporterUserId, Reason, Details)
                 VALUES (@RoomId, @ReporterUserId, @Reason, @Details)
@@ -418,15 +463,20 @@ public static class PublicEndpoints
             int roomId,
             VerifyRoomRequest req) =>
         {
-            var room = await db.QuerySingleOrDefaultAsync<(int RoomId, string Status)?>(
-                "SELECT RoomId, Status FROM dbo.Rooms WHERE RoomId = @RoomId",
+            var room = await db.QuerySingleOrDefaultAsync<(int RoomId, int OwnerUserId, string Status, string ApprovalStatus, bool OwnerActive)?>(
+                "SELECT r.RoomId, r.OwnerUserId, r.Status, r.ApprovalStatus, u.IsActive FROM dbo.Rooms r INNER JOIN dbo.Users u ON u.UserId = r.OwnerUserId WHERE r.RoomId = @RoomId",
                 new { RoomId = roomId });
-            if (room is null)
+            if (room is null || !room.Value.OwnerActive || room.Value.ApprovalStatus != "APPROVED")
             {
                 return Results.NotFound(new { message = "Không tìm thấy phòng trọ." });
             }
 
-            var tokenUser = security.ValidateToken(ctx);
+            var tokenUser = await security.ResolveLiveUserAsync(ctx, db);
+            if (tokenUser is not null && (tokenUser.UserId == room.Value.OwnerUserId || tokenUser.Role == "ADMIN"))
+            {
+                return Results.Json(new { message = "Chủ trọ hoặc Quản trị viên không thể tự xác nhận độ chính xác cho tin đăng!" }, statusCode: 403);
+            }
+
             await db.ExecuteAsync("""
                 INSERT INTO dbo.RoomVerifications (RoomId, VerifierUserId, IsAccurate, Note)
                 VALUES (@RoomId, @VerifierUserId, @IsAccurate, @Note)

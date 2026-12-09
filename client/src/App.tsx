@@ -351,13 +351,77 @@ export function App() {
 
   // Protected Role Routes
   if (route.name === 'landlord') {
-    if (!currentUser || (currentUser.role !== 'LANDLORD' && currentUser.role !== 'ADMIN')) {
+    if (!currentUser) {
       return (
         <AuthPage
           initialMode="login"
           onAuthSuccess={handleAuthSuccess}
           onNavigateHome={() => navigate({ name: 'landing' }, '/')}
         />
+      );
+    }
+    if (currentUser.role === 'ADMIN') {
+      return (
+        <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white rounded-2xl border border-[#E2E8F0] p-7 text-center shadow-sm space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-[#F0FDFA] text-[#0F766E] font-extrabold text-sm flex items-center justify-center mx-auto border border-[#CCFBF1]">
+              ADMIN
+            </div>
+            <h1 className="text-lg font-extrabold text-[#0F172A]">
+              Bạn đang đăng nhập quyền Quản trị viên
+            </h1>
+            <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
+              Tài khoản <strong>ADMIN</strong> điều phối kiểm duyệt phòng toàn sàn, xác thực chủ trọ và khóa/mở tài khoản tại{' '}
+              <strong>Bảng Quản trị Admin</strong>, tách biệt với trang tự quản lý phòng cá nhân của Chủ trọ.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => navigate({ name: 'admin' }, '/admin')}
+                className="flex-1 h-10 px-4 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs sm:text-sm font-bold cursor-pointer"
+              >
+                Mở Bảng Quản trị Admin
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate({ name: 'landing' }, '/')}
+                className="h-10 px-4 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs sm:text-sm font-bold text-[#334155] cursor-pointer"
+              >
+                Trang chủ
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    if (currentUser.role !== 'LANDLORD') {
+      return (
+        <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white rounded-2xl border border-[#FECACA] p-7 text-center shadow-sm space-y-4">
+            <h1 className="text-lg font-extrabold text-[#0F172A]">
+              Khu vực dành riêng cho Chủ trọ
+            </h1>
+            <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
+              Tài khoản Khách thuê chỉ sử dụng tính năng tìm phòng, lưu tin yêu thích và đặt lịch xem. Để đăng phòng, vui lòng đăng ký tài khoản Chủ trọ.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => navigate({ name: 'directory' }, '/phong-tro')}
+                className="flex-1 h-10 px-4 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs sm:text-sm font-bold cursor-pointer"
+              >
+                Tìm phòng trống ngay
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate({ name: 'landing' }, '/')}
+                className="h-10 px-4 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs sm:text-sm font-bold text-[#334155] cursor-pointer"
+              >
+                Trang chủ
+              </button>
+            </div>
+          </div>
+        </div>
       );
     }
     return (
@@ -371,20 +435,65 @@ export function App() {
         onUserUpdated={setCurrentUser}
         onNavigateHome={() => navigate({ name: 'landing' }, '/')}
         onNavigateDirectory={() => navigate({ name: 'directory' }, '/phong-tro')}
-        onNavigateAdmin={currentUser.role === 'ADMIN' ? () => navigate({ name: 'admin' }, '/admin') : undefined}
         onViewRoom={handleOpenDetail}
       />
     );
   }
 
   if (route.name === 'admin') {
-    if (!currentUser || currentUser.role !== 'ADMIN') {
+    if (!currentUser) {
       return (
         <AuthPage
           initialMode="login"
           onAuthSuccess={handleAuthSuccess}
           onNavigateHome={() => navigate({ name: 'landing' }, '/')}
         />
+      );
+    }
+    if (currentUser.role !== 'ADMIN') {
+      return (
+        <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4">
+          <div className="max-w-md w-full bg-white rounded-2xl border border-[#FECACA] p-7 text-center shadow-sm space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-[#FEF2F2] text-[#DC2626] font-extrabold text-sm flex items-center justify-center mx-auto border border-[#FECACA]">
+              403
+            </div>
+            <h1 className="text-lg font-extrabold text-[#0F172A]">
+              Không có quyền truy cập Quản trị viên
+            </h1>
+            <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
+              Khu vực này chỉ dành riêng cho tài khoản <strong>Quản trị viên (ADMIN)</strong>.{' '}
+              {currentUser.role === 'LANDLORD'
+                ? 'Tài khoản Chủ trọ chỉ được phép quản lý phòng, khách ở & hóa đơn thuộc quyền sở hữu của mình.'
+                : 'Tài khoản Khách thuê không có quyền kiểm duyệt hoặc quản lý hệ thống.'}
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+              {currentUser.role === 'LANDLORD' ? (
+                <button
+                  type="button"
+                  onClick={() => navigate({ name: 'landlord' }, '/chu-tro')}
+                  className="flex-1 h-10 px-4 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs sm:text-sm font-bold cursor-pointer"
+                >
+                  Về Cổng Chủ trọ của bạn
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => navigate({ name: 'directory' }, '/phong-tro')}
+                  className="flex-1 h-10 px-4 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs sm:text-sm font-bold cursor-pointer"
+                >
+                  Tìm phòng trống
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate({ name: 'landing' }, '/')}
+                className="h-10 px-4 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs sm:text-sm font-bold text-[#334155] cursor-pointer"
+              >
+                Trang chủ
+              </button>
+            </div>
+          </div>
+        </div>
       );
     }
     return (
@@ -579,6 +688,7 @@ export function App() {
             ) : (
               <RoomDetailPage
                 key={detailData.room.roomId}
+                currentUser={currentUser}
                 room={detailData.room}
                 similarAvailableRooms={detailData.similarAvailableRooms}
                 areaAvgPrice={detailData.areaAvgPrice}

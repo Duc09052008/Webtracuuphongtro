@@ -117,10 +117,11 @@ public static class RoomQueries
         const string sql = """
             SELECT
                 COUNT(*) AS TotalRooms,
-                ISNULL(SUM(CASE WHEN Status = N'AVAILABLE' THEN 1 ELSE 0 END), 0) AS AvailableRooms,
-                ISNULL(SUM(CASE WHEN Status = N'BOOKED' THEN 1 ELSE 0 END), 0) AS BookedRooms
-            FROM dbo.Rooms
-            WHERE ApprovalStatus = N'APPROVED';
+                ISNULL(SUM(CASE WHEN r.Status = N'AVAILABLE' THEN 1 ELSE 0 END), 0) AS AvailableRooms,
+                ISNULL(SUM(CASE WHEN r.Status = N'BOOKED' THEN 1 ELSE 0 END), 0) AS BookedRooms
+            FROM dbo.Rooms r
+            INNER JOIN dbo.Users u ON u.UserId = r.OwnerUserId
+            WHERE r.ApprovalStatus = N'APPROVED' AND u.IsActive = 1;
             """;
         return await db.QuerySingleAsync<RoomSummaryStats>(sql);
     }

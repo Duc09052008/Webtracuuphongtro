@@ -119,7 +119,7 @@ public static class AuthEndpoints
 
         group.MapGet("/me", async (HttpContext ctx, IDbConnection db, SecurityService security) =>
         {
-            var err = security.RequireRole(ctx, out var payload);
+            var (err, payload) = await security.RequireRoleAsync(ctx, db);
             if (err is not null) return err;
 
             var row = await db.QuerySingleOrDefaultAsync<(int UserId, string FullName, string Email, string Phone, string Role, string? ZaloPhone, string? QuickPin, bool IsVerified, bool IsActive)?>(
@@ -148,7 +148,7 @@ public static class AuthEndpoints
         // Quick 4-digit PIN verification ONLY for already authenticated LANDLORD / ADMIN
         group.MapPost("/verify-pin", async (HttpContext ctx, IDbConnection db, SecurityService security, PinVerifyRequest req) =>
         {
-            var err = security.RequireRole(ctx, out var payload, "LANDLORD", "ADMIN");
+            var (err, payload) = await security.RequireRoleAsync(ctx, db, "LANDLORD", "ADMIN");
             if (err is not null) return err;
 
             var pin = (req.Pin ?? string.Empty).Trim();
@@ -170,7 +170,7 @@ public static class AuthEndpoints
 
         group.MapPatch("/profile", async (HttpContext ctx, IDbConnection db, SecurityService security, ProfileUpdateRequest req) =>
         {
-            var err = security.RequireRole(ctx, out var payload);
+            var (err, payload) = await security.RequireRoleAsync(ctx, db);
             if (err is not null) return err;
 
             string? pin = null;

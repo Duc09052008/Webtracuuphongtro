@@ -1,6 +1,8 @@
+using System.Data;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Dapper;
 
 namespace NexusServer.Auth;
 
@@ -124,6 +126,52 @@ public sealed class SecurityService
         }
 
         return null;
+    }
+
+    public async Task<TokenPayload?> ResolveLiveUserAsync(HttpContext ctx, IDbConnection db)
+    {
+        var tokenUser = ValidateToken(ctx);
+        if (tokenUser is null) return null;
+
+        var live = await db.QuerySingleOrDefaultAsync<(int UserId, string Role, string Email, string FullName, bool IsActive)?>(
+            "SELECT UserId, Role, Email, FullName, IsActive FROM dbo.Users WHERE UserId = @UserId",
+            new { tokenUser.UserId });
+
+        if (live is null || !live.Value.IsActive) return null;
+        return new TokenPayload(live.Value.UserId, live.Value.Role, live.Value.Email, live.Value.FullName, tokenUser.Exp);
+    }
+
+    public async Task<(IResult? Error, TokenPayload? User)> RequireRoleAsync(
+        HttpContext ctx,
+        IDbConnection db,
+        params string[] allowedRoles)
+    {
+        var tokenUser = ValidateToken(ctx);
+        if (tokenUser is null)
+        {
+            return (Results.Json(new { message = "Vui lòng đăng nhập để sử dụng chức năng này." }, statusCode: 401), null);
+        }
+
+        var live = await db.QuerySingleOrDefaultAsync<(int UserId, string Role, string Email, string FullName, bool IsActive)?>(
+            "SELECT UserId, Role, Email, FullName, IsActive FROM dbo.Users WHERE UserId = @UserId",
+            new { tokenUser.UserId });
+
+        if (live is null)
+        {
+            return (Results.Json(new { message = "Phiên đăng nhập không còn hợp lệ." }, statusCode: 401), null);
+        }
+
+        if (!live.Value.IsActive)
+        {
+            return (Results.Json(new { message = "Tài khoản này đang bị tạm khóa bởi quản trị viên." }, statusCode: 403), null);
+        }
+
+        if (allowedRoles.Length > 0 && !allowedRoles.Contains(live.Value.Role, StringComparer.OrdinalIgnoreCase))
+        {
+            return (Results.Json(new { message = "Bạn không có quyền truy cập chức năng này." }, statusCode: 403), null);
+        }
+
+        return (null, new TokenPayload(live.Value.UserId, live.Value.Role, live.Value.Email, live.Value.FullName, tokenUser.Exp));
     }
 
     private static string Base64UrlEncode(byte[] input)

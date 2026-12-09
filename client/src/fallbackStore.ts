@@ -483,8 +483,17 @@ function decorateRooms(db: StaticDbState, rooms: Room[], userId?: number | null)
   });
 }
 
+function isOwnerActive(db: StaticDbState, ownerUserId: number): boolean {
+  const owner = db.users.find((u) => u.userId === ownerUserId);
+  return owner ? owner.isActive : true;
+}
+
+function getPublicApprovedRooms(db: StaticDbState): Room[] {
+  return db.rooms.filter((r) => r.approvalStatus === 'APPROVED' && isOwnerActive(db, r.ownerUserId));
+}
+
 function computeApprovedSummary(db: StaticDbState): RoomSummaryStats {
-  const approved = db.rooms.filter((r) => r.approvalStatus === 'APPROVED');
+  const approved = getPublicApprovedRooms(db);
   return {
     totalRooms: approved.length,
     availableRooms: approved.filter((r) => r.status === 'AVAILABLE').length,
@@ -564,8 +573,8 @@ export const staticApi = {
   verifyPin(token: string | null, pin: string): { valid: boolean; message: string } {
     const db = loadDb();
     const user = currentStaticUser(db, token);
-    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) {
-      throw new Error('Không có quyền truy cập.');
+    if (!user || user.role !== 'LANDLORD') {
+      throw new Error('Chức năng này chỉ dành cho tài khoản Chủ trọ.');
     }
     if ((user.quickPin ?? '2026') !== pin.trim()) {
       throw new Error('Mã PIN không chính xác.');
@@ -576,7 +585,7 @@ export const staticApi = {
   bootstrap(token: string | null): BootstrapData {
     const db = loadDb();
     const user = currentStaticUser(db, token);
-    const approved = db.rooms.filter((r) => r.approvalStatus === 'APPROVED');
+    const approved = getPublicApprovedRooms(db);
 
     const wards = db.wards.map((w) => ({
       ...w,
@@ -622,7 +631,7 @@ export const staticApi = {
   rooms(filters: Partial<DirectoryFilters>, token: string | null): RoomsListResponse {
     const db = loadDb();
     const user = currentStaticUser(db, token);
-    let list = db.rooms.filter((r) => r.approvalStatus === 'APPROVED');
+    let list = getPublicApprovedRooms(db);
 
     if (filters.onlyAvailable) list = list.filter((r) => r.status === 'AVAILABLE');
     if (filters.categoryTag === 'mezzanine') {
@@ -702,11 +711,21 @@ export const staticApi = {
       (r) => String(r.roomId) === normalized || r.roomCode.toUpperCase() === normalized || r.roomCode.toUpperCase() === `#${normalized}`
     );
     if (!room) throw new Error('Không tìm thấy phòng trọ yêu cầu.');
-    room.viewCount += 1;
-    saveDb(db);
+    const ownerActive = isOwnerActive(db, room.ownerUserId);
+    const canBypass = Boolean(
+      user && (user.role === 'ADMIN' || (user.role === 'LANDLORD' && room.ownerUserId === user.userId && ownerActive))
+    );
+    if ((!ownerActive || room.approvalStatus !== 'APPROVED') && !canBypass) {
+      throw new Error('Phòng trọ không tồn tại hoặc đang chờ kiểm duyệt.');
+    }
+    if (!user || (user.role !== 'ADMIN' && user.userId !== room.ownerUserId)) {
+      room.viewCount += 1;
+      saveDb(db);
+    }
 
-    const similar = db.rooms
-      .filter((r) => r.approvalStatus === 'APPROVED' && r.status === 'AVAILABLE' && r.roomId !== room.roomId)
+    const publicRooms = getPublicApprovedRooms(db);
+    const similar = publicRooms
+      .filter((r) => r.status === 'AVAILABLE' && r.roomId !== room.roomId)
       .sort((a, b) => {
         const scoreA = a.primaryLandmarkId === room.primaryLandmarkId ? 0 : a.wardId === room.wardId ? 1 : 2;
         const scoreB = b.primaryLandmarkId === room.primaryLandmarkId ? 0 : b.wardId === room.wardId ? 1 : 2;
@@ -714,7 +733,7 @@ export const staticApi = {
       })
       .slice(0, 3);
 
-    const wardRooms = db.rooms.filter((r) => r.approvalStatus === 'APPROVED' && r.wardId === room.wardId);
+    const wardRooms = publicRooms.filter((r) => r.wardId === room.wardId);
     const areaAvgPrice =
       wardRooms.length > 0
         ? Math.round(wardRooms.reduce((s, r) => s + r.monthlyPrice, 0) / wardRooms.length)
@@ -752,6 +771,13 @@ export const staticApi = {
   ) {
     const db = loadDb();
     const user = currentStaticUser(db, token);
+    const room = db.rooms.find((r) => r.roomId === roomId);
+    if (!room || room.approvalStatus !== 'APPROVED' || !isOwnerActive(db, room.ownerUserId)) {
+      throw new Error('Phòng trọ không tồn tại hoặc chưa hiển thị công khai.');
+    }
+    if (user && user.userId === room.ownerUserId) {
+      throw new Error('Chủ trọ không thể tự tạo yêu cầu hỏi phòng của chính mình.');
+    }
     const nextId = Math.max(0, ...db.inquiries.map((i) => i.inquiryId)) + 1;
     const custName = appointment?.customerName?.trim() || user?.fullName || 'Khách vãng lai';
     const custPhone = appointment?.customerPhone?.trim() || user?.phone || null;
@@ -782,6 +808,12 @@ export const staticApi = {
     const db = loadDb();
     const user = currentStaticUser(db, token);
     const room = db.rooms.find((r) => r.roomId === roomId);
+    if (!room || room.approvalStatus !== 'APPROVED' || !isOwnerActive(db, room.ownerUserId)) {
+      throw new Error('Không tìm thấy phòng trọ.');
+    }
+    if (user && user.userId === room.ownerUserId) {
+      throw new Error('Chủ trọ không thể tự gửi báo cáo vi phạm cho phòng của chính mình.');
+    }
     const nextId = Math.max(0, ...db.reports.map((r) => r.reportId)) + 1;
     const owner = db.users.find((u) => u.userId === room?.ownerUserId);
     db.reports.unshift({
@@ -825,7 +857,12 @@ export const staticApi = {
     const db = loadDb();
     const user = currentStaticUser(db, token);
     const room = db.rooms.find((r) => r.roomId === roomId);
-    if (!room) throw new Error('Không tìm thấy phòng trọ.');
+    if (!room || room.approvalStatus !== 'APPROVED' || !isOwnerActive(db, room.ownerUserId)) {
+      throw new Error('Không tìm thấy phòng trọ.');
+    }
+    if (user && (user.userId === room.ownerUserId || user.role === 'ADMIN')) {
+      throw new Error('Chủ trọ hoặc Quản trị viên không thể tự xác nhận độ chính xác cho tin đăng!');
+    }
     if (!db.verifications) db.verifications = [];
     const nextId = Math.max(0, ...db.verifications.map((v) => v.verificationId)) + 1;
     db.verifications.push({
@@ -853,7 +890,7 @@ export const staticApi = {
     const user = currentStaticUser(db, token);
     if (!user) throw new Error('Vui lòng đăng nhập.');
     const savedIds = db.savedByUser[user.userId] ?? [];
-    const list = db.rooms.filter((r) => savedIds.includes(r.roomId));
+    const list = getPublicApprovedRooms(db).filter((r) => savedIds.includes(r.roomId));
     return { items: decorateRooms(db, list, user.userId) };
   },
 
@@ -940,8 +977,8 @@ export const staticApi = {
   } {
     const db = loadDb();
     const user = currentStaticUser(db, token);
-    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) {
-      throw new Error('Không có quyền truy cập.');
+    if (!user || user.role !== 'LANDLORD') {
+      throw new Error('Chức năng này chỉ dành cho tài khoản Chủ trọ.');
     }
     const mine = db.rooms.filter((r) => r.ownerUserId === user.userId);
     const myIds = new Set(mine.map((r) => r.roomId));
@@ -990,10 +1027,10 @@ export const staticApi = {
   upsertRoomTenant(roomId: number, payload: UpsertTenantPayload, token: string | null) {
     const db = loadDb();
     const user = currentStaticUser(db, token);
-    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    if (!user || user.role !== 'LANDLORD') throw new Error('Chức năng này chỉ dành cho tài khoản Chủ trọ.');
     const room = db.rooms.find((r) => r.roomId === roomId);
     if (!room) throw new Error('Không tìm thấy phòng.');
-    if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) throw new Error('Không sở hữu phòng này.');
+    if (room.ownerUserId !== user.userId) throw new Error('Không sở hữu phòng này.');
     db.tenants = db.tenants ?? [];
     let tenant = db.tenants.find((t) => t.roomId === roomId);
     const now = new Date().toISOString();
@@ -1032,10 +1069,10 @@ export const staticApi = {
   checkoutRoomTenant(roomId: number, token: string | null) {
     const db = loadDb();
     const user = currentStaticUser(db, token);
-    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    if (!user || user.role !== 'LANDLORD') throw new Error('Chức năng này chỉ dành cho tài khoản Chủ trọ.');
     const room = db.rooms.find((r) => r.roomId === roomId);
     if (!room) throw new Error('Không tìm thấy phòng.');
-    if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) throw new Error('Không sở hữu phòng này.');
+    if (room.ownerUserId !== user.userId) throw new Error('Không sở hữu phòng này.');
     db.tenants = (db.tenants ?? []).filter((t) => t.roomId !== roomId);
     room.status = 'AVAILABLE';
     room.updatedAt = new Date().toISOString();
@@ -1046,10 +1083,10 @@ export const staticApi = {
   createRoomBill(roomId: number, payload: CreateMonthlyBillPayload, token: string | null) {
     const db = loadDb();
     const user = currentStaticUser(db, token);
-    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    if (!user || user.role !== 'LANDLORD') throw new Error('Chức năng này chỉ dành cho tài khoản Chủ trọ.');
     const room = db.rooms.find((r) => r.roomId === roomId);
     if (!room) throw new Error('Không tìm thấy phòng.');
-    if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) throw new Error('Không sở hữu phòng này.');
+    if (room.ownerUserId !== user.userId) throw new Error('Không sở hữu phòng này.');
     if (payload.newElec < payload.oldElec) throw new Error('Chỉ số điện mới không được nhỏ hơn số cũ.');
     if (room.waterBillingType !== 'PER_PERSON' && payload.newWater < payload.oldWater) {
       throw new Error('Chỉ số nước mới không được nhỏ hơn số cũ.');
@@ -1103,22 +1140,27 @@ export const staticApi = {
   toggleBillPaid(billId: number, isPaid: boolean, token: string | null) {
     const db = loadDb();
     const user = currentStaticUser(db, token);
-    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    if (!user || user.role !== 'LANDLORD') throw new Error('Chức năng này chỉ dành cho tài khoản Chủ trọ.');
     const bill = (db.bills ?? []).find((b) => b.billId === billId);
     if (!bill) throw new Error('Không tìm thấy phiếu thu.');
+    const billRoom = db.rooms.find((r) => r.roomId === bill.roomId);
+    if (!billRoom || billRoom.ownerUserId !== user.userId) {
+      throw new Error('Bạn không có quyền thao tác phiếu của chủ trọ khác.');
+    }
     bill.isPaid = isPaid;
     bill.paidAt = isPaid ? new Date().toISOString() : null;
     saveDb(db);
     return { billId, isPaid };
   },
 
-  toggleLandlordStatus(roomId: number, status: RoomStatus, note: string | undefined, token: string | null) {
+  toggleLandlordStatus(roomId: number, status: RoomStatus, note: string | undefined, token: string | null, asAdmin = false) {
     const db = loadDb();
     const user = currentStaticUser(db, token);
-    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    const requiredRole = asAdmin ? 'ADMIN' : 'LANDLORD';
+    if (!user || user.role !== requiredRole) throw new Error('Không có quyền truy cập.');
     const room = db.rooms.find((r) => r.roomId === roomId);
     if (!room) throw new Error('Không tìm thấy phòng.');
-    if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) {
+    if (!asAdmin && room.ownerUserId !== user.userId) {
       throw new Error('Bạn không sở hữu phòng này.');
     }
     const oldStatus = room.status;
@@ -1146,10 +1188,11 @@ export const staticApi = {
     };
   },
 
-  upsertLandlordRoom(payload: UpsertRoomPayload, editingRoomId: number | undefined, token: string | null) {
+  upsertLandlordRoom(payload: UpsertRoomPayload, editingRoomId: number | undefined, token: string | null, asAdmin = false) {
     const db = loadDb();
     const user = currentStaticUser(db, token);
-    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    const requiredRole = asAdmin ? 'ADMIN' : 'LANDLORD';
+    if (!user || user.role !== requiredRole) throw new Error('Không có quyền truy cập.');
     const validationErr = validateRoomPayload(payload);
     if (validationErr) throw new Error(validationErr);
     const cleanCode = payload.roomCode.trim().toUpperCase().startsWith('#')
@@ -1164,6 +1207,9 @@ export const staticApi = {
       const room = db.rooms.find((r) => r.roomId === editingRoomId);
       if (!room) throw new Error('Không tìm thấy phòng.');
       if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) throw new Error('Không có quyền.');
+      if (user.role !== 'ADMIN' && room.approvalStatus === 'REJECTED') {
+        room.approvalStatus = 'PENDING';
+      }
       if (db.rooms.some((r) => r.roomCode.toUpperCase() === cleanCode && r.roomId !== editingRoomId)) {
         throw new Error(`Mã phòng ${cleanCode} đã được sử dụng cho phòng khác.`);
       }
@@ -1312,13 +1358,14 @@ export const staticApi = {
     }
   },
 
-  deleteLandlordRoom(roomId: number, token: string | null) {
+  deleteLandlordRoom(roomId: number, token: string | null, asAdmin = false) {
     const db = loadDb();
     const user = currentStaticUser(db, token);
-    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    const requiredRole = asAdmin ? 'ADMIN' : 'LANDLORD';
+    if (!user || user.role !== requiredRole) throw new Error('Không có quyền truy cập.');
     const room = db.rooms.find((r) => r.roomId === roomId);
     if (!room) throw new Error('Không tìm thấy phòng.');
-    if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) throw new Error('Không có quyền.');
+    if (!asAdmin && room.ownerUserId !== user.userId) throw new Error('Không có quyền.');
     db.rooms = db.rooms.filter((r) => r.roomId !== roomId);
     saveDb(db);
     const mine = db.rooms.filter((r) => r.ownerUserId === user.userId);
@@ -1328,12 +1375,12 @@ export const staticApi = {
   updateInquiryLead(inquiryId: number, leadStatus: LeadStatus, appointmentNote: string | undefined, token: string | null) {
     const db = loadDb();
     const user = currentStaticUser(db, token);
-    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    if (!user || user.role !== 'LANDLORD') throw new Error('Chức năng này chỉ dành cho tài khoản Chủ trọ.');
     const inq = db.inquiries.find((i) => i.inquiryId === inquiryId);
     if (!inq) throw new Error('Không tìm thấy lịch hẹn.');
     const room = db.rooms.find((r) => r.roomId === inq.roomId);
     if (!room) throw new Error('Không tìm thấy phòng.');
-    if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) throw new Error('Không có quyền.');
+    if (room.ownerUserId !== user.userId) throw new Error('Không có quyền.');
 
     inq.leadStatus = leadStatus;
     if (appointmentNote?.trim()) inq.appointmentNote = appointmentNote.trim();
@@ -1454,6 +1501,9 @@ export const staticApi = {
     const db = loadDb();
     const user = currentStaticUser(db, token);
     if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    if (user.userId === userId && payload.isActive === false) {
+      throw new Error('Không thể tự khóa tài khoản Admin đang đăng nhập.');
+    }
     const target = db.users.find((u) => u.userId === userId);
     if (target) {
       if (payload.isActive !== undefined) target.isActive = payload.isActive;
@@ -1667,10 +1717,10 @@ export const staticApi = {
   ) {
     const db = loadDb();
     const user = currentStaticUser(db, token);
-    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    if (!user || user.role !== 'LANDLORD') throw new Error('Chức năng này chỉ dành cho tài khoản Chủ trọ.');
     const room = db.rooms.find((r) => r.roomId === payload.roomId);
     if (!room) throw new Error('Không tìm thấy phòng.');
-    if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) throw new Error('Không có quyền.');
+    if (room.ownerUserId !== user.userId) throw new Error('Không có quyền.');
     const nextId = Math.max(0, ...db.inquiries.map((i) => i.inquiryId)) + 1;
     db.inquiries.unshift({
       inquiryId: nextId,
@@ -1846,5 +1896,21 @@ export const staticApi = {
     };
     saveDb(db);
     return { updated: true };
+  },
+
+  adminToggleRoomStatus(roomId: number, status: RoomStatus, note: string | undefined, token: string | null) {
+    return this.toggleLandlordStatus(roomId, status, note, token, true);
+  },
+
+  adminCreateRoom(payload: UpsertRoomPayload, token: string | null) {
+    return this.upsertLandlordRoom(payload, undefined, token, true);
+  },
+
+  adminUpdateRoom(roomId: number, payload: UpsertRoomPayload, token: string | null) {
+    return this.upsertLandlordRoom(payload, roomId, token, true);
+  },
+
+  adminDeleteRoom(roomId: number, token: string | null) {
+    return this.deleteLandlordRoom(roomId, token, true);
   },
 };
