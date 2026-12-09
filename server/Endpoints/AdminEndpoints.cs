@@ -31,7 +31,7 @@ public static class AdminEndpoints
                 RoomQueries.RoomSelectBase + " ORDER BY CASE WHEN r.ApprovalStatus = N'PENDING' THEN 0 ELSE 1 END, r.UpdatedAt DESC")).ToList();
             await RoomQueries.HydrateRoomsAsync(db, allRooms, user!.UserId);
 
-            var users = (await db.QueryAsync("""
+            var users = (await db.QueryAsync<AdminUserRowDto>("""
                 SELECT
                     u.UserId, u.FullName, u.Email, u.Phone, u.Role, u.ZaloPhone, u.QuickPin,
                     u.IsVerified, u.IsActive, u.PenaltyCount, u.CreatedAt,
@@ -42,7 +42,7 @@ public static class AdminEndpoints
                 ORDER BY CASE u.Role WHEN N'ADMIN' THEN 0 WHEN N'LANDLORD' THEN 1 ELSE 2 END, u.UserId
                 """)).ToList();
 
-            var reports = (await db.QueryAsync("""
+            var reports = (await db.QueryAsync<AdminReportRowDto>("""
                 SELECT
                     rep.ReportId, rep.RoomId, r.RoomCode, r.Title AS RoomTitle, r.OwnerUserId,
                     owner.FullName AS OwnerName, owner.PenaltyCount AS OwnerPenaltyCount,
@@ -55,7 +55,7 @@ public static class AdminEndpoints
                 ORDER BY CASE rep.ReportStatus WHEN N'OPEN' THEN 0 ELSE 1 END, rep.CreatedAt DESC
                 """)).ToList();
 
-            var logs = (await db.QueryAsync("""
+            var logs = (await db.QueryAsync<AdminLogRowDto>("""
                 SELECT TOP 25
                     l.LogId, l.RoomId, r.RoomCode, l.OldStatus, l.NewStatus, l.ChangedAt, l.Note,
                     ISNULL(u.FullName, N'Hệ thống') AS ActorName
@@ -65,7 +65,7 @@ public static class AdminEndpoints
                 ORDER BY l.ChangedAt DESC
                 """)).ToList();
 
-            var landmarkStats = (await db.QueryAsync("""
+            var landmarkStats = (await db.QueryAsync<LandmarkStatRowDto>("""
                 SELECT
                     l.LandmarkId, l.Name, l.ShortName,
                     COUNT(r.RoomId) AS TotalRooms,

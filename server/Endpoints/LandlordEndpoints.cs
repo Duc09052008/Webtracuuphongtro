@@ -23,7 +23,7 @@ public static class LandlordEndpoints
             await RoomQueries.HydrateRoomsAsync(db, rooms, user.UserId);
             var summary = await RoomQueries.GetOwnerSummaryStatsAsync(db, user.UserId);
 
-            var recentInquiries = (await db.QueryAsync("""
+            var recentInquiries = (await db.QueryAsync<LandlordInquiryRowDto>("""
                 SELECT TOP 20
                     zi.InquiryId, zi.RoomId, r.RoomCode, r.Status AS RoomStatus,
                     zi.CustomerName, zi.CustomerPhone,

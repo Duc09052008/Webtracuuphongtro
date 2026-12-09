@@ -74,7 +74,7 @@ public static class CustomerEndpoints
             var (err, user) = await security.RequireRoleAsync(ctx, db, "CUSTOMER", "LANDLORD", "ADMIN");
             if (err is not null) return err;
 
-            var inquiries = (await db.QueryAsync("""
+            var inquiries = (await db.QueryAsync<CustomerInquiryRowDto>("""
                 SELECT TOP 20
                     zi.InquiryId, zi.RoomId, r.RoomCode, r.Title, r.MonthlyPrice, r.Status,
                     w.Name AS WardName, zi.EstimatedMonthlyTotal, zi.Channel, zi.LeadStatus, zi.AppointmentNote, zi.CreatedAt
@@ -127,7 +127,7 @@ public static class CustomerEndpoints
             var (err, user) = await security.RequireRoleAsync(ctx, db, "CUSTOMER", "LANDLORD", "ADMIN");
             if (err is not null) return err;
 
-            var reports = (await db.QueryAsync("""
+            var reports = (await db.QueryAsync<CustomerReportRowDto>("""
                 SELECT TOP 20
                     rep.ReportId, rep.RoomId, r.RoomCode, r.Title AS RoomTitle,
                     rep.Reason, rep.Details, rep.ReportStatus, rep.ResolutionType, rep.CreatedAt

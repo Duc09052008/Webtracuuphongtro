@@ -356,3 +356,105 @@ public sealed record AnalyticsBreakdownDto(string Name, int Visits, int UniqueSe
 public sealed record AnalyticsTopPageDto(string PageName, string RoomCode, int Visits, int UniqueSessions);
 public sealed record AnalyticsHourlyDto(string HourLabel, int Visits, int UniqueSessions);
 
+public sealed record AdminUserRowDto(
+    int UserId,
+    string FullName,
+    string Email,
+    string Phone,
+    string Role,
+    string? ZaloPhone,
+    string? QuickPin,
+    bool IsVerified,
+    bool IsActive,
+    int PenaltyCount,
+    DateTime CreatedAt,
+    int RoomCount,
+    int VerifiedMatchCount,
+    int OpenReportCount
+);
+
+public sealed record AdminReportRowDto(
+    int ReportId,
+    int RoomId,
+    string RoomCode,
+    string RoomTitle,
+    int OwnerUserId,
+    string OwnerName,
+    int OwnerPenaltyCount,
+    string Reason,
+    string? Details,
+    string ReportStatus,
+    string? ResolutionType,
+    DateTime CreatedAt,
+    string ReporterName
+);
+
+public sealed record AdminLogRowDto(
+    int LogId,
+    int RoomId,
+    string RoomCode,
+    string OldStatus,
+    string NewStatus,
+    DateTime ChangedAt,
+    string? Note,
+    string ActorName
+);
+
+public sealed record LandmarkStatRowDto(
+    int LandmarkId,
+    string Name,
+    string ShortName,
+    int TotalRooms,
+    int AvailableRooms,
+    int TotalViews,
+    int TotalInquiries
+);
+
+public sealed record CustomerInquiryRowDto(
+    int InquiryId,
+    int RoomId,
+    string RoomCode,
+    string Title,
+    int MonthlyPrice,
+    string Status,
+    string WardName,
+    int? EstimatedMonthlyTotal,
+    string Channel,
+    string LeadStatus,
+    string? AppointmentNote,
+    DateTime CreatedAt
+);
+
+public sealed record CustomerReportRowDto(
+    int ReportId,
+    int RoomId,
+    string RoomCode,
+    string RoomTitle,
+    string Reason,
+    string? Details,
+    string ReportStatus,
+    string? ResolutionType,
+    DateTime CreatedAt
+);
+
+public sealed record LandlordInquiryRowDto(
+    int InquiryId,
+    int RoomId,
+    string RoomCode,
+    string RoomStatus,
+    string? CustomerName,
+    string? CustomerPhone,
+    int? EstimatedMonthlyTotal,
+    string Channel,
+    string LeadStatus,
+    string? AppointmentNote,
+    DateTime CreatedAt
+);
+
+public sealed record RoomStatusLogRowDto(
+    string OldStatus,
+    string NewStatus,
+    DateTime ChangedAt,
+    string? Note
+);
+

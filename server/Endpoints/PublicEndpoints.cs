@@ -301,7 +301,7 @@ public static class PublicEndpoints
                 """,
                 new { room.WardId, FallbackPrice = room.MonthlyPrice });
 
-            var recentLogs = (await db.QueryAsync("""
+            var recentLogs = (await db.QueryAsync<RoomStatusLogRowDto>("""
                 SELECT TOP 4 OldStatus, NewStatus, ChangedAt, Note
                 FROM dbo.StatusChangeLogs
                 WHERE RoomId = @RoomId

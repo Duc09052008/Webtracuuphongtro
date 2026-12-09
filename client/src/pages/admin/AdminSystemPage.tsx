@@ -684,10 +684,10 @@ export function AdminSystemPage({
             <NexusLogo size={36} />
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base sm:text-lg font-extrabold">
+                <h1 className="text-xl sm:text-[26px] leading-tight font-extrabold">
                   Nexus Admin · Quản trị hệ thống &amp; Kiểm duyệt tin
                 </h1>
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[#14B8A6]/20 text-[#5EEAD4] border border-[#14B8A6]/40">
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-100 border border-slate-700">
                   {currentUser.fullName}
                 </span>
               </div>
@@ -700,7 +700,7 @@ export function AdminSystemPage({
           <button
             type="button"
             onClick={onNavigateHome}
-            className="h-10 px-4 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className="py-2 px-4 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Xem trang khách</span>
@@ -750,13 +750,13 @@ export function AdminSystemPage({
         </section>
 
         {/* Admin Navigation Tabs */}
-        <div className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-xl border border-[#E2E8F0]">
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 bg-white p-2 rounded-xl border border-[#E2E8F0] overflow-x-auto">
           {[
-            { id: 'rooms', label: `Kiểm duyệt & Phòng · ${data.rooms.length}`, icon: ShieldAlert },
-            { id: 'users', label: `Chủ trọ, Khách & MK · ${data.users.length}`, icon: Users },
-            { id: 'reports', label: `Báo cáo sai tin · ${data.stats.openReports} mở`, icon: Flag },
-            { id: 'traffic', label: 'Lưu lượng & Thiết bị' + (analytics ? ` · ${analytics.summary.onlineDevices ?? analytics.summary.onlineNow} thiết bị` : ''), icon: Activity },
-            { id: 'logs', label: 'Trang chủ, Khu vực & Nhật ký', icon: BarChart3 },
+            { id: 'rooms', label: `Kiểm duyệt · ${data.rooms.length}`, icon: ShieldAlert },
+            { id: 'users', label: `Tài khoản · ${data.users.length}`, icon: Users },
+            { id: 'reports', label: `Báo cáo (${data.stats.openReports})`, icon: Flag },
+            { id: 'traffic', label: 'Lưu lượng · ' + (analytics ? `${analytics.summary.onlineDevices ?? analytics.summary.onlineNow} máy` : '0 máy'), icon: Activity },
+            { id: 'logs', label: 'Trang chủ & Nhật ký', icon: BarChart3 },
           ].map((item) => {
             const Icon = item.icon;
             return (
@@ -764,11 +764,11 @@ export function AdminSystemPage({
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id as AdminTab)}
-                className={`py-2 px-4 rounded-lg text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                className={`py-2 px-3.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                   tab === item.id ? 'bg-[#0F766E] text-white' : 'text-[#475569] hover:bg-[#F8FAFC]'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-4 h-4 shrink-0" />
                 <span>{item.label}</span>
               </button>
             );
@@ -778,7 +778,10 @@ export function AdminSystemPage({
         {/* TAB 1: ROOM APPROVAL & FULL ADMIN ROOM CRUD */}
         {tab === 'rooms' && (
           <section className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
-            <div className="p-4 border-b border-[#E2E8F0] space-y-3">
+            <div className="p-4 space-y-3">
+              <h2 className="text-lg sm:text-[19px] font-extrabold text-[#0F172A]">
+                Kiểm duyệt &amp; Danh sách phòng toàn sàn
+              </h2>
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex flex-wrap gap-2">
                   {(
@@ -928,6 +931,7 @@ export function AdminSystemPage({
                 </div>
               )}
             </div>
+            <div className="h-px bg-[#E2E8F0]" />
 
             {/* Mobile Cards (< lg) */}
             <div className="lg:hidden divide-y divide-[#F1F5F9]">
@@ -1135,45 +1139,48 @@ export function AdminSystemPage({
             </div>
 
             {totalRoomPages > 1 && (
-              <div className="px-4 py-3 bg-[#F8FAFC] border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-[#64748B]">
-                  Trang <strong className="text-[#0F172A]">{safeRoomPage}/{totalRoomPages}</strong> • Tổng{' '}
-                  <strong className="text-[#0F172A]">{visibleRooms.length}</strong> phòng
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={safeRoomPage <= 1}
-                    onClick={() => setRoomPage((p) => Math.max(1, p - 1))}
-                    className="h-8 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-bold text-[#334155] disabled:opacity-40 cursor-pointer inline-flex items-center gap-1"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                    <span>Trước</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={safeRoomPage >= totalRoomPages}
-                    onClick={() => setRoomPage((p) => Math.min(totalRoomPages, p + 1))}
-                    className="h-8 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-bold text-[#334155] disabled:opacity-40 cursor-pointer inline-flex items-center gap-1"
-                  >
-                    <span>Sau</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
+              <>
+                <div className="h-px bg-[#E2E8F0]" />
+                <div className="px-4 py-3 bg-white flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-[#475569]">
+                    Trang <strong className="text-[#0F172A]">{safeRoomPage}/{totalRoomPages}</strong> • Tổng{' '}
+                    <strong className="text-[#0F172A]">{visibleRooms.length}</strong> phòng
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={safeRoomPage <= 1}
+                      onClick={() => setRoomPage((p) => Math.max(1, p - 1))}
+                      className="py-1.5 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-bold text-[#334155] disabled:opacity-40 cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                      <span>Trước</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={safeRoomPage >= totalRoomPages}
+                      onClick={() => setRoomPage((p) => Math.min(totalRoomPages, p + 1))}
+                      className="py-1.5 px-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs font-bold text-[#334155] disabled:opacity-40 cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <span>Sau</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
+              </>
             )}
           </section>
         )}
 
         {/* TAB 2: USERS, ACCOUNTS & PASSWORDS */}
         {tab === 'users' && (
-          <section className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
+          <div className="space-y-4">
             {/* Quick Landlord Operational Health Strip */}
-            <div className="p-4 bg-[#F8FAFC] border-b border-[#E2E8F0]">
-              <div className="text-xs font-extrabold text-[#64748B] mb-2.5">
+            <div className="space-y-2.5">
+              <h2 className="text-lg sm:text-[19px] font-extrabold text-[#0F172A]">
                 Hiệu suất &amp; Uy tín từng Chủ trọ đang hoạt động
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {data.users
                   .filter((u) => u.role === 'LANDLORD')
                   .map((landlord) => (
@@ -1185,16 +1192,16 @@ export function AdminSystemPage({
                         setAdminOwnerFilter(landlord.userId);
                         setRoomPage(1);
                       }}
-                      className="p-3 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#0F766E] text-left transition-colors cursor-pointer flex items-center justify-between gap-2"
+                      className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#0F766E] text-left transition-colors cursor-pointer flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <div className="text-xs font-extrabold text-[#0F172A] truncate">{landlord.fullName}</div>
-                        <div className="text-xs text-[#64748B] mt-0.5">
+                        <div className="text-xs sm:text-sm font-extrabold text-[#0F172A] truncate">{landlord.fullName}</div>
+                        <div className="text-xs text-[#475569] mt-0.5">
                           {landlord.roomCount} phòng • {landlord.verifiedMatchCount ?? 0} xác nhận tốt
                         </div>
                       </div>
                       <span
-                        className={`shrink-0 px-2 py-0.5 rounded-full text-xs font-bold ${
+                        className={`shrink-0 px-2.5 py-0.5 rounded-full text-xs font-bold ${
                           (landlord.openReportCount ?? 0) > 0 || (landlord.penaltyCount ?? 0) > 0
                             ? 'bg-red-50 text-[#DC2626]'
                             : 'bg-[#DCFCE7] text-[#15803D]'
@@ -1210,7 +1217,9 @@ export function AdminSystemPage({
                   ))}
               </div>
             </div>
-            <div className="p-4 border-b border-[#E2E8F0] space-y-3">
+
+            <section className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
+              <div className="p-4 space-y-3">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   {(
@@ -1316,6 +1325,7 @@ export function AdminSystemPage({
                 </div>
               )}
             </div>
+            <div className="h-px bg-[#E2E8F0]" />
 
             {/* Mobile Cards (< lg) */}
             <div className="lg:hidden divide-y divide-[#F1F5F9]">
@@ -1512,13 +1522,17 @@ export function AdminSystemPage({
                 </tbody>
               </table>
             </div>
-          </section>
+            </section>
+          </div>
         )}
 
         {/* TAB 3: REPORTS */}
         {tab === 'reports' && (
           <section className="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#F1F5F9]">
+            <h2 className="text-lg sm:text-[19px] font-extrabold text-[#0F172A]">
+              Báo cáo sai thông tin từ người thuê
+            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-1.5">
                 {(
                   [
@@ -1531,7 +1545,7 @@ export function AdminSystemPage({
                     key={item.k}
                     type="button"
                     onClick={() => setReportFilter(item.k)}
-                    className={`h-9 px-3 rounded-lg text-xs font-bold cursor-pointer ${
+                    className={`py-2 px-3 rounded-lg text-xs font-bold cursor-pointer ${
                       reportFilter === item.k
                         ? 'bg-[#0F172A] text-white'
                         : 'bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569]'
@@ -1552,77 +1566,80 @@ export function AdminSystemPage({
                 />
               </div>
             </div>
+            <div className="h-px bg-[#E2E8F0]" />
 
             {visibleReports.length === 0 ? (
-              <p className="text-sm text-[#64748B]">Không có báo cáo nào phù hợp.</p>
+              <p className="text-sm text-[#475569]">Không có báo cáo nào phù hợp.</p>
             ) : (
-              visibleReports.map((rep) => {
-                const targetRoom = data.rooms.find((r) => r.roomId === rep.roomId);
-                return (
-                  <div
-                    key={rep.reportId}
-                    className="p-4 rounded-xl border border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                  >
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-extrabold text-[#0F172A]">{rep.roomCode}</span>
-                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-red-50 text-[#DC2626]">
-                          {rep.reason}
-                        </span>
-                        <span
-                          className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                            rep.reportStatus === 'OPEN'
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-[#DCFCE7] text-[#15803D]'
-                          }`}
-                        >
-                          {rep.reportStatus === 'OPEN' ? 'Chờ xử lý' : 'Đã xong'}
-                        </span>
+              <div className="divide-y divide-[#F1F5F9]">
+                {visibleReports.map((rep) => {
+                  const targetRoom = data.rooms.find((r) => r.roomId === rep.roomId);
+                  return (
+                    <div
+                      key={rep.reportId}
+                      className="py-4 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-extrabold text-[#0F172A]">{rep.roomCode}</span>
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-red-50 text-[#DC2626]">
+                            {rep.reason}
+                          </span>
+                          <span
+                            className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                              rep.reportStatus === 'OPEN'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-[#DCFCE7] text-[#15803D]'
+                            }`}
+                          >
+                            {rep.reportStatus === 'OPEN' ? 'Chờ xử lý' : 'Đã xong'}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-[#334155] max-w-[56ch]">{rep.details || rep.roomTitle}</p>
+                        <p className="mt-0.5 text-xs text-[#475569]">
+                          Chủ trọ: <strong className="text-[#0F172A]">{rep.ownerName || '—'}</strong> • Người báo: {rep.reporterName} • {formatRelativeTime(rep.createdAt)}
+                          {rep.resolutionType === 'VIOLATION_PENALIZED' && (
+                            <span className="ml-2 font-bold text-[#DC2626]">• Đã xử phạt -15đ uy tín</span>
+                          )}
+                        </p>
                       </div>
-                      <p className="mt-1 text-xs text-[#475569]">{rep.details || rep.roomTitle}</p>
-                      <p className="mt-0.5 text-xs text-[#475569]">
-                        Chủ trọ: <strong className="text-[#475569]">{rep.ownerName || '—'}</strong> • Người báo: {rep.reporterName} • {formatRelativeTime(rep.createdAt)}
-                        {rep.resolutionType === 'VIOLATION_PENALIZED' && (
-                          <span className="ml-2 font-bold text-[#DC2626]">• Đã xử phạt -15đ uy tín</span>
-                        )}
-                      </p>
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {targetRoom && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingRoom(targetRoom);
-                            setRoomModalOpen(true);
-                          }}
-                          className="h-9 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-xs font-bold text-[#334155] cursor-pointer"
-                        >
-                          Sửa phòng {rep.roomCode}
-                        </button>
-                      )}
-                      {rep.reportStatus === 'OPEN' && (
-                        <>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {targetRoom && (
                           <button
                             type="button"
-                            onClick={() => handleResolveReport(rep.reportId, { confirmViolation: false })}
-                            className="h-9 px-3 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold cursor-pointer"
+                            onClick={() => {
+                              setEditingRoom(targetRoom);
+                              setRoomModalOpen(true);
+                            }}
+                            className="py-2 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-xs font-bold text-[#334155] cursor-pointer"
                           >
-                            Tin đúng (Đóng)
+                            Sửa phòng {rep.roomCode}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleResolveReport(rep.reportId, { confirmViolation: true, hideRoom: true })}
-                            className="h-9 px-3 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-bold cursor-pointer"
-                          >
-                            Phạt sai tin (-15đ &amp; Ẩn)
-                          </button>
-                        </>
-                      )}
+                        )}
+                        {rep.reportStatus === 'OPEN' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleResolveReport(rep.reportId, { confirmViolation: false })}
+                              className="py-2 px-3 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold cursor-pointer"
+                            >
+                              Tin đúng (Đóng)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleResolveReport(rep.reportId, { confirmViolation: true, hideRoom: true })}
+                              className="py-2 px-3 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-bold cursor-pointer"
+                            >
+                              Phạt sai tin (-15đ &amp; Ẩn)
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                );
-              })
+                  );
+                })}
+              </div>
             )}
           </section>
         )}
@@ -1657,11 +1674,11 @@ export function AdminSystemPage({
                       </span>
                     </span>
                   </div>
-                  <h2 className="mt-2 text-base font-extrabold text-[#0F172A]">
+                  <h2 className="mt-2 text-lg sm:text-[19px] font-extrabold text-[#0F172A]">
                     Thống kê thiết bị &amp; lưu lượng truy cập công khai (Ẩn danh)
                   </h2>
-                  <p className="text-xs text-[#475569] max-w-[65ch]">
-                    Chỉ thống kê số lượng thiết bị người thật đang truy cập trang web (Mobile / Desktop / Hệ điều hành / Trình duyệt), đã loại bỏ bot &amp; lượt thao tác Admin; hoàn toàn không lưu họ tên, tài khoản hay địa chỉ IP cá nhân.
+                  <p className="text-xs text-[#475569] max-w-[50ch]">
+                    Đo thiết bị người thật (Mobile, Desktop, HĐH, Trình duyệt); đã lọc bot, không lưu IP hay tài khoản.
                   </p>
                 </div>
 
@@ -1901,16 +1918,17 @@ export function AdminSystemPage({
           <div className="space-y-6">
             {/* Live Storefront Controls affecting Customer LandingPage */}
             <section className="bg-white rounded-xl border border-[#E2E8F0] p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-[#F1F5F9]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
                 <div>
-                  <h2 className="text-base font-extrabold text-[#0F172A]">
+                  <h2 className="text-lg sm:text-[19px] font-extrabold text-[#0F172A]">
                     Điều khiển Trang chủ Khách hàng (Live Storefront)
                   </h2>
-                  <p className="text-xs text-[#64748B]">
-                    Thay đổi phòng ghim Nổi bật trên Hero, thông báo trang chủ &amp; SĐT điều phối áp dụng ngay sang giao diện Khách
+                  <p className="text-xs text-[#475569] max-w-[50ch]">
+                    Đổi phòng ghim Hero, thông báo &amp; SĐT Zalo áp dụng ngay sang giao diện Khách.
                   </p>
                 </div>
               </div>
+              <div className="h-px bg-[#E2E8F0] mb-4" />
               <form onSubmit={handleSaveSiteConfig} className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
                 <div className="md:col-span-4">
                   <label className="block text-xs font-bold text-[#334155] mb-1">
@@ -2076,7 +2094,8 @@ export function AdminSystemPage({
                 </div>
 
                 {/* Wards CRUD list */}
-                <div className="mt-5 pt-4 border-t border-[#E2E8F0]">
+                <div className="h-px bg-[#E2E8F0] my-5" />
+                <div>
                   <div className="text-xs font-extrabold text-[#334155] mb-2.5">
                     Danh sách Khu vực / Phường đang bật trên bộ lọc ({wards.length})
                   </div>
@@ -2129,7 +2148,7 @@ export function AdminSystemPage({
               <div className="pb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <ClipboardList className="w-4 h-4 text-[#0F766E]" />
-                  <h2 className="text-sm font-extrabold text-[#0F172A]">
+                  <h2 className="text-lg sm:text-[19px] font-extrabold text-[#0F172A]">
                     Nhật ký cập nhật trạng thái gần nhất · {visibleLogs.length}
                   </h2>
                 </div>

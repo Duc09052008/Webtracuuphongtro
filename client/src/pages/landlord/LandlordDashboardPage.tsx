@@ -958,6 +958,7 @@ export function LandlordDashboardPage({
       {/* Desktop Senior-Friendly Big Card View (when easyMode is ON) OR Data Table (default Image 1) */}
       {easyMode ? (
         <section className="hidden lg:block">
+          <h2 className="sr-only">Danh sách phòng đang quản lý</h2>
           {loading ? (
             <div className="bg-white rounded-2xl border border-[#E2E8F0] p-10 text-center text-base text-[#64748B]">
               Đang tải danh sách phòng...
@@ -2075,7 +2076,7 @@ export function LandlordDashboardPage({
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-lg sm:text-[22px] font-extrabold text-[#0F172A] tracking-tight">
+                    <h1 className="text-xl sm:text-[26px] leading-tight font-extrabold text-[#0F172A] tracking-tight">
                       Nexus Quản lý - Cập nhật trạng thái phòng
                     </h1>
                     <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1]">
