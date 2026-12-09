@@ -116,7 +116,7 @@ export function LandingPage({
                 Tìm phòng trọ xác thực quanh trường &amp; KCN – Kết nối Zalo 1 chạm
               </h1>
 
-              <p className="mt-3.5 text-base sm:text-[17px] text-[#E2E8F0] font-normal max-w-xl leading-relaxed">
+              <p className="mt-3.5 text-base sm:text-[17px] text-white font-normal max-w-xl leading-relaxed">
                 {siteConfig?.heroNotice?.trim() ||
                   'Cập nhật trạng thái còn trống theo thời gian thực, dự toán trọn gói điện nước và phụ phí minh bạch trước khi đi xem.'}
               </p>
@@ -158,7 +158,7 @@ export function LandingPage({
 
               {/* Quick Suggestion Chips */}
               <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-[#E2E8F0] font-medium">Tìm nhanh:</span>
+                <span className="text-white font-semibold">Tìm nhanh:</span>
                 {['ĐH Lạc Hồng', 'ĐH Đồng Nai', 'KCN Amata', 'KCN Long Thành', 'Làng ĐH – Dĩ An'].map((chip) => (
                   <button
                     key={chip}
@@ -177,15 +177,15 @@ export function LandingPage({
               <div className="rounded-2xl bg-[#064E3B] border border-white/25 grid grid-cols-3 divide-x divide-white/20">
                 <div className="px-3 py-3.5 text-center">
                   <div className="text-xl font-extrabold text-[#4ADE80]">{summary.availableRooms}</div>
-                  <div className="text-xs text-[#E2E8F0] font-medium mt-0.5">Còn trống</div>
+                  <div className="text-xs text-white font-medium mt-0.5">Còn trống</div>
                 </div>
                 <div className="px-3 py-3.5 text-center">
                   <div className="text-xl font-extrabold text-[#FCD34D]">100%</div>
-                  <div className="text-xs text-[#E2E8F0] font-medium mt-0.5">Minh bạch phí</div>
+                  <div className="text-xs text-white font-medium mt-0.5">Minh bạch phí</div>
                 </div>
                 <div className="px-3 py-3.5 text-center">
                   <div className="text-xl font-extrabold text-white">&lt; 1 phút</div>
-                  <div className="text-xs text-[#E2E8F0] font-medium mt-0.5">Phản hồi Zalo</div>
+                  <div className="text-xs text-white font-medium mt-0.5">Phản hồi Zalo</div>
                 </div>
               </div>
 

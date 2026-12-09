@@ -679,7 +679,7 @@ export function DirectoryPage({
                 <button
                   type="button"
                   onClick={() => setQuickAddOpen((p) => !p)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-xs font-bold text-[#0068FF] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-xs font-bold text-[#004EC4] transition-colors cursor-pointer"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Thêm tiêu chí</span>

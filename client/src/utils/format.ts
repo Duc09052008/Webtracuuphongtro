@@ -15,7 +15,9 @@ export function formatDistance(meters: number): string {
 }
 
 export function formatRelativeTime(isoString: string): string {
+  if (!isoString) return 'Vừa cập nhật';
   const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return 'Vừa cập nhật';
   const diffMs = Date.now() - date.getTime();
   const mins = Math.max(1, Math.floor(diffMs / 60000));
   if (mins < 60) return `${mins} phút trước`;

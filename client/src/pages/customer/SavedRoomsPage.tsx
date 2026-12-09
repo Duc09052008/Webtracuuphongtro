@@ -238,10 +238,10 @@ export function SavedRoomsPage({
                         inq.leadStatus === 'DEPOSITED'
                           ? 'bg-[#DCFCE7] text-[#15803D]'
                           : inq.leadStatus === 'SCHEDULED'
-                          ? 'bg-blue-50 text-[#0068FF]'
+                          ? 'bg-blue-50 text-[#004EC4]'
                           : inq.leadStatus === 'CANCELLED'
-                          ? 'bg-slate-100 text-slate-500'
-                          : 'bg-amber-50 text-amber-700'
+                          ? 'bg-slate-100 text-[#475569]'
+                          : 'bg-amber-50 text-amber-800'
                       }`}
                     >
                       {inq.leadStatus === 'DEPOSITED'
