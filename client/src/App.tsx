@@ -1,3 +1,4 @@
+import { Analytics, track } from '@vercel/analytics/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   fetchBootstrap,
@@ -106,6 +107,18 @@ function resolveRouteMeta(route: RouteView): { pageName: string; pagePath: strin
   return { pageName, pagePath, roomCode };
 }
 
+function isVercelRuntime(): boolean {
+  if (typeof window === 'undefined') return false;
+  const h = window.location.hostname.toLowerCase();
+  return (
+    h !== 'localhost' &&
+    h !== '127.0.0.1' &&
+    !h.endsWith('.github.io') &&
+    !h.endsWith('.trycloudflare.com') &&
+    window.location.protocol !== 'file:'
+  );
+}
+
 export function App() {
   const [route, setRoute] = useState<RouteView>(() => parseRouteFromLocation());
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
@@ -159,6 +172,13 @@ export function App() {
     }
     lastTrackedRef.current = { key, ts: now };
     void trackVisitorPage(pageName, pagePath, roomCode);
+    if (isVercelRuntime()) {
+      track('route_view', {
+        page: pageName,
+        path: pagePath,
+        ...(roomCode ? { room: roomCode } : {}),
+      });
+    }
   }, [route]);
 
   // Keep live anonymous heartbeat for public pages (every 20s + visibility/close)
@@ -889,6 +909,7 @@ export function App() {
         onClose={() => setQuickZaloRoom(null)}
         onOpenDetail={handleOpenDetail}
       />
+      {isVercelRuntime() && <Analytics />}
     </div>
   );
 }
