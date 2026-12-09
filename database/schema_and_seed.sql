@@ -1024,6 +1024,7 @@ BEGIN
     CREATE TABLE dbo.VisitorLogs (
         VisitId BIGINT IDENTITY(1,1) PRIMARY KEY,
         SessionId NVARCHAR(64) NOT NULL,
+        DeviceId NVARCHAR(64) NULL,
         PageName NVARCHAR(40) NOT NULL,
         PagePath NVARCHAR(180) NOT NULL,
         RoomCode NVARCHAR(24) NULL,
@@ -1047,6 +1048,7 @@ IF OBJECT_ID(N'dbo.VisitorSessions', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.VisitorSessions (
         SessionId NVARCHAR(64) PRIMARY KEY,
+        DeviceId NVARCHAR(64) NULL,
         DeviceType NVARCHAR(24) NOT NULL,
         OsName NVARCHAR(40) NOT NULL,
         BrowserName NVARCHAR(40) NOT NULL,

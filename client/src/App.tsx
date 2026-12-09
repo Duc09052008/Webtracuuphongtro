@@ -143,9 +143,13 @@ export function App() {
   const [quickZaloRoom, setQuickZaloRoom] = useState<{ room: Room; est?: number } | null>(null);
   const [compareRooms, setCompareRooms] = useState<Room[]>([]);
   const lastTrackedRef = useRef<{ key: string; ts: number }>({ key: '', ts: 0 });
+  const lastActivityRef = useRef<number>(Date.now());
+  const wasActiveRef = useRef<boolean>(true);
 
   // Track real-time page visits & device telemetry into SQL Server
   useEffect(() => {
+    lastActivityRef.current = Date.now();
+    wasActiveRef.current = true;
     const { pageName, pagePath, roomCode } = resolveRouteMeta(route);
     const key = `${pageName}:${roomCode ?? ''}`;
     const now = Date.now();
@@ -156,23 +160,49 @@ export function App() {
     void trackVisitorPage(pageName, pagePath, roomCode);
   }, [route]);
 
-  // Keep live heartbeat for active & idle ("treo tab") devices every 30s + visibility/close events
+  // Keep live heartbeat for active & idle ("treo tab" / AFK > 45s) devices every 15s + visibility/close events
   useEffect(() => {
-    const getVisible = () =>
-      typeof document === 'undefined' ? true : document.visibilityState !== 'hidden';
-    const pulse = (isClosing = false) => {
-      const { pageName, pagePath, roomCode } = resolveRouteMeta(route);
-      void sendVisitorHeartbeat(pageName, pagePath, roomCode, getVisible(), isClosing);
+    const computeActive = () => {
+      if (typeof document === 'undefined') return true;
+      return document.visibilityState !== 'hidden' && Date.now() - lastActivityRef.current < 45_000;
     };
 
-    const interval = window.setInterval(() => pulse(false), 30_000);
+    const pulse = (isClosing = false) => {
+      const { pageName, pagePath, roomCode } = resolveRouteMeta(route);
+      const active = isClosing ? false : computeActive();
+      wasActiveRef.current = active;
+      void sendVisitorHeartbeat(pageName, pagePath, roomCode, active, isClosing);
+    };
+
+    let lastMoveCheck = 0;
+    const markActivity = (throttled = false) => {
+      const now = Date.now();
+      if (throttled && now - lastMoveCheck < 5000) return;
+      lastMoveCheck = now;
+      lastActivityRef.current = now;
+      if (!wasActiveRef.current && document.visibilityState !== 'hidden') {
+        pulse(false);
+      }
+    };
+
+    const onPointerMove = () => markActivity(true);
+    const onDirectActivity = () => markActivity(false);
     const onVisibility = () => pulse(false);
     const onPageHide = () => pulse(true);
 
+    const interval = window.setInterval(() => pulse(false), 15_000);
+    window.addEventListener('pointerdown', onDirectActivity, { passive: true });
+    window.addEventListener('keydown', onDirectActivity, { passive: true });
+    window.addEventListener('scroll', onPointerMove, { passive: true });
+    window.addEventListener('mousemove', onPointerMove, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', onPageHide);
     return () => {
       window.clearInterval(interval);
+      window.removeEventListener('pointerdown', onDirectActivity);
+      window.removeEventListener('keydown', onDirectActivity);
+      window.removeEventListener('scroll', onPointerMove);
+      window.removeEventListener('mousemove', onPointerMove);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
     };

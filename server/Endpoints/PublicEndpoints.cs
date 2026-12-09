@@ -521,6 +521,8 @@ public static class PublicEndpoints
             {
                 sessionId = Guid.NewGuid().ToString("N")[..16];
             }
+            var deviceId = ClipText(req.DeviceId, 64);
+            if (string.IsNullOrEmpty(deviceId)) deviceId = sessionId;
 
             var pageName = ClipText(req.PageName, 40);
             if (string.IsNullOrEmpty(pageName)) pageName = "landing";
@@ -536,18 +538,19 @@ public static class PublicEndpoints
 
             await db.ExecuteAsync("""
                 INSERT INTO dbo.VisitorLogs (
-                    SessionId, PageName, PagePath, RoomCode, DeviceType, OsName, BrowserName,
+                    SessionId, DeviceId, PageName, PagePath, RoomCode, DeviceType, OsName, BrowserName,
                     ScreenResolution, ClientIp, UserAgent, Referrer, UserId
                 )
                 VALUES (
-                    @SessionId, @PageName, @PagePath, @RoomCode, @DeviceType, @OsName, @BrowserName,
+                    @SessionId, @DeviceId, @PageName, @PagePath, @RoomCode, @DeviceType, @OsName, @BrowserName,
                     @ScreenResolution, @ClientIp, @UserAgent, @Referrer, @UserId
                 );
 
                 IF EXISTS (SELECT 1 FROM dbo.VisitorSessions WHERE SessionId = @SessionId)
                 BEGIN
                     UPDATE dbo.VisitorSessions
-                    SET DeviceType = @DeviceType,
+                    SET DeviceId = @DeviceId,
+                        DeviceType = @DeviceType,
                         OsName = @OsName,
                         BrowserName = @BrowserName,
                         ScreenResolution = COALESCE(@ScreenResolution, ScreenResolution),
@@ -565,11 +568,11 @@ public static class PublicEndpoints
                 ELSE
                 BEGIN
                     INSERT INTO dbo.VisitorSessions (
-                        SessionId, DeviceType, OsName, BrowserName, ScreenResolution, ClientIp,
+                        SessionId, DeviceId, DeviceType, OsName, BrowserName, ScreenResolution, ClientIp,
                         CurrentPage, CurrentPath, CurrentRoomCode, IsTabVisible, IsClosed, PageViews, UserId
                     )
                     VALUES (
-                        @SessionId, @DeviceType, @OsName, @BrowserName, @ScreenResolution, @ClientIp,
+                        @SessionId, @DeviceId, @DeviceType, @OsName, @BrowserName, @ScreenResolution, @ClientIp,
                         @PageName, @PagePath, @RoomCode, 1, 0, 1, @UserId
                     );
                 END
@@ -577,6 +580,7 @@ public static class PublicEndpoints
                 new
                 {
                     SessionId = sessionId,
+                    DeviceId = deviceId,
                     PageName = pageName,
                     PagePath = pagePath,
                     RoomCode = roomCode,
@@ -604,6 +608,8 @@ public static class PublicEndpoints
             {
                 return Results.BadRequest(new { message = "Thiếu SessionId." });
             }
+            var deviceId = ClipText(req.DeviceId, 64);
+            if (string.IsNullOrEmpty(deviceId)) deviceId = sessionId;
 
             var (deviceType, osName, browserName, rawIp, _) = ParseTelemetry(ctx);
             var pageName = ClipText(req.PageName, 40);
@@ -620,7 +626,8 @@ public static class PublicEndpoints
                 IF EXISTS (SELECT 1 FROM dbo.VisitorSessions WHERE SessionId = @SessionId)
                 BEGIN
                     UPDATE dbo.VisitorSessions
-                    SET DeviceType = @DeviceType,
+                    SET DeviceId = @DeviceId,
+                        DeviceType = @DeviceType,
                         OsName = @OsName,
                         BrowserName = @BrowserName,
                         ScreenResolution = COALESCE(@ScreenResolution, ScreenResolution),
@@ -637,11 +644,11 @@ public static class PublicEndpoints
                 ELSE
                 BEGIN
                     INSERT INTO dbo.VisitorSessions (
-                        SessionId, DeviceType, OsName, BrowserName, ScreenResolution, ClientIp,
+                        SessionId, DeviceId, DeviceType, OsName, BrowserName, ScreenResolution, ClientIp,
                         CurrentPage, CurrentPath, CurrentRoomCode, IsTabVisible, IsClosed, PageViews, UserId
                     )
                     VALUES (
-                        @SessionId, @DeviceType, @OsName, @BrowserName, @ScreenResolution, @ClientIp,
+                        @SessionId, @DeviceId, @DeviceType, @OsName, @BrowserName, @ScreenResolution, @ClientIp,
                         @PageName, @PagePath, @RoomCode, @IsVisible, @IsClosing, 1, @UserId
                     );
                 END
@@ -649,6 +656,7 @@ public static class PublicEndpoints
                 new
                 {
                     SessionId = sessionId,
+                    DeviceId = deviceId,
                     DeviceType = deviceType,
                     OsName = osName,
                     BrowserName = browserName,

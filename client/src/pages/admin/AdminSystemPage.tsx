@@ -245,7 +245,7 @@ export function AdminSystemPage({
     if (tab !== 'traffic' || !autoRefreshTraffic) return;
     const timer = window.setInterval(() => {
       void loadAnalytics(analyticsRange, true);
-    }, 15_000);
+    }, 10_000);
     return () => window.clearInterval(timer);
   }, [tab, autoRefreshTraffic, analyticsRange, loadAnalytics]);
 
@@ -1638,9 +1638,9 @@ export function AdminSystemPage({
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] text-xs font-bold">
                       <span className="w-2 h-2 rounded-full bg-[#15803D]" />
                       <span>
-                        Đang trực tuyến: {analytics?.summary.onlineNow ?? 0} thiết bị (
-                        {analytics?.summary.activeViewingNow ?? analytics?.summary.onlineNow ?? 0} đang xem ·{' '}
-                        {analytics?.summary.idleHangingNow ?? 0} đang treo tab)
+                        Trực tuyến: {analytics?.summary.onlineDevices ?? analytics?.summary.onlineNow ?? 0} thiết bị /{' '}
+                        {analytics?.summary.onlineNow ?? 0} tab ({analytics?.summary.activeViewingNow ?? 0} đang tương tác ·{' '}
+                        {analytics?.summary.idleHangingNow ?? 0} đang treo)
                       </span>
                     </span>
                     <span
@@ -1692,7 +1692,7 @@ export function AdminSystemPage({
                         : 'bg-white border-[#CBD5E1] text-[#475569]'
                     }`}
                   >
-                    {autoRefreshTraffic ? 'Tự động cập nhật: Bật (15s)' : 'Tự động cập nhật: Tắt'}
+                    {autoRefreshTraffic ? 'Tự động cập nhật: Bật (10s)' : 'Tự động cập nhật: Tắt'}
                   </button>
                   <button
                     type="button"
@@ -1742,15 +1742,13 @@ export function AdminSystemPage({
               return (
                 <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
-                    <div className="text-xs font-bold text-[#475569]">Thiết bị đang mở / treo tab</div>
+                    <div className="text-xs font-bold text-[#475569]">Thiết bị / Tab đang mở</div>
                     <div className="mt-1.5 text-2xl font-extrabold text-[#15803D]">
-                      {s?.onlineNow ?? 0} thiết bị
+                      {s?.onlineDevices ?? s?.onlineNow ?? 0} máy · {s?.onlineNow ?? 0} tab
                     </div>
                     <div className="mt-1 text-xs text-[#475569]">
-                      {s?.activeViewingNow ?? 0} đang xem · {s?.idleHangingNow ?? 0} đang treo tab
-                      {analytics?.onlineByDevice.length
-                        ? ` (${analytics.onlineByDevice.map((d) => `${d.name}: ${d.count}`).join(', ')})`
-                        : ''}
+                      {s?.activeViewingNow ?? 0} đang tương tác · {s?.idleHangingNow ?? 0} đang treo ·{' '}
+                      {s?.publicOnlineNow ?? 0} khách/chủ trọ
                     </div>
                   </div>
                   <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
@@ -1899,10 +1897,10 @@ export function AdminSystemPage({
             <section className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
               <div className="p-4 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-extrabold text-[#0F172A]">
-                  Thiết bị đang kết nối &amp; đang treo tab · {analytics?.activeSessions?.length ?? 0} thiết bị (Heartbeat 30s)
+                  Tab &amp; Thiết bị đang kết nối · {analytics?.activeSessions?.length ?? 0} tab (Heartbeat 15s)
                 </h3>
                 <span className="text-xs text-[#475569]">
-                  Phân biệt tab đang xem trực tiếp và tab đang mở ẩn / treo máy trong 2 phút qua
+                  Phân biệt tab đang tương tác và tab đang để nền / treo không thao tác &gt; 45s
                 </span>
               </div>
               <div className="h-px bg-[#E2E8F0]" />
@@ -1914,21 +1912,24 @@ export function AdminSystemPage({
                       <th className="py-3 px-4">Thiết bị / Hệ điều hành</th>
                       <th className="py-3 px-4">Trang đang mở</th>
                       <th className="py-3 px-4">Thời lượng giữ tab</th>
-                      <th className="py-3 px-4">IP / Phiên</th>
+                      <th className="py-3 px-4">IP / Mã tab &amp; máy</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F1F5F9] text-xs">
                     {(!analytics?.activeSessions || analytics.activeSessions.length === 0) ? (
                       <tr>
                         <td colSpan={5} className="py-6 text-center text-[#475569]">
-                          Hiện chưa có thiết bị nào giữ tab mở trong 2 phút qua.
+                          Hiện chưa có tab nào giữ kết nối trong 90 giây qua.
                         </td>
                       </tr>
                     ) : (
                       analytics.activeSessions.map((sess) => {
-                        const mins = Math.floor(sess.durationSeconds / 60);
-                        const secs = sess.durationSeconds % 60;
+                        const totalSec = Math.max(0, Number(sess.durationSeconds || 0));
+                        const mins = Math.floor(totalSec / 60);
+                        const secs = totalSec % 60;
                         const durLabel = mins > 0 ? `${mins}p ${secs}s` : `${secs}s`;
+                        const sid = (sess.sessionId || '').slice(0, 14);
+                        const did = (sess.deviceId || '').slice(0, 12);
                         return (
                           <tr key={sess.sessionId} className="hover:bg-[#F8FAFC]">
                             <td className="py-3 px-4 whitespace-nowrap">
@@ -1944,7 +1945,7 @@ export function AdminSystemPage({
                                     sess.isTabVisible ? 'bg-[#15803D]' : 'bg-amber-600'
                                   }`}
                                 />
-                                <span>{sess.isTabVisible ? 'Đang xem' : 'Đang treo tab'}</span>
+                                <span>{sess.isTabVisible ? 'Đang tương tác' : 'Đang treo / nền'}</span>
                               </span>
                             </td>
                             <td className="py-3 px-4 whitespace-nowrap">
@@ -1957,17 +1958,19 @@ export function AdminSystemPage({
                               <span>{pageDisplayName(sess.currentPage, sess.currentRoomCode)}</span>
                               {sess.userName && (
                                 <span className="ml-2 px-2 py-0.5 rounded-full bg-[#F0FDFA] text-[#0F766E] text-xs font-bold">
-                                  {sess.userName}
+                                  {sess.userName} ({sess.userRole === 'ADMIN' ? 'Admin' : sess.userRole === 'LANDLORD' ? 'Chủ trọ' : 'Khách'})
                                 </span>
                               )}
                             </td>
                             <td className="py-3 px-4 whitespace-nowrap text-[#334155]">
                               <span className="font-bold">{durLabel}</span>
-                              <span className="ml-1.5 text-[#475569]">({sess.pageViews} trang)</span>
+                              <span className="ml-1.5 text-[#475569]">({sess.pageViews ?? 1} trang)</span>
                             </td>
                             <td className="py-3 px-4 whitespace-nowrap text-[#475569]">
                               <div>{sess.clientIp || 'Ẩn danh'}</div>
-                              <div className="text-xs text-[#64748B]">{sess.sessionId.slice(0, 12)}</div>
+                              <div className="text-xs text-[#64748B]">
+                                {sid}{did && did !== sid ? ` · ${did}` : ''}
+                              </div>
                             </td>
                           </tr>
                         );
@@ -2038,7 +2041,7 @@ export function AdminSystemPage({
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap text-[#475569]">
                             <div>{v.clientIp || 'Ẩn danh'}</div>
-                            <div className="text-xs text-[#64748B]">{v.sessionId.slice(0, 12)}</div>
+                            <div className="text-xs text-[#64748B]">{(v.sessionId || '').slice(0, 14)}</div>
                           </td>
                         </tr>
                       ))

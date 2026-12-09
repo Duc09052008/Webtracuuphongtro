@@ -28,7 +28,8 @@ import type {
 
 const TOKEN_STORAGE_KEY = 'nexus_auth_token';
 const API_BASE_STORAGE_KEY = 'nexus_api_base';
-const VISITOR_SESSION_KEY = 'nexus_visitor_session_id';
+const VISITOR_SESSION_KEY = 'nexus_tab_session_v2';
+const VISITOR_DEVICE_KEY = 'nexus_device_id_v1';
 
 function resolveInitialApiBase(): string {
   if (typeof window === 'undefined') return '';
@@ -91,15 +92,27 @@ export function setCustomApiBase(url: string | null): void {
 
 export function getVisitorSessionId(): string {
   try {
-    let id = sessionStorage.getItem(VISITOR_SESSION_KEY) || localStorage.getItem(VISITOR_SESSION_KEY);
+    let id = sessionStorage.getItem(VISITOR_SESSION_KEY);
     if (!id) {
-      id = `nx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      id = `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      sessionStorage.setItem(VISITOR_SESSION_KEY, id);
     }
-    sessionStorage.setItem(VISITOR_SESSION_KEY, id);
-    localStorage.setItem(VISITOR_SESSION_KEY, id);
     return id;
   } catch {
-    return `nx-${Date.now().toString(36)}`;
+    return `tab-${Date.now().toString(36)}`;
+  }
+}
+
+export function getVisitorDeviceId(): string {
+  try {
+    let id = localStorage.getItem(VISITOR_DEVICE_KEY);
+    if (!id) {
+      id = `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      localStorage.setItem(VISITOR_DEVICE_KEY, id);
+    }
+    return id;
+  } catch {
+    return getVisitorSessionId();
   }
 }
 
@@ -756,6 +769,7 @@ export function trackVisitorPage(
 ): Promise<{ recorded: boolean }> {
   const payload = {
     sessionId: getVisitorSessionId(),
+    deviceId: getVisitorDeviceId(),
     pageName,
     pagePath,
     roomCode: roomCode ?? null,
@@ -779,6 +793,7 @@ export function sendVisitorHeartbeat(
 ): Promise<{ alive: boolean }> {
   const payload = {
     sessionId: getVisitorSessionId(),
+    deviceId: getVisitorDeviceId(),
     pageName,
     pagePath,
     roomCode: roomCode ?? null,
@@ -787,6 +802,18 @@ export function sendVisitorHeartbeat(
     isVisible,
     isClosing,
   };
+  if (isClosing && !useStaticFallback && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+    try {
+      const targetUrl = customApiBase ? `${customApiBase}/api/analytics/heartbeat` : '/api/analytics/heartbeat';
+      const sent = navigator.sendBeacon(
+        targetUrl,
+        new Blob([JSON.stringify(payload)], { type: 'application/json' })
+      );
+      if (sent) return Promise.resolve({ alive: false });
+    } catch {
+      // fall through to fetch keepalive
+    }
+  }
   return requestJson(
     '/api/analytics/heartbeat',
     { method: 'POST', body: JSON.stringify(payload), keepalive: isClosing },

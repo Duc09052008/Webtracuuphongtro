@@ -376,8 +376,10 @@ export interface VisitorAnalyticsResponse {
   generatedAt: string;
   summary: {
     onlineNow: number;
+    onlineDevices?: number;
     activeViewingNow?: number;
     idleHangingNow?: number;
+    publicOnlineNow?: number;
     todayVisits: number;
     todayUniqueSessions: number;
     rangeVisits: number;
@@ -387,6 +389,7 @@ export interface VisitorAnalyticsResponse {
   onlineByDevice: { name: string; count: number }[];
   activeSessions?: {
     sessionId: string;
+    deviceId?: string;
     deviceType: string;
     osName: string;
     browserName: string;
@@ -411,6 +414,7 @@ export interface VisitorAnalyticsResponse {
   recentVisits: {
     visitId: number;
     sessionId: string;
+    deviceId?: string | null;
     pageName: string;
     pagePath: string;
     roomCode?: string | null;

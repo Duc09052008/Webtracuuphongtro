@@ -2187,8 +2187,10 @@ export const staticApi = {
       generatedAt: new Date().toISOString(),
       summary: {
         onlineNow: liveSessions.length,
+        onlineDevices: liveSessions.length,
         activeViewingNow: liveSessions.filter((s) => s.isTabVisible).length,
         idleHangingNow: liveSessions.filter((s) => !s.isTabVisible).length,
+        publicOnlineNow: liveSessions.filter((s) => s.currentPage !== 'admin' && s.userRole !== 'ADMIN').length,
         todayVisits: todayLogs.length,
         todayUniqueSessions: uniq(todayLogs),
         rangeVisits: rangeLogs.length,

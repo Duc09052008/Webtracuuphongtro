@@ -61,6 +61,7 @@ public static class SchemaInitializer
                 CREATE TABLE dbo.VisitorLogs (
                     VisitId BIGINT IDENTITY(1,1) PRIMARY KEY,
                     SessionId NVARCHAR(64) NOT NULL,
+                    DeviceId NVARCHAR(64) NULL,
                     PageName NVARCHAR(40) NOT NULL,
                     PagePath NVARCHAR(180) NOT NULL,
                     RoomCode NVARCHAR(24) NULL,
@@ -78,11 +79,16 @@ public static class SchemaInitializer
                     ON dbo.VisitorLogs (VisitedAt DESC)
                     INCLUDE (SessionId, DeviceType, OsName, BrowserName, PageName, RoomCode);
             END
+            ELSE IF COL_LENGTH(N'dbo.VisitorLogs', N'DeviceId') IS NULL
+            BEGIN
+                ALTER TABLE dbo.VisitorLogs ADD DeviceId NVARCHAR(64) NULL;
+            END
 
             IF OBJECT_ID(N'dbo.VisitorSessions', N'U') IS NULL
             BEGIN
                 CREATE TABLE dbo.VisitorSessions (
                     SessionId NVARCHAR(64) PRIMARY KEY,
+                    DeviceId NVARCHAR(64) NULL,
                     DeviceType NVARCHAR(24) NOT NULL,
                     OsName NVARCHAR(40) NOT NULL,
                     BrowserName NVARCHAR(40) NOT NULL,
@@ -101,6 +107,14 @@ public static class SchemaInitializer
                 CREATE INDEX IX_VisitorSessions_LastSeenAt
                     ON dbo.VisitorSessions (LastSeenAt DESC, IsClosed, IsTabVisible);
             END
+            ELSE IF COL_LENGTH(N'dbo.VisitorSessions', N'DeviceId') IS NULL
+            BEGIN
+                ALTER TABLE dbo.VisitorSessions ADD DeviceId NVARCHAR(64) NULL;
+            END
+
+            UPDATE dbo.VisitorLogs
+            SET ClientIp = N'127.0.0.1 (Localhost)'
+            WHERE ClientIp = N'0.0.0.1';
             """);
 
         var existingCount = await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM dbo.RoomTenants");

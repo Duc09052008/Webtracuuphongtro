@@ -316,6 +316,7 @@ public sealed record ToggleBillPaidRequest(bool IsPaid);
 
 public sealed record TrackVisitRequest(
     string? SessionId,
+    string? DeviceId,
     string? PageName,
     string? PagePath,
     string? RoomCode,
@@ -326,6 +327,7 @@ public sealed record TrackVisitRequest(
 
 public sealed record HeartbeatRequest(
     string? SessionId,
+    string? DeviceId,
     string? PageName,
     string? PagePath,
     string? RoomCode,
@@ -333,5 +335,61 @@ public sealed record HeartbeatRequest(
     int? ScreenHeight,
     bool IsVisible,
     bool IsClosing
+);
+
+public sealed record VisitorAnalyticsSummaryDto(
+    int OnlineNow,
+    int OnlineDevices,
+    int ActiveViewingNow,
+    int IdleHangingNow,
+    int PublicOnlineNow,
+    int TodayVisits,
+    int TodayUniqueSessions,
+    int RangeVisits,
+    int RangeUniqueSessions,
+    int TotalAllTimeVisits
+);
+
+public sealed record AnalyticsCountDto(string Name, int Count);
+public sealed record AnalyticsBreakdownDto(string Name, int Visits, int UniqueSessions);
+public sealed record AnalyticsTopPageDto(string PageName, string RoomCode, int Visits, int UniqueSessions);
+public sealed record AnalyticsHourlyDto(string HourLabel, int Visits, int UniqueSessions);
+
+public sealed record ActiveVisitorSessionDto(
+    string SessionId,
+    string DeviceId,
+    string DeviceType,
+    string OsName,
+    string BrowserName,
+    string? ScreenResolution,
+    string? ClientIp,
+    string CurrentPage,
+    string CurrentPath,
+    string? CurrentRoomCode,
+    bool IsTabVisible,
+    int PageViews,
+    DateTime FirstSeenAt,
+    DateTime LastSeenAt,
+    int DurationSeconds,
+    string? UserName,
+    string? UserRole
+);
+
+public sealed record VisitorLogItemDto(
+    long VisitId,
+    string SessionId,
+    string? DeviceId,
+    string PageName,
+    string PagePath,
+    string? RoomCode,
+    string DeviceType,
+    string OsName,
+    string BrowserName,
+    string? ScreenResolution,
+    string? ClientIp,
+    string? Referrer,
+    DateTime VisitedAt,
+    string? UserName,
+    string? UserRole
 );
 
