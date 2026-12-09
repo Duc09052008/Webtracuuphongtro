@@ -161,7 +161,11 @@ async function requestJson<T>(url: string, init: RequestInit | undefined, fallba
 
   try {
     const targetUrl = customApiBase && url.startsWith('/') ? `${customApiBase}${url}` : url;
-    const res = await fetch(targetUrl, { ...init, headers });
+    const res = await fetch(targetUrl, {
+      ...(customApiBase ? { credentials: 'omit' as RequestCredentials } : {}),
+      ...init,
+      headers,
+    });
     const contentType = res.headers.get('content-type') || '';
 
     // If static host returns 404 HTML instead of API JSON, switch gracefully to static fallback store
@@ -802,11 +806,10 @@ export function sendVisitorHeartbeat(
     isVisible,
     isClosing,
   };
-  if (isClosing && !useStaticFallback && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+  if (isClosing && !useStaticFallback && !customApiBase && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
     try {
-      const targetUrl = customApiBase ? `${customApiBase}/api/analytics/heartbeat` : '/api/analytics/heartbeat';
       const sent = navigator.sendBeacon(
-        targetUrl,
+        '/api/analytics/heartbeat',
         new Blob([JSON.stringify(payload)], { type: 'application/json' })
       );
       if (sent) return Promise.resolve({ alive: false });
