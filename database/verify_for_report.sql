@@ -15,7 +15,9 @@ SELECT
     (SELECT COUNT(*) FROM dbo.Rooms WHERE Status = N'BOOKED') AS PhongDaNhanCoc,
     (SELECT COUNT(*) FROM dbo.Rooms WHERE ApprovalStatus = N'PENDING') AS PhongChoDuyet,
     (SELECT COUNT(*) FROM dbo.ZaloInquiries) AS LuotKetNoiZalo,
-    (SELECT COUNT(*) FROM dbo.StatusChangeLogs) AS NhatKyTrangThai;
+    (SELECT COUNT(*) FROM dbo.StatusChangeLogs) AS NhatKyTrangThai,
+    (SELECT COUNT(*) FROM dbo.VisitorLogs) AS LuotTruyCapWeb,
+    (SELECT COUNT(*) FROM dbo.VisitorSessions WHERE IsClosed = 0 AND LastSeenAt >= DATEADD(SECOND, -120, SYSDATETIME())) AS ThietBiDangMoWeb;
 GO
 
 -- 2. Danh sach phong kem chu tro, diem moc, don gia dien/nuoc va tien coc
@@ -64,4 +66,21 @@ SELECT TOP 10
 FROM dbo.ZaloInquiries zi
 INNER JOIN dbo.Rooms r ON r.RoomId = zi.RoomId
 ORDER BY zi.CreatedAt DESC;
+GO
+
+-- 5. Thong ke thiet bi dang truy cap & dang treo tab thoi gian thuc
+SELECT TOP 15
+    SessionId,
+    DeviceType AS ThietBi,
+    OsName AS HeDieuHanh,
+    BrowserName AS TrinhDuyet,
+    CurrentPage AS TrangDangXem,
+    CurrentRoomCode AS MaPhong,
+    CASE WHEN IsTabVisible = 1 THEN N'Dang xem' ELSE N'Dang treo tab' END AS TrangThaiTab,
+    PageViews AS SoLuotChuyenTrang,
+    ClientIp,
+    LastSeenAt
+FROM dbo.VisitorSessions
+WHERE IsClosed = 0
+ORDER BY LastSeenAt DESC;
 GO

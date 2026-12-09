@@ -120,6 +120,27 @@ interface StaticDbState {
   tenants?: RoomTenant[];
   bills?: MonthlyBill[];
   visitorLogs?: StoredVisitorLog[];
+  visitorSessions?: Record<
+    string,
+    {
+      sessionId: string;
+      deviceType: string;
+      osName: string;
+      browserName: string;
+      screenResolution?: string | null;
+      clientIp?: string | null;
+      currentPage: string;
+      currentPath: string;
+      currentRoomCode?: string | null;
+      isTabVisible: boolean;
+      isClosed: boolean;
+      pageViews: number;
+      firstSeenAt: string;
+      lastSeenAt: string;
+      userName?: string | null;
+      userRole?: string | null;
+    }
+  >;
   siteConfig: SiteConfig;
 }
 
@@ -1999,8 +2020,103 @@ export const staticApi = {
     if (db.visitorLogs.length > 250) {
       db.visitorLogs = db.visitorLogs.slice(0, 250);
     }
+    if (!db.visitorSessions) db.visitorSessions = {};
+    const existingSess = db.visitorSessions[payload.sessionId];
+    const nowIso = new Date().toISOString();
+    db.visitorSessions[payload.sessionId] = {
+      sessionId: payload.sessionId,
+      deviceType,
+      osName,
+      browserName,
+      screenResolution:
+        payload.screenWidth && payload.screenHeight
+          ? `${payload.screenWidth}x${payload.screenHeight}`
+          : existingSess?.screenResolution ?? null,
+      clientIp: 'Static Demo (Browser)',
+      currentPage: payload.pageName,
+      currentPath: payload.pagePath,
+      currentRoomCode: payload.roomCode ?? null,
+      isTabVisible: true,
+      isClosed: false,
+      pageViews: (existingSess?.pageViews ?? 0) + 1,
+      firstSeenAt: existingSess?.firstSeenAt ?? nowIso,
+      lastSeenAt: nowIso,
+      userName: user?.fullName ?? existingSess?.userName ?? null,
+      userRole: user?.role ?? existingSess?.userRole ?? null,
+    };
     saveDb(db);
     return { recorded: true, deviceType, osName, browserName };
+  },
+
+  recordHeartbeat(
+    payload: {
+      sessionId: string;
+      pageName: string;
+      pagePath: string;
+      roomCode?: string | null;
+      screenWidth?: number;
+      screenHeight?: number;
+      isVisible: boolean;
+      isClosing: boolean;
+    },
+    token: string | null
+  ) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!db.visitorSessions) db.visitorSessions = {};
+    const existingSess = db.visitorSessions[payload.sessionId];
+    const nowIso = new Date().toISOString();
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent.toLowerCase() : '';
+    const deviceType = /ipad|tablet/.test(ua)
+      ? 'Tablet'
+      : /mobi|iphone|ipod|android/.test(ua)
+      ? 'Mobile'
+      : 'Desktop';
+    const osName = /iphone|ipad|ipod/.test(ua)
+      ? 'iOS'
+      : /android/.test(ua)
+      ? 'Android'
+      : /windows/.test(ua)
+      ? 'Windows'
+      : /mac os|macintosh/.test(ua)
+      ? 'macOS'
+      : /linux/.test(ua)
+      ? 'Linux'
+      : 'Khác';
+    const browserName = /zalo/.test(ua)
+      ? 'Zalo WebView'
+      : /edg\//.test(ua)
+      ? 'Edge'
+      : /chrome\//.test(ua)
+      ? 'Chrome'
+      : /firefox\//.test(ua)
+      ? 'Firefox'
+      : /safari\//.test(ua)
+      ? 'Safari'
+      : 'Khác';
+    db.visitorSessions[payload.sessionId] = {
+      sessionId: payload.sessionId,
+      deviceType: existingSess?.deviceType ?? deviceType,
+      osName: existingSess?.osName ?? osName,
+      browserName: existingSess?.browserName ?? browserName,
+      screenResolution:
+        payload.screenWidth && payload.screenHeight
+          ? `${payload.screenWidth}x${payload.screenHeight}`
+          : existingSess?.screenResolution ?? null,
+      clientIp: 'Static Demo (Browser)',
+      currentPage: payload.pageName,
+      currentPath: payload.pagePath,
+      currentRoomCode: payload.roomCode ?? null,
+      isTabVisible: payload.isVisible,
+      isClosed: payload.isClosing,
+      pageViews: existingSess?.pageViews ?? 1,
+      firstSeenAt: existingSess?.firstSeenAt ?? nowIso,
+      lastSeenAt: nowIso,
+      userName: user?.fullName ?? existingSess?.userName ?? null,
+      userRole: user?.role ?? existingSess?.userRole ?? null,
+    };
+    saveDb(db);
+    return { alive: !payload.isClosing };
   },
 
   adminAnalytics(range: '24h' | '7d' | '30d', token: string | null): VisitorAnalyticsResponse {
@@ -2009,13 +2125,16 @@ export const staticApi = {
     if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
     const logs = db.visitorLogs ?? [];
     const now = Date.now();
-    const fiveMinAgo = now - 5 * 60_000;
+    const twoMinAgo = now - 120_000;
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
     const rangeHours = range === '30d' ? 24 * 30 : range === '7d' ? 24 * 7 : 24;
     const rangeStart = now - rangeHours * 3600_000;
 
-    const onlineLogs = logs.filter((l) => new Date(l.visitedAt).getTime() >= fiveMinAgo);
+    const allSessions = Object.values(db.visitorSessions ?? {});
+    const liveSessions = allSessions
+      .filter((s) => !s.isClosed && new Date(s.lastSeenAt).getTime() >= twoMinAgo)
+      .sort((a, b) => new Date(b.lastSeenAt).getTime() - new Date(a.lastSeenAt).getTime());
     const todayLogs = logs.filter((l) => new Date(l.visitedAt).getTime() >= todayStart.getTime());
     const rangeLogs = logs.filter((l) => new Date(l.visitedAt).getTime() >= rangeStart);
 
@@ -2033,11 +2152,9 @@ export const staticApi = {
         .sort((a, b) => b.visits - a.visits);
     };
 
-    const onlineMap = new Map<string, Set<string>>();
-    onlineLogs.forEach((l) => {
-      const s = onlineMap.get(l.deviceType) ?? new Set<string>();
-      s.add(l.sessionId);
-      onlineMap.set(l.deviceType, s);
+    const onlineMap = new Map<string, number>();
+    liveSessions.forEach((s) => {
+      onlineMap.set(s.deviceType, (onlineMap.get(s.deviceType) ?? 0) + 1);
     });
 
     const pageMap = new Map<string, StoredVisitorLog[]>();
@@ -2069,14 +2186,23 @@ export const staticApi = {
       range,
       generatedAt: new Date().toISOString(),
       summary: {
-        onlineNow: uniq(onlineLogs),
+        onlineNow: liveSessions.length,
+        activeViewingNow: liveSessions.filter((s) => s.isTabVisible).length,
+        idleHangingNow: liveSessions.filter((s) => !s.isTabVisible).length,
         todayVisits: todayLogs.length,
         todayUniqueSessions: uniq(todayLogs),
         rangeVisits: rangeLogs.length,
         rangeUniqueSessions: uniq(rangeLogs),
         totalAllTimeVisits: logs.length,
       },
-      onlineByDevice: Array.from(onlineMap.entries()).map(([name, s]) => ({ name, count: s.size })),
+      onlineByDevice: Array.from(onlineMap.entries()).map(([name, count]) => ({ name, count })),
+      activeSessions: liveSessions.slice(0, 30).map((s) => ({
+        ...s,
+        durationSeconds: Math.max(
+          0,
+          Math.round((new Date(s.lastSeenAt).getTime() - new Date(s.firstSeenAt).getTime()) / 1000)
+        ),
+      })),
       byDevice: groupBy(rangeLogs, (l) => l.deviceType),
       byOs: groupBy(rangeLogs, (l) => l.osName),
       byBrowser: groupBy(rangeLogs, (l) => l.browserName),

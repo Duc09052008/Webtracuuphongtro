@@ -755,11 +755,7 @@ export function AdminSystemPage({
             { id: 'rooms', label: `Kiểm duyệt & Phòng · ${data.rooms.length}`, icon: ShieldAlert },
             { id: 'users', label: `Chủ trọ, Khách & MK · ${data.users.length}`, icon: Users },
             { id: 'reports', label: `Báo cáo sai tin · ${data.stats.openReports} mở`, icon: Flag },
-            {
-              id: 'traffic',
-              label: `Lưu lượng & Thiết bị · ${analytics?.summary.onlineNow ?? 0} online`,
-              icon: Activity,
-            },
+            { id: 'traffic', label: 'Lưu lượng & Thiết bị' + (analytics ? ` · ${analytics.summary.onlineNow} online` : ''), icon: Activity },
             { id: 'logs', label: 'Trang chủ, Khu vực & Nhật ký', icon: BarChart3 },
           ].map((item) => {
             const Icon = item.icon;
@@ -1641,7 +1637,11 @@ export function AdminSystemPage({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#DCFCE7] text-[#15803D] text-xs font-bold">
                       <span className="w-2 h-2 rounded-full bg-[#15803D]" />
-                      <span>Đang trực tuyến: {analytics?.summary.onlineNow ?? 0} phiên (5 phút qua)</span>
+                      <span>
+                        Đang trực tuyến: {analytics?.summary.onlineNow ?? 0} thiết bị (
+                        {analytics?.summary.activeViewingNow ?? analytics?.summary.onlineNow ?? 0} đang xem ·{' '}
+                        {analytics?.summary.idleHangingNow ?? 0} đang treo tab)
+                      </span>
                     </span>
                     <span
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${
@@ -1659,10 +1659,10 @@ export function AdminSystemPage({
                     </span>
                   </div>
                   <h2 className="mt-2 text-base font-extrabold text-[#0F172A]">
-                    Thống kê lượt truy cập &amp; thiết bị theo thời gian thực
+                    Thống kê lượt truy cập &amp; thiết bị đang mở web theo thời gian thực
                   </h2>
                   <p className="text-xs text-[#475569] max-w-[65ch]">
-                    Dữ liệu thiết bị (Mobile/Desktop), hệ điều hành, trình duyệt (Zalo/Chrome/Safari) và phòng được xem nhiều nhất lưu trong bảng VisitorLogs trên SQL Server.
+                    Dữ liệu thiết bị đang mở/đang treo tab (Mobile/Desktop), hệ điều hành, trình duyệt (Zalo/Chrome/Safari) và phòng được xem lưu trong SQL Server (VisitorSessions &amp; VisitorLogs).
                   </p>
                 </div>
 
@@ -1742,14 +1742,15 @@ export function AdminSystemPage({
               return (
                 <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
-                    <div className="text-xs font-bold text-[#475569]">Đang truy cập (5 phút qua)</div>
+                    <div className="text-xs font-bold text-[#475569]">Thiết bị đang mở / treo tab</div>
                     <div className="mt-1.5 text-2xl font-extrabold text-[#15803D]">
-                      {s?.onlineNow ?? 0} phiên
+                      {s?.onlineNow ?? 0} thiết bị
                     </div>
                     <div className="mt-1 text-xs text-[#475569]">
+                      {s?.activeViewingNow ?? 0} đang xem · {s?.idleHangingNow ?? 0} đang treo tab
                       {analytics?.onlineByDevice.length
-                        ? analytics.onlineByDevice.map((d) => `${d.name}: ${d.count}`).join(' · ')
-                        : 'Cập nhật mỗi 15 giây'}
+                        ? ` (${analytics.onlineByDevice.map((d) => `${d.name}: ${d.count}`).join(', ')})`
+                        : ''}
                     </div>
                   </div>
                   <div className="bg-white rounded-xl border border-[#E2E8F0] p-4">
@@ -1891,6 +1892,89 @@ export function AdminSystemPage({
                     ))}
                   </div>
                 )}
+              </div>
+            </section>
+
+            {/* Active & Idle ("Treo tab") Devices Live Table */}
+            <section className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
+              <div className="p-4 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-extrabold text-[#0F172A]">
+                  Thiết bị đang kết nối &amp; đang treo tab · {analytics?.activeSessions?.length ?? 0} thiết bị (Heartbeat 30s)
+                </h3>
+                <span className="text-xs text-[#475569]">
+                  Phân biệt tab đang xem trực tiếp và tab đang mở ẩn / treo máy trong 2 phút qua
+                </span>
+              </div>
+              <div className="h-px bg-[#E2E8F0]" />
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-[#F8FAFC] text-xs font-bold text-[#475569]">
+                      <th className="py-3 px-4">Trạng thái</th>
+                      <th className="py-3 px-4">Thiết bị / Hệ điều hành</th>
+                      <th className="py-3 px-4">Trang đang mở</th>
+                      <th className="py-3 px-4">Thời lượng giữ tab</th>
+                      <th className="py-3 px-4">IP / Phiên</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9] text-xs">
+                    {(!analytics?.activeSessions || analytics.activeSessions.length === 0) ? (
+                      <tr>
+                        <td colSpan={5} className="py-6 text-center text-[#475569]">
+                          Hiện chưa có thiết bị nào giữ tab mở trong 2 phút qua.
+                        </td>
+                      </tr>
+                    ) : (
+                      analytics.activeSessions.map((sess) => {
+                        const mins = Math.floor(sess.durationSeconds / 60);
+                        const secs = sess.durationSeconds % 60;
+                        const durLabel = mins > 0 ? `${mins}p ${secs}s` : `${secs}s`;
+                        return (
+                          <tr key={sess.sessionId} className="hover:bg-[#F8FAFC]">
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${
+                                  sess.isTabVisible
+                                    ? 'bg-[#DCFCE7] text-[#15803D]'
+                                    : 'bg-amber-100 text-amber-800'
+                                }`}
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${
+                                    sess.isTabVisible ? 'bg-[#15803D]' : 'bg-amber-600'
+                                  }`}
+                                />
+                                <span>{sess.isTabVisible ? 'Đang xem' : 'Đang treo tab'}</span>
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              <span className="font-bold text-[#0F172A]">{sess.deviceType}</span>
+                              <span className="ml-1.5 text-[#475569]">
+                                · {sess.osName} · {sess.browserName}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-[#0F172A] font-semibold">
+                              <span>{pageDisplayName(sess.currentPage, sess.currentRoomCode)}</span>
+                              {sess.userName && (
+                                <span className="ml-2 px-2 py-0.5 rounded-full bg-[#F0FDFA] text-[#0F766E] text-xs font-bold">
+                                  {sess.userName}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap text-[#334155]">
+                              <span className="font-bold">{durLabel}</span>
+                              <span className="ml-1.5 text-[#475569]">({sess.pageViews} trang)</span>
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap text-[#475569]">
+                              <div>{sess.clientIp || 'Ẩn danh'}</div>
+                              <div className="text-xs text-[#64748B]">{sess.sessionId.slice(0, 12)}</div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
               </div>
             </section>
 

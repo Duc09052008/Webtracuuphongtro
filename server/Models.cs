@@ -324,3 +324,14 @@ public sealed record TrackVisitRequest(
     string? Referrer
 );
 
+public sealed record HeartbeatRequest(
+    string? SessionId,
+    string? PageName,
+    string? PagePath,
+    string? RoomCode,
+    int? ScreenWidth,
+    int? ScreenHeight,
+    bool IsVisible,
+    bool IsClosing
+);
+

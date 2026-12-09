@@ -6,6 +6,7 @@ import {
   fetchRooms,
   getStoredToken,
   saveRoom,
+  sendVisitorHeartbeat,
   setStoredToken,
   trackVisitorPage,
   unsaveRoom,
@@ -83,6 +84,28 @@ function parseRouteFromLocation(): RouteView {
   return { name: 'landing' };
 }
 
+function resolveRouteMeta(route: RouteView): { pageName: string; pagePath: string; roomCode: string | null } {
+  const pageName = route.name;
+  const roomCode = route.name === 'detail' ? route.code : null;
+  const pagePath =
+    route.name === 'detail'
+      ? `/phong/${route.code}`
+      : route.name === 'directory'
+      ? '/phong-tro'
+      : route.name === 'saved'
+      ? '/da-luu'
+      : route.name === 'landlord'
+      ? '/chu-tro'
+      : route.name === 'admin'
+      ? '/admin'
+      : route.name === 'auth'
+      ? route.mode === 'register'
+        ? '/dang-ky'
+        : '/dang-nhap'
+      : '/';
+  return { pageName, pagePath, roomCode };
+}
+
 export function App() {
   const [route, setRoute] = useState<RouteView>(() => parseRouteFromLocation());
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
@@ -123,24 +146,7 @@ export function App() {
 
   // Track real-time page visits & device telemetry into SQL Server
   useEffect(() => {
-    const pageName = route.name;
-    const roomCode = route.name === 'detail' ? route.code : null;
-    const pagePath =
-      route.name === 'detail'
-        ? `/phong/${route.code}`
-        : route.name === 'directory'
-        ? '/phong-tro'
-        : route.name === 'saved'
-        ? '/da-luu'
-        : route.name === 'landlord'
-        ? '/chu-tro'
-        : route.name === 'admin'
-        ? '/admin'
-        : route.name === 'auth'
-        ? route.mode === 'register'
-          ? '/dang-ky'
-          : '/dang-nhap'
-        : '/';
+    const { pageName, pagePath, roomCode } = resolveRouteMeta(route);
     const key = `${pageName}:${roomCode ?? ''}`;
     const now = Date.now();
     if (lastTrackedRef.current.key === key && now - lastTrackedRef.current.ts < 1500) {
@@ -148,6 +154,28 @@ export function App() {
     }
     lastTrackedRef.current = { key, ts: now };
     void trackVisitorPage(pageName, pagePath, roomCode);
+  }, [route]);
+
+  // Keep live heartbeat for active & idle ("treo tab") devices every 30s + visibility/close events
+  useEffect(() => {
+    const getVisible = () =>
+      typeof document === 'undefined' ? true : document.visibilityState !== 'hidden';
+    const pulse = (isClosing = false) => {
+      const { pageName, pagePath, roomCode } = resolveRouteMeta(route);
+      void sendVisitorHeartbeat(pageName, pagePath, roomCode, getVisible(), isClosing);
+    };
+
+    const interval = window.setInterval(() => pulse(false), 30_000);
+    const onVisibility = () => pulse(false);
+    const onPageHide = () => pulse(true);
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+    };
   }, [route]);
   const [compareOpen, setCompareOpen] = useState(false);
 

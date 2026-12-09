@@ -770,6 +770,30 @@ export function trackVisitorPage(
   ).catch(() => ({ recorded: false }));
 }
 
+export function sendVisitorHeartbeat(
+  pageName: string,
+  pagePath: string,
+  roomCode: string | null | undefined,
+  isVisible: boolean,
+  isClosing = false
+): Promise<{ alive: boolean }> {
+  const payload = {
+    sessionId: getVisitorSessionId(),
+    pageName,
+    pagePath,
+    roomCode: roomCode ?? null,
+    screenWidth: typeof window !== 'undefined' ? window.screen?.width || window.innerWidth : undefined,
+    screenHeight: typeof window !== 'undefined' ? window.screen?.height || window.innerHeight : undefined,
+    isVisible,
+    isClosing,
+  };
+  return requestJson(
+    '/api/analytics/heartbeat',
+    { method: 'POST', body: JSON.stringify(payload), keepalive: isClosing },
+    () => staticApi.recordHeartbeat(payload, getStoredToken())
+  ).catch(() => ({ alive: !isClosing }));
+}
+
 export function fetchAdminAnalytics(
   range: '24h' | '7d' | '30d' = '24h'
 ): Promise<VisitorAnalyticsResponse> {

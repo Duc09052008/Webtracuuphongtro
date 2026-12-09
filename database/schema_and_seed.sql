@@ -1017,3 +1017,52 @@ SELECT rt.RoomId, N'2026-11', rt.TenantName, rt.TenantPhone, r.MonthlyPrice,
 FROM dbo.RoomTenants rt
 INNER JOIN dbo.Rooms r ON r.RoomId = rt.RoomId;
 GO
+
+-- Visitor & Device Real-Time Analytics Tables
+IF OBJECT_ID(N'dbo.VisitorLogs', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.VisitorLogs (
+        VisitId BIGINT IDENTITY(1,1) PRIMARY KEY,
+        SessionId NVARCHAR(64) NOT NULL,
+        PageName NVARCHAR(40) NOT NULL,
+        PagePath NVARCHAR(180) NOT NULL,
+        RoomCode NVARCHAR(24) NULL,
+        DeviceType NVARCHAR(24) NOT NULL,
+        OsName NVARCHAR(40) NOT NULL,
+        BrowserName NVARCHAR(40) NOT NULL,
+        ScreenResolution NVARCHAR(24) NULL,
+        ClientIp NVARCHAR(64) NULL,
+        UserAgent NVARCHAR(400) NULL,
+        Referrer NVARCHAR(240) NULL,
+        UserId INT NULL,
+        VisitedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+    );
+    CREATE INDEX IX_VisitorLogs_VisitedAt
+        ON dbo.VisitorLogs (VisitedAt DESC)
+        INCLUDE (SessionId, DeviceType, OsName, BrowserName, PageName, RoomCode);
+END
+GO
+
+IF OBJECT_ID(N'dbo.VisitorSessions', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.VisitorSessions (
+        SessionId NVARCHAR(64) PRIMARY KEY,
+        DeviceType NVARCHAR(24) NOT NULL,
+        OsName NVARCHAR(40) NOT NULL,
+        BrowserName NVARCHAR(40) NOT NULL,
+        ScreenResolution NVARCHAR(24) NULL,
+        ClientIp NVARCHAR(64) NULL,
+        CurrentPage NVARCHAR(40) NOT NULL,
+        CurrentPath NVARCHAR(180) NOT NULL,
+        CurrentRoomCode NVARCHAR(24) NULL,
+        IsTabVisible BIT NOT NULL DEFAULT 1,
+        IsClosed BIT NOT NULL DEFAULT 0,
+        PageViews INT NOT NULL DEFAULT 1,
+        UserId INT NULL,
+        FirstSeenAt DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+        LastSeenAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
+    );
+    CREATE INDEX IX_VisitorSessions_LastSeenAt
+        ON dbo.VisitorSessions (LastSeenAt DESC, IsClosed, IsTabVisible);
+END
+GO

@@ -376,6 +376,8 @@ export interface VisitorAnalyticsResponse {
   generatedAt: string;
   summary: {
     onlineNow: number;
+    activeViewingNow?: number;
+    idleHangingNow?: number;
     todayVisits: number;
     todayUniqueSessions: number;
     rangeVisits: number;
@@ -383,6 +385,24 @@ export interface VisitorAnalyticsResponse {
     totalAllTimeVisits: number;
   };
   onlineByDevice: { name: string; count: number }[];
+  activeSessions?: {
+    sessionId: string;
+    deviceType: string;
+    osName: string;
+    browserName: string;
+    screenResolution?: string | null;
+    clientIp?: string | null;
+    currentPage: string;
+    currentPath: string;
+    currentRoomCode?: string | null;
+    isTabVisible: boolean;
+    pageViews: number;
+    firstSeenAt: string;
+    lastSeenAt: string;
+    durationSeconds: number;
+    userName?: string | null;
+    userRole?: string | null;
+  }[];
   byDevice: { name: string; visits: number; uniqueSessions: number }[];
   byOs: { name: string; visits: number; uniqueSessions: number }[];
   byBrowser: { name: string; visits: number; uniqueSessions: number }[];

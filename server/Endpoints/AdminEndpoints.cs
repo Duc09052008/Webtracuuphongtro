@@ -689,7 +689,9 @@ public static class AdminEndpoints
 
             var summary = await db.QuerySingleAsync("""
                 SELECT
-                    (SELECT COUNT(DISTINCT SessionId) FROM dbo.VisitorLogs WHERE VisitedAt >= DATEADD(MINUTE, -5, SYSDATETIME())) AS onlineNow,
+                    (SELECT COUNT(*) FROM dbo.VisitorSessions WHERE IsClosed = 0 AND LastSeenAt >= DATEADD(SECOND, -120, SYSDATETIME())) AS onlineNow,
+                    (SELECT COUNT(*) FROM dbo.VisitorSessions WHERE IsClosed = 0 AND IsTabVisible = 1 AND LastSeenAt >= DATEADD(SECOND, -120, SYSDATETIME())) AS activeViewingNow,
+                    (SELECT COUNT(*) FROM dbo.VisitorSessions WHERE IsClosed = 0 AND IsTabVisible = 0 AND LastSeenAt >= DATEADD(SECOND, -120, SYSDATETIME())) AS idleHangingNow,
                     (SELECT COUNT(*) FROM dbo.VisitorLogs WHERE VisitedAt >= CAST(SYSDATETIME() AS DATE)) AS todayVisits,
                     (SELECT COUNT(DISTINCT SessionId) FROM dbo.VisitorLogs WHERE VisitedAt >= CAST(SYSDATETIME() AS DATE)) AS todayUniqueSessions,
                     (SELECT COUNT(*) FROM dbo.VisitorLogs WHERE VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())) AS rangeVisits,
@@ -699,11 +701,35 @@ public static class AdminEndpoints
                 new { HoursBack = hoursBack });
 
             var onlineByDevice = (await db.QueryAsync("""
-                SELECT DeviceType AS name, COUNT(DISTINCT SessionId) AS count
-                FROM dbo.VisitorLogs
-                WHERE VisitedAt >= DATEADD(MINUTE, -5, SYSDATETIME())
+                SELECT DeviceType AS name, COUNT(*) AS count
+                FROM dbo.VisitorSessions
+                WHERE IsClosed = 0 AND LastSeenAt >= DATEADD(SECOND, -120, SYSDATETIME())
                 GROUP BY DeviceType
-                ORDER BY COUNT(DISTINCT SessionId) DESC
+                ORDER BY COUNT(*) DESC
+                """)).ToList();
+
+            var activeSessions = (await db.QueryAsync("""
+                SELECT TOP 30
+                    vs.SessionId,
+                    vs.DeviceType,
+                    vs.OsName,
+                    vs.BrowserName,
+                    vs.ScreenResolution,
+                    vs.ClientIp,
+                    vs.CurrentPage,
+                    vs.CurrentPath,
+                    vs.CurrentRoomCode,
+                    vs.IsTabVisible,
+                    vs.PageViews,
+                    vs.FirstSeenAt,
+                    vs.LastSeenAt,
+                    DATEDIFF(SECOND, vs.FirstSeenAt, vs.LastSeenAt) AS DurationSeconds,
+                    u.FullName AS UserName,
+                    u.Role AS UserRole
+                FROM dbo.VisitorSessions vs
+                LEFT JOIN dbo.Users u ON u.UserId = vs.UserId
+                WHERE vs.IsClosed = 0 AND vs.LastSeenAt >= DATEADD(SECOND, -120, SYSDATETIME())
+                ORDER BY vs.IsTabVisible DESC, vs.LastSeenAt DESC
                 """)).ToList();
 
             var byDevice = (await db.QueryAsync("""
@@ -792,6 +818,7 @@ public static class AdminEndpoints
                 generatedAt = DateTime.Now,
                 summary,
                 onlineByDevice,
+                activeSessions,
                 byDevice,
                 byOs,
                 byBrowser,
