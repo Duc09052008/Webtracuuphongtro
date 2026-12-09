@@ -14,7 +14,7 @@ import {
 import { useState, type FormEvent } from 'react';
 import { DynamicIcon } from '../../components/Icons';
 import { RoomCard } from '../../components/RoomCard';
-import type { CategoryTagKey, Landmark, Room, RoomSummaryStats, SiteConfig } from '../../types';
+import type { CategoryTagKey, DirectoryFilters, Landmark, PriceRangeKey, Room, RoomSummaryStats, SiteConfig } from '../../types';
 import { formatDistance, formatPriceVnd } from '../../utils/format';
 
 interface LandingPageProps {
@@ -25,6 +25,7 @@ interface LandingPageProps {
   onSearch: (query: string) => void;
   onSelectLandmark: (landmarkId: number) => void;
   onSelectCategoryTag: (tag: CategoryTagKey) => void;
+  onQuickMatch?: (patch: Partial<DirectoryFilters>) => void;
   onBrowseAllAvailable: () => void;
   onBrowseAll: () => void;
   onOpenDetail: (room: Room) => void;
@@ -50,6 +51,7 @@ export function LandingPage({
   onSearch,
   onSelectLandmark,
   onSelectCategoryTag,
+  onQuickMatch,
   onBrowseAllAvailable,
   onBrowseAll,
   onOpenDetail,
@@ -59,6 +61,9 @@ export function LandingPage({
   onToggleCompare,
 }: LandingPageProps) {
   const [heroQuery, setHeroQuery] = useState('');
+  const [wizLandmarkId, setWizLandmarkId] = useState<string>('');
+  const [wizPrice, setWizPrice] = useState<PriceRangeKey | ''>('');
+  const [wizPriority, setWizPriority] = useState<'avail' | 'mezzanine' | 'free_hours'>('avail');
   const spotlightTarget = (siteConfig?.spotlightRoomCode || '#P102').toUpperCase();
   const spotlightRoom =
     recentAvailableRooms.find((r) => r.roomCode.toUpperCase() === spotlightTarget) ??
@@ -230,6 +235,97 @@ export function LandingPage({
 
       {/* Main Content Container */}
       <div className="max-w-[1200px] mx-auto px-4 lg:px-6">
+        {/* Interactive 10-Second Student/Worker Room Matcher */}
+        {onQuickMatch && (
+          <section className="mt-7 bg-white rounded-2xl border border-[#CCFBF1] shadow-sm p-5 sm:p-6">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#0F766E]">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Gợi ý trọ thông minh trong 10 giây</span>
+                </div>
+                <h2 className="mt-1 text-lg sm:text-xl font-extrabold text-[#0F172A]">
+                  Chọn nơi học / làm việc &amp; ngân sách để lọc đúng phòng phù hợp nhất
+                </h2>
+              </div>
+              <span className="text-xs font-semibold text-[#64748B] bg-[#F8FAFC] px-3 py-1.5 rounded-full border border-[#E2E8F0] self-start lg:self-auto">
+                Dành riêng cho Sinh viên &amp; Công nhân đi làm ca
+              </span>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">
+                  1. Bạn học / làm ở đâu?
+                </label>
+                <select
+                  value={wizLandmarkId}
+                  onChange={(e) => setWizLandmarkId(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-semibold text-[#0F172A] outline-none focus:border-[#0F766E]"
+                >
+                  <option value="">Tất cả trường &amp; KCN ({summary.availableRooms} phòng trống)</option>
+                  {landmarks.map((lm) => (
+                    <option key={lm.landmarkId} value={String(lm.landmarkId)}>
+                      {lm.shortName} ({lm.availableCount} trống)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">
+                  2. Giá thuê hàng tháng?
+                </label>
+                <select
+                  value={wizPrice}
+                  onChange={(e) => setWizPrice(e.target.value as PriceRangeKey | '')}
+                  className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-semibold text-[#0F172A] outline-none focus:border-[#0F766E]"
+                >
+                  <option value="">Mọi mức giá</option>
+                  <option value="under_1_5">Tiết kiệm: Dưới 1.5 triệu</option>
+                  <option value="1_5_to_2_2">Phổ biến: 1.5 – 2.2 triệu</option>
+                  <option value="over_2_2">Rộng rãi / Ở ghép: Trên 2.2 triệu</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#475569] mb-1.5">
+                  3. Ưu tiên số 1?
+                </label>
+                <select
+                  value={wizPriority}
+                  onChange={(e) => setWizPriority(e.target.value as typeof wizPriority)}
+                  className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-semibold text-[#0F172A] outline-none focus:border-[#0F766E]"
+                >
+                  <option value="avail">Ưu tiên phòng còn trống ngay</option>
+                  <option value="mezzanine">Có gác lửng (ở ghép rộng rãi)</option>
+                  <option value="free_hours">Giờ giấc tự do 24/7 (đi làm ca)</option>
+                </select>
+              </div>
+
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onQuickMatch({
+                      landmarkId: wizLandmarkId ? Number(wizLandmarkId) : null,
+                      priceRanges: wizPrice ? [wizPrice] : [],
+                      onlyAvailable: true,
+                      categoryTag: wizPriority === 'mezzanine' ? 'mezzanine' : '',
+                      amenityCodes: wizPriority === 'free_hours' ? ['FREE_HOURS'] : [],
+                      sort: wizLandmarkId ? 'distance_asc' : 'price_asc',
+                    })
+                  }
+                  className="w-full h-11 px-4 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-colors cursor-pointer"
+                >
+                  <span>Tìm phòng hợp nhất</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* Landmark Quick Selector */}
         <section className="mt-9">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-5">

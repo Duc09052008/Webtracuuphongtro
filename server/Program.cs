@@ -1,6 +1,7 @@
 using System.Data;
 using Microsoft.Data.SqlClient;
 using NexusServer.Auth;
+using NexusServer.Data;
 using NexusServer.Endpoints;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -18,6 +19,8 @@ builder.Services.AddCors(options =>
 
 var connectionString = builder.Configuration.GetConnectionString("NexusDb")
     ?? throw new InvalidOperationException("Connection string 'NexusDb' not found.");
+
+await SchemaInitializer.EnsureLeaseBillingTablesAsync(connectionString);
 
 builder.Services.AddScoped<IDbConnection>(_ => new SqlConnection(connectionString));
 builder.Services.AddSingleton<SecurityService>();

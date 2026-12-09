@@ -460,6 +460,10 @@ export function App() {
             onSearch={handleGlobalSearch}
             onSelectLandmark={handleSelectLandmark}
             onSelectCategoryTag={handleSelectCategoryTag}
+            onQuickMatch={(patch) => {
+              setFilters({ ...DEFAULT_FILTERS, ...patch });
+              navigate({ name: 'directory' }, '/phong-tro');
+            }}
             onBrowseAllAvailable={() => {
               setFilters({ ...DEFAULT_FILTERS, onlyAvailable: true });
               navigate({ name: 'directory' }, '/phong-tro');

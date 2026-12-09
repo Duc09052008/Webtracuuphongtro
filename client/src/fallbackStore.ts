@@ -5,27 +5,31 @@ import type {
   AuthResponse,
   AuthUser,
   BootstrapData,
+  CreateMonthlyBillPayload,
   CustomerInquiryItem,
   CustomerReportItem,
   DirectoryFilters,
   LandlordInquiry,
   LandlordTrustStats,
   LeadStatus,
+  MonthlyBill,
   Room,
   RoomDetailResponse,
   RoomImageInput,
   RoomsListResponse,
   RoomStatus,
   RoomSummaryStats,
+  RoomTenant,
   SiteConfig,
   UpsertRoomPayload,
+  UpsertTenantPayload,
   UserRole,
   Ward,
   Landmark,
   Amenity,
 } from './types';
 
-const STORAGE_KEY = 'nexus_static_db_v8';
+const STORAGE_KEY = 'nexus_static_db_v9';
 const TOKEN_PREFIX = 'nexus-static-token:';
 
 interface StoredUser extends AuthUser {
@@ -95,6 +99,8 @@ interface StaticDbState {
   reports: StoredReport[];
   verifications: StoredVerification[];
   logs: StoredLog[];
+  tenants?: RoomTenant[];
+  bills?: MonthlyBill[];
   siteConfig: SiteConfig;
 }
 
@@ -336,6 +342,90 @@ function createInitialDb(): StaticDbState {
     logs: [
       { logId: 1, roomId: 2, roomCode: '#P102', oldStatus: 'BOOKED', newStatus: 'AVAILABLE', changedAt: ago(15), note: 'Chủ trọ xác nhận phòng còn trống', actorName: 'Trần Thị Lan Anh' },
       { logId: 2, roomId: 4, roomCode: '#P104', oldStatus: 'AVAILABLE', newStatus: 'BOOKED', changedAt: ago(60), note: 'Đã nhận cọc giữ phòng', actorName: 'Trần Thị Lan Anh' },
+    ],
+    tenants: [
+      {
+        tenantLeaseId: 1,
+        roomId: 3,
+        roomCode: '#P103',
+        tenantName: 'Lê Hoàng Nam (Công nhân Amata)',
+        tenantPhone: '0933445511',
+        moveInDate: '2026-10-01',
+        depositPaid: 2100000,
+        lastElecIndex: 1240,
+        lastWaterIndex: 86,
+        updatedAt: ago(120),
+      },
+      {
+        tenantLeaseId: 2,
+        roomId: 4,
+        roomCode: '#P104',
+        tenantName: 'Phạm Thị Thu Hà (Sinh viên Lạc Hồng)',
+        tenantPhone: '0977889922',
+        moveInDate: '2026-10-01',
+        depositPaid: 1900000,
+        lastElecIndex: 1240,
+        lastWaterIndex: 86,
+        updatedAt: ago(120),
+      },
+      {
+        tenantLeaseId: 3,
+        roomId: 10,
+        roomCode: '#P110',
+        tenantName: 'Nguyễn Minh Tuấn (Nhân viên văn phòng)',
+        tenantPhone: '0912334455',
+        moveInDate: '2026-10-01',
+        depositPaid: 2500000,
+        lastElecIndex: 1240,
+        lastWaterIndex: 86,
+        updatedAt: ago(120),
+      },
+    ],
+    bills: [
+      {
+        billId: 1,
+        roomId: 3,
+        roomCode: '#P103',
+        billingMonth: '2026-11',
+        tenantName: 'Lê Hoàng Nam (Công nhân Amata)',
+        tenantPhone: '0933445511',
+        baseRent: 2100000,
+        oldElec: 1180,
+        newElec: 1240,
+        elecAmount: 228000,
+        oldWater: 81,
+        newWater: 86,
+        waterAmount: 100000,
+        fixedFees: 140000,
+        extraFee: 0,
+        totalAmount: 2568000,
+        isPaid: true,
+        paidAt: ago(90),
+        note: 'Đã chuyển khoản đủ qua ZaloPay',
+        createdAt: ago(200),
+      },
+      {
+        billId: 2,
+        roomId: 4,
+        roomCode: '#P104',
+        billingMonth: '2026-11',
+        tenantName: 'Phạm Thị Thu Hà (Sinh viên Lạc Hồng)',
+        tenantPhone: '0977889922',
+        baseRent: 1900000,
+        oldElec: 1180,
+        newElec: 1240,
+        elecAmount: 210000,
+        oldWater: 81,
+        newWater: 86,
+        waterAmount: 75000,
+        fixedFees: 80000,
+        extraFee: 0,
+        totalAmount: 2265000,
+        isPaid: false,
+        paidAt: null,
+        note: 'Chờ thu tiền trọ đầu tháng',
+        createdAt: ago(200),
+      },
     ],
   };
 }
@@ -826,6 +916,8 @@ export const staticApi = {
     items: Room[];
     summary: RoomSummaryStats;
     recentInquiries: LandlordInquiry[];
+    tenants: RoomTenant[];
+    recentBills: MonthlyBill[];
     trustStats?: LandlordTrustStats;
   } {
     const db = loadDb();
@@ -854,6 +946,8 @@ export const staticApi = {
           createdAt: i.createdAt,
         };
       });
+    const tenants = (db.tenants ?? []).filter((t) => myIds.has(t.roomId));
+    const recentBills = (db.bills ?? []).filter((b) => myIds.has(b.roomId));
     const decoratedMine = decorateRooms(db, mine, user.userId);
     const trust = computeOwnerTrustScore(db, user.userId);
     return {
@@ -864,6 +958,8 @@ export const staticApi = {
         bookedRooms: mine.filter((r) => r.status === 'BOOKED').length,
       },
       recentInquiries,
+      tenants,
+      recentBills,
       trustStats: {
         trustScore: trust.trustScore,
         verifiedMatchCount: decoratedMine.reduce((acc, r) => acc + (r.verifiedMatchCount ?? 0), 0),
@@ -871,6 +967,131 @@ export const staticApi = {
         penaltyCount: trust.penaltyCount,
       },
     };
+  },
+
+  upsertRoomTenant(roomId: number, payload: UpsertTenantPayload, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    const room = db.rooms.find((r) => r.roomId === roomId);
+    if (!room) throw new Error('Không tìm thấy phòng.');
+    if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) throw new Error('Không sở hữu phòng này.');
+    db.tenants = db.tenants ?? [];
+    let tenant = db.tenants.find((t) => t.roomId === roomId);
+    const now = new Date().toISOString();
+    if (tenant) {
+      tenant.tenantName = payload.tenantName.trim();
+      tenant.tenantPhone = payload.tenantPhone.trim();
+      tenant.moveInDate = payload.moveInDate || tenant.moveInDate;
+      tenant.depositPaid = Math.max(0, payload.depositPaid);
+      tenant.lastElecIndex = Math.max(0, payload.lastElecIndex);
+      tenant.lastWaterIndex = Math.max(0, payload.lastWaterIndex);
+      tenant.updatedAt = now;
+    } else {
+      tenant = {
+        tenantLeaseId: Math.max(0, ...db.tenants.map((t) => t.tenantLeaseId)) + 1,
+        roomId,
+        roomCode: room.roomCode,
+        tenantName: payload.tenantName.trim(),
+        tenantPhone: payload.tenantPhone.trim(),
+        moveInDate: payload.moveInDate || now.slice(0, 10),
+        depositPaid: Math.max(0, payload.depositPaid),
+        lastElecIndex: Math.max(0, payload.lastElecIndex),
+        lastWaterIndex: Math.max(0, payload.lastWaterIndex),
+        updatedAt: now,
+      };
+      db.tenants.push(tenant);
+    }
+    const wasBooked = room.status === 'BOOKED';
+    if (!wasBooked) {
+      room.status = 'BOOKED';
+      room.updatedAt = now;
+    }
+    saveDb(db);
+    return { tenant, autoBooked: !wasBooked };
+  },
+
+  checkoutRoomTenant(roomId: number, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    const room = db.rooms.find((r) => r.roomId === roomId);
+    if (!room) throw new Error('Không tìm thấy phòng.');
+    if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) throw new Error('Không sở hữu phòng này.');
+    db.tenants = (db.tenants ?? []).filter((t) => t.roomId !== roomId);
+    room.status = 'AVAILABLE';
+    room.updatedAt = new Date().toISOString();
+    saveDb(db);
+    return { checkedOut: true, roomCode: room.roomCode };
+  },
+
+  createRoomBill(roomId: number, payload: CreateMonthlyBillPayload, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    const room = db.rooms.find((r) => r.roomId === roomId);
+    if (!room) throw new Error('Không tìm thấy phòng.');
+    if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) throw new Error('Không sở hữu phòng này.');
+    if (payload.newElec < payload.oldElec) throw new Error('Chỉ số điện mới không được nhỏ hơn số cũ.');
+    if (room.waterBillingType !== 'PER_PERSON' && payload.newWater < payload.oldWater) {
+      throw new Error('Chỉ số nước mới không được nhỏ hơn số cũ.');
+    }
+    db.tenants = db.tenants ?? [];
+    db.bills = db.bills ?? [];
+    const tenant = db.tenants.find((t) => t.roomId === roomId);
+    const elecAmount = Math.max(0, payload.newElec - payload.oldElec) * room.electricityPrice;
+    const waterAmount =
+      room.waterBillingType === 'PER_PERSON'
+        ? Math.max(1, payload.newWater) * room.waterPrice
+        : Math.max(0, payload.newWater - payload.oldWater) * room.waterPrice;
+    const fixedFees = room.wifiFee + room.garbageFee + room.parkingFee;
+    const extraFee = Math.max(0, payload.extraFee);
+    const totalAmount = room.monthlyPrice + elecAmount + waterAmount + fixedFees + extraFee;
+    const now = new Date().toISOString();
+    const bill: MonthlyBill = {
+      billId: Math.max(0, ...db.bills.map((b) => b.billId)) + 1,
+      roomId,
+      roomCode: room.roomCode,
+      billingMonth: payload.billingMonth || now.slice(0, 7),
+      tenantName: tenant?.tenantName || 'Khách đang thuê',
+      tenantPhone: tenant?.tenantPhone ?? null,
+      baseRent: room.monthlyPrice,
+      oldElec: payload.oldElec,
+      newElec: payload.newElec,
+      elecAmount,
+      oldWater: payload.oldWater,
+      newWater: payload.newWater,
+      waterAmount,
+      fixedFees,
+      extraFee,
+      totalAmount,
+      isPaid: payload.isPaid,
+      paidAt: payload.isPaid ? now : null,
+      note: payload.note?.trim() || null,
+      createdAt: now,
+    };
+    db.bills.unshift(bill);
+    if (tenant) {
+      tenant.lastElecIndex = payload.newElec;
+      if (room.waterBillingType !== 'PER_PERSON') {
+        tenant.lastWaterIndex = payload.newWater;
+      }
+      tenant.updatedAt = now;
+    }
+    saveDb(db);
+    return { bill };
+  },
+
+  toggleBillPaid(billId: number, isPaid: boolean, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) throw new Error('Không có quyền.');
+    const bill = (db.bills ?? []).find((b) => b.billId === billId);
+    if (!bill) throw new Error('Không tìm thấy phiếu thu.');
+    bill.isPaid = isPaid;
+    bill.paidAt = isPaid ? new Date().toISOString() : null;
+    saveDb(db);
+    return { billId, isPaid };
   },
 
   toggleLandlordStatus(roomId: number, status: RoomStatus, note: string | undefined, token: string | null) {

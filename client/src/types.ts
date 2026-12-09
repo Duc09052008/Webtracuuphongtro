@@ -239,6 +239,62 @@ export interface LandlordTrustStats {
   penaltyCount: number;
 }
 
+export interface RoomTenant {
+  tenantLeaseId: number;
+  roomId: number;
+  roomCode: string;
+  tenantName: string;
+  tenantPhone: string;
+  moveInDate: string;
+  depositPaid: number;
+  lastElecIndex: number;
+  lastWaterIndex: number;
+  updatedAt: string;
+}
+
+export interface MonthlyBill {
+  billId: number;
+  roomId: number;
+  roomCode: string;
+  billingMonth: string;
+  tenantName: string;
+  tenantPhone?: string | null;
+  baseRent: number;
+  oldElec: number;
+  newElec: number;
+  elecAmount: number;
+  oldWater: number;
+  newWater: number;
+  waterAmount: number;
+  fixedFees: number;
+  extraFee: number;
+  totalAmount: number;
+  isPaid: boolean;
+  paidAt?: string | null;
+  note?: string | null;
+  createdAt: string;
+}
+
+export interface UpsertTenantPayload {
+  tenantName: string;
+  tenantPhone: string;
+  moveInDate?: string;
+  depositPaid: number;
+  lastElecIndex: number;
+  lastWaterIndex: number;
+}
+
+export interface CreateMonthlyBillPayload {
+  billingMonth?: string;
+  oldElec: number;
+  newElec: number;
+  oldWater: number;
+  newWater: number;
+  extraFee: number;
+  isPaid: boolean;
+  note?: string;
+}
+
 export interface AdminOverviewResponse {
   stats: {
     totalRooms: number;

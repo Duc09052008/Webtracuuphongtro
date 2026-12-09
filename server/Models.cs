@@ -253,3 +253,62 @@ public sealed record AdminUpdateSettingsRequest(
     string? DefaultZaloPhone,
     string? DefaultContactName
 );
+
+public sealed record RoomTenantDto(
+    int TenantLeaseId,
+    int RoomId,
+    string RoomCode,
+    string TenantName,
+    string TenantPhone,
+    string MoveInDate,
+    int DepositPaid,
+    int LastElecIndex,
+    int LastWaterIndex,
+    DateTime UpdatedAt
+);
+
+public sealed record MonthlyBillDto(
+    int BillId,
+    int RoomId,
+    string RoomCode,
+    string BillingMonth,
+    string TenantName,
+    string? TenantPhone,
+    int BaseRent,
+    int OldElec,
+    int NewElec,
+    int ElecAmount,
+    int OldWater,
+    int NewWater,
+    int WaterAmount,
+    int FixedFees,
+    int ExtraFee,
+    int TotalAmount,
+    bool IsPaid,
+    DateTime? PaidAt,
+    string? Note,
+    DateTime CreatedAt
+);
+
+public sealed record UpsertTenantRequest(
+    string TenantName,
+    string TenantPhone,
+    string? MoveInDate,
+    int DepositPaid,
+    int LastElecIndex,
+    int LastWaterIndex
+);
+
+public sealed record CreateMonthlyBillRequest(
+    string? BillingMonth,
+    int OldElec,
+    int NewElec,
+    int OldWater,
+    int NewWater,
+    int ExtraFee,
+    bool IsPaid,
+    string? Note
+);
+
+public sealed record ToggleBillPaidRequest(bool IsPaid);
+

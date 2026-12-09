@@ -11,14 +11,18 @@ import type {
   LandlordInquiry,
   LandlordTrustStats,
   LeadStatus,
+  MonthlyBill,
   Room,
   RoomDetailResponse,
   RoomsListResponse,
   RoomStatus,
   RoomSummaryStats,
+  RoomTenant,
   SiteConfig,
   UpsertRoomPayload,
+  UpsertTenantPayload,
   UserRole,
+  CreateMonthlyBillPayload,
 } from './types';
 
 const TOKEN_STORAGE_KEY = 'nexus_auth_token';
@@ -312,12 +316,16 @@ export async function fetchLandlordRooms(): Promise<{
   items: Room[];
   summary: RoomSummaryStats;
   recentInquiries: LandlordInquiry[];
+  tenants?: RoomTenant[];
+  recentBills?: MonthlyBill[];
   trustStats?: LandlordTrustStats;
 }> {
   const res = await requestJson<{
     items: Room[];
     summary: RoomSummaryStats;
     recentInquiries: LandlordInquiry[];
+    tenants?: RoomTenant[];
+    recentBills?: MonthlyBill[];
     trustStats?: LandlordTrustStats;
   }>(
     '/api/landlord/rooms',
@@ -325,6 +333,49 @@ export async function fetchLandlordRooms(): Promise<{
     () => staticApi.landlordRooms(getStoredToken())
   );
   return { ...res, items: res.items.map(normalizeRoomAssets) };
+}
+
+export function upsertRoomTenant(
+  roomId: number,
+  payload: UpsertTenantPayload
+): Promise<{ tenant: RoomTenant; autoBooked: boolean }> {
+  return requestJson(
+    `/api/landlord/rooms/${roomId}/tenant`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    () => staticApi.upsertRoomTenant(roomId, payload, getStoredToken())
+  );
+}
+
+export function checkoutRoomTenant(
+  roomId: number
+): Promise<{ checkedOut: boolean; roomCode: string }> {
+  return requestJson(
+    `/api/landlord/rooms/${roomId}/tenant`,
+    { method: 'DELETE' },
+    () => staticApi.checkoutRoomTenant(roomId, getStoredToken())
+  );
+}
+
+export function createRoomBill(
+  roomId: number,
+  payload: CreateMonthlyBillPayload
+): Promise<{ bill: MonthlyBill }> {
+  return requestJson(
+    `/api/landlord/rooms/${roomId}/bills`,
+    { method: 'POST', body: JSON.stringify(payload) },
+    () => staticApi.createRoomBill(roomId, payload, getStoredToken())
+  );
+}
+
+export function toggleBillPaid(
+  billId: number,
+  isPaid: boolean
+): Promise<{ billId: number; isPaid: boolean }> {
+  return requestJson(
+    `/api/landlord/bills/${billId}/paid`,
+    { method: 'PATCH', body: JSON.stringify({ isPaid }) },
+    () => staticApi.toggleBillPaid(billId, isPaid, getStoredToken())
+  );
 }
 
 export async function toggleLandlordRoomStatus(

@@ -25,6 +25,10 @@ export function RoomCard({
   const isAvailable = room.status === 'AVAILABLE';
   const isList = layout === 'list';
   const estMonthly = computeDefaultMonthlyEstimate(room);
+  const commuteText =
+    room.distanceMeters <= 550
+      ? `~${Math.max(2, Math.round(room.distanceMeters / 80))} phút đi bộ`
+      : `~${Math.max(2, Math.round(room.distanceMeters / 350))} phút đi xe`;
 
   const photoNode = (
     <div
@@ -128,12 +132,12 @@ export function RoomCard({
                     isAvailable ? 'text-[#0F766E]' : 'text-[#64748B]'
                   }`}
                 >
-                  {formatMoney(room.monthlyPrice)}đ
+                  {formatMoney(room.monthlyPrice)}
                 </span>
                 <span className="text-xs text-[#64748B] font-medium">/tháng</span>
               </div>
               <p className="text-[11px] text-[#64748B] font-medium">
-                Ước tính trọn gói: <strong className="text-[#334155]">~{formatMoney(estMonthly)}đ</strong>
+                Ước tính trọn gói: <strong className="text-[#334155]">~{formatMoney(estMonthly)}</strong>
               </p>
             </div>
             <span className="inline-flex items-center text-xs font-bold text-[#475569] bg-[#F1F5F9] px-2.5 py-0.5 rounded-md shrink-0">
@@ -141,11 +145,11 @@ export function RoomCard({
             </span>
           </div>
 
-          {/* Distance & Ward */}
+          {/* Distance & Ward + Commute */}
           <div className="mt-2.5 flex items-center gap-1.5 text-xs text-[#475569]">
             <MapPin className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />
             <span className="truncate font-medium">
-              Cách {room.landmarkShortName} {formatDistance(room.distanceMeters)} - {room.wardName}
+              Cách {room.landmarkShortName} {formatDistance(room.distanceMeters)} ({commuteText}) • {room.wardName}
             </span>
           </div>
 

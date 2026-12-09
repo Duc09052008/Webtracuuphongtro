@@ -1,4 +1,4 @@
-import { AlertCircle, Calculator, Droplets, ShieldCheck, Trash2, Wifi, Zap } from 'lucide-react';
+import { AlertCircle, Calculator, Droplets, ShieldCheck, Trash2, Users, Wifi, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Room } from '../types';
 import { formatMoney } from '../utils/format';
@@ -11,9 +11,17 @@ interface CostEstimatorCardProps {
 export function CostEstimatorCard({ room, onEstimateChange }: CostEstimatorCardProps) {
   const [kwhInput, setKwhInput] = useState('50');
   const [waterInput, setWaterInput] = useState(room.waterBillingType === 'PER_PERSON' ? '1' : '4');
+  const [occupants, setOccupants] = useState<1 | 2 | 3>(1);
   const [includeWifi, setIncludeWifi] = useState(true);
   const [includeParking, setIncludeParking] = useState(room.parkingFee > 0);
   const [warning, setWarning] = useState<string | null>(null);
+
+  const handleSelectOccupants = (n: 1 | 2 | 3) => {
+    setOccupants(n);
+    if (room.waterBillingType === 'PER_PERSON') {
+      setWaterInput(String(n));
+    }
+  };
 
   const parsedKwh = Number(kwhInput);
   const parsedWater = Number(waterInput);
@@ -66,7 +74,30 @@ export function CostEstimatorCard({ room, onEstimateChange }: CostEstimatorCardP
         </span>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-[#F0FDFA] border border-[#CCFBF1]">
+        <div className="flex items-center gap-2 text-xs font-bold text-[#0F766E]">
+          <Users className="w-4 h-4 shrink-0" />
+          <span>Tính chia tiền ở ghép:</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          {([1, 2, 3] as const).map((n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => handleSelectOccupants(n)}
+              className={`h-8 px-3 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                occupants === n
+                  ? 'bg-[#0F766E] border-[#0F766E] text-white'
+                  : 'bg-white border-[#CBD5E1] text-[#334155] hover:border-[#0F766E]'
+              }`}
+            >
+              {n === 1 ? 'Ở 1 mình' : `Ở ghép ${n} người`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
           <label className="flex items-center justify-between text-xs font-bold text-[#334155] mb-1.5">
             <span className="inline-flex items-center gap-1.5">
@@ -177,16 +208,27 @@ export function CostEstimatorCard({ room, onEstimateChange }: CostEstimatorCardP
           </span>
         </label>
 
-        <div className="pt-3 mt-2 border-t border-[#E2E8F0] flex items-center justify-between">
-          <div>
-            <div className="text-sm font-extrabold text-[#0F172A]">
-              Tổng chi phí dự kiến mỗi tháng
+        <div className="pt-3 mt-2 border-t border-[#E2E8F0] space-y-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-sm font-extrabold text-[#0F172A]">
+                Tổng chi phí dự kiến mỗi tháng
+              </div>
+              <div className="text-[11px] text-[#64748B]">
+                Tự động gửi kèm sang Zalo để chủ trọ xác nhận
+              </div>
             </div>
-            <div className="text-[11px] text-[#64748B]">
-              Tự động gửi kèm sang Zalo để chủ trọ xác nhận
-            </div>
+            <div className="text-xl font-extrabold text-[#0F766E]">{formatMoney(grandTotal)}</div>
           </div>
-          <div className="text-xl font-extrabold text-[#0F766E]">{formatMoney(grandTotal)}</div>
+
+          {occupants > 1 && (
+            <div className="p-2.5 rounded-xl bg-[#ECFDF5] border border-[#86EFAC] flex items-center justify-between text-xs font-bold text-[#14532D]">
+              <span>Chia đều cho {occupants} người ở ghép:</span>
+              <span className="text-sm font-extrabold text-[#16A34A]">
+                ~{formatMoney(grandTotal / occupants)} / người / tháng
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
