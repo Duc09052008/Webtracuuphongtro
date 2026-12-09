@@ -129,9 +129,9 @@ export function RoomCard({
           </div>
 
           {/* Distance & Ward */}
-          <div className="mt-2 flex items-center gap-1.5 text-xs text-[#475569]">
-            <MapPin className="w-3.5 h-3.5 text-[#0F766E] shrink-0" />
-            <span className="truncate font-medium">
+          <div className="mt-2 flex items-start gap-1.5 text-xs text-[#475569]">
+            <MapPin className="w-3.5 h-3.5 text-[#0F766E] shrink-0 mt-0.5" />
+            <span className="font-medium leading-snug">
               Cách {room.landmarkShortName} {formatDistance(room.distanceMeters)} • {room.wardName}
             </span>
           </div>

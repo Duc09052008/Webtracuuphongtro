@@ -196,17 +196,20 @@ export function SavedRoomsPage({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {savedRooms.map((room) => (
-              <RoomCard
-                key={room.roomId}
-                room={room}
-                onOpenDetail={onOpenDetail}
-                onQuickZalo={onQuickZalo}
-                onToggleSave={handleUnsave}
-              />
-            ))}
-          </div>
+          <>
+            <h2 className="sr-only">Danh sách phòng đã lưu</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {savedRooms.map((room) => (
+                <RoomCard
+                  key={room.roomId}
+                  room={room}
+                  onOpenDetail={onOpenDetail}
+                  onQuickZalo={onQuickZalo}
+                  onToggleSave={handleUnsave}
+                />
+              ))}
+            </div>
+          </>
         )}
       </section>
 

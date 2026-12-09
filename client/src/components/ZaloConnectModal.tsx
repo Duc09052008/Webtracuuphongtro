@@ -220,7 +220,7 @@ export function ZaloConnectModal({
           {tab === 'schedule' && (
             <div className="space-y-3">
               <p className="text-xs text-[#475569]">
-                Để lại SĐT &amp; giờ muốn xem — thông tin gửi thẳng vào bảng lịch hẹn của chủ trọ:
+                Để lại SĐT &amp; giờ muốn xem để gửi thẳng vào bảng lịch hẹn của chủ trọ:
               </p>
               <div className="grid grid-cols-2 gap-2.5">
                 <input

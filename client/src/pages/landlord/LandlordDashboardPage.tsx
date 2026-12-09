@@ -23,7 +23,6 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
-  Settings,
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
@@ -690,12 +689,6 @@ export function LandlordDashboardPage({
   ];
 
   const zaloPhoneDigits = (currentUser.zaloPhone || currentUser.phone || '').replace(/\D/g, '');
-  const initials = currentUser.fullName
-    .split(' ')
-    .filter(Boolean)
-    .slice(-2)
-    .map((p) => p[0]?.toUpperCase() || '')
-    .join('');
 
   const renderRoomsWorkspace = () => (
     <>
@@ -1022,8 +1015,8 @@ export function LandlordDashboardPage({
                       }`}
                     >
                       {isAvail
-                        ? 'ĐANG CÒN TRỐNG — BẤM ĐỂ KHÓA KHI CÓ NGƯỜI THUÊ'
-                        : 'ĐÃ NHẬN CỌC — BẤM ĐỂ MỞ LẠI KHI PHÒNG TRỐNG'}
+                        ? 'ĐANG CÒN TRỐNG · BẤM ĐỂ KHÓA KHI CÓ NGƯỜI THUÊ'
+                        : 'ĐÃ NHẬN CỌC · BẤM ĐỂ MỞ LẠI KHI PHÒNG TRỐNG'}
                     </button>
 
                     <div className="grid grid-cols-3 gap-2">
@@ -1398,49 +1391,46 @@ export function LandlordDashboardPage({
               Chưa có phòng nào ghi tên người đang thuê. Bấm <strong>Ghi nhận khách vào ở</strong> để bắt đầu tính tiền điện nước hàng tháng.
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="divide-y divide-[#F1F5F9]">
               {tenants.map((t) => {
                 const room = rooms.find((r) => r.roomId === t.roomId);
                 return (
-                  <div key={t.tenantLeaseId} className="rounded-2xl border border-[#E2E8F0] p-4 space-y-3 bg-[#F8FAFC]/50">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="px-2.5 py-0.5 rounded-md bg-[#0F172A] text-white text-xs font-extrabold">
-                            {t.roomCode}
-                          </span>
-                          <span className="text-sm sm:text-base font-extrabold text-[#0F172A]">{t.tenantName}</span>
-                        </div>
-                        <p className="mt-1 text-xs sm:text-sm text-[#475569] flex items-center gap-2">
-                          <Phone className="w-3.5 h-3.5 text-[#0068FF]" />
-                          <span className="font-semibold">{t.tenantPhone}</span>
-                          <span>• Vào ở: {t.moveInDate}</span>
-                        </p>
-                      </div>
-                      {room && (
-                        <span className="text-sm font-extrabold text-[#0F766E] shrink-0">
-                          {formatMoney(room.monthlyPrice)}
+                  <div key={t.tenantLeaseId} className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2.5 py-0.5 rounded-md bg-[#0F172A] text-white text-xs font-extrabold">
+                          {t.roomCode}
                         </span>
-                      )}
+                        <span className="text-sm sm:text-base font-extrabold text-[#0F172A]">{t.tenantName}</span>
+                        {room && (
+                          <span className="text-sm font-extrabold text-[#0F766E]">
+                            · {formatMoney(room.monthlyPrice)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs sm:text-sm text-[#475569] flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="inline-flex items-center gap-1 font-semibold">
+                          <Phone className="w-3.5 h-3.5 text-[#004EC4]" />
+                          {t.tenantPhone}
+                        </span>
+                        <span>Vào ở: {t.moveInDate}</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Zap className="w-3.5 h-3.5 text-amber-600" />
+                          Điện cũ: <strong>{t.lastElecIndex}</strong> kWh
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Droplets className="w-3.5 h-3.5 text-sky-600" />
+                          Nước cũ: <strong>{t.lastWaterIndex}</strong> m³
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 text-xs bg-[#F1F5F9] p-3 rounded-xl">
-                      <div className="flex items-center gap-1.5 text-[#334155]">
-                        <Zap className="w-3.5 h-3.5 text-amber-500" />
-                        <span>Điện cũ: <strong>{t.lastElecIndex}</strong> kWh</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 text-[#334155]">
-                        <Droplets className="w-3.5 h-3.5 text-sky-500" />
-                        <span>Nước cũ: <strong>{t.lastWaterIndex}</strong> m³</span>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       {room && (
                         <button
                           type="button"
                           onClick={() => openBillingModal(room)}
-                          className="flex-1 h-10 px-3 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="h-10 px-4 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                           <Calculator className="w-4 h-4" />
                           <span>Tính tiền &amp; Gửi Zalo</span>
@@ -1450,7 +1440,7 @@ export function LandlordDashboardPage({
                         <button
                           type="button"
                           onClick={() => openTenantModal(room, t)}
-                          className="h-10 px-3 rounded-xl border border-[#E2E8F0] bg-white hover:border-[#0F766E] text-xs font-bold text-[#334155] cursor-pointer"
+                          className="h-10 px-3.5 rounded-xl border border-[#CBD5E1] bg-white hover:border-[#0F766E] text-xs font-bold text-[#334155] cursor-pointer"
                         >
                           Sửa khách
                         </button>
@@ -1458,7 +1448,7 @@ export function LandlordDashboardPage({
                       <button
                         type="button"
                         onClick={() => handleCheckoutTenant(t)}
-                        className="h-10 px-3 rounded-xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-red-100 text-xs font-bold text-[#DC2626] cursor-pointer"
+                        className="h-10 px-3.5 rounded-xl border border-[#FCA5A5] bg-[#FEE2E2] hover:bg-[#FECACA] text-xs font-bold text-[#991B1B] cursor-pointer"
                       >
                         Trả phòng
                       </button>
@@ -1519,7 +1509,7 @@ export function LandlordDashboardPage({
                         <span className="text-sm font-bold text-[#0F172A]">{bill.tenantName}</span>
                         <span className="text-sm font-extrabold text-[#0F766E]">{formatMoney(bill.totalAmount)}</span>
                       </div>
-                      <p className="text-xs text-[#64748B]">
+                      <p className="text-xs text-[#475569] max-w-[62ch]">
                         Phòng {formatMoney(bill.baseRent)} • Điện {bill.oldElec}→{bill.newElec} ({formatMoney(bill.elecAmount)}) • Nước {formatMoney(bill.waterAmount)} • Phí cố định {formatMoney(bill.fixedFees)}
                         {bill.note ? ` • ${bill.note}` : ''}
                       </p>
@@ -1984,40 +1974,19 @@ export function LandlordDashboardPage({
             })}
           </nav>
 
-          {/* Sidebar Bottom Profile Footer */}
-          <div className="p-4 border-t border-[#E2E8F0] bg-white space-y-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-full bg-[#0F766E] text-white font-extrabold text-xs flex items-center justify-center shrink-0">
-                {initials || 'CT'}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-extrabold text-[#0F172A] leading-snug">{currentUser.fullName}</p>
-                <p className="text-xs text-[#475569] leading-snug">{activeRegionLabel}</p>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileName(currentUser.fullName);
-                  setProfileZalo(currentUser.zaloPhone || currentUser.phone);
-                  setProfilePin('');
-                  setSettingsOpen(true);
-                }}
-                className="h-9 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-xs font-bold text-[#334155] inline-flex items-center justify-center gap-1 cursor-pointer"
-              >
-                <Settings className="w-3.5 h-3.5 text-[#0F766E]" />
-                <span>Zalo/PIN</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPinLocked(true)}
-                className="h-9 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-xs font-bold text-[#334155] inline-flex items-center justify-center gap-1 cursor-pointer"
-              >
-                <Lock className="w-3 h-3" />
-                <span>Khóa PIN</span>
-              </button>
-            </div>
+          {/* Minimal Sidebar Bottom Bar (flat, zero nested card/buttons) */}
+          <div className="mt-auto px-4 py-3 border-t border-[#F1F5F9] flex items-center justify-between gap-2 text-xs">
+            <span className="font-bold text-[#0F172A] leading-snug">
+              {currentUser.fullName.split(/[–-]/)[0].trim()}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPinLocked(true)}
+              className="inline-flex items-center gap-1 font-bold text-[#0F766E] hover:underline shrink-0 cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>Khóa PIN</span>
+            </button>
           </div>
         </aside>
 
@@ -2175,7 +2144,7 @@ export function LandlordDashboardPage({
                   </span>
                 ) : (
                   <span className="text-xs font-bold text-[#15803D]">
-                    ✓ Trạng thái minh bạch — cập nhật đúng thực tế để giữ huy hiệu Chính chủ duyệt
+                    ✓ Trạng thái minh bạch · cập nhật đúng thực tế để giữ huy hiệu Chính chủ duyệt
                   </span>
                 )}
               </section>
@@ -2382,12 +2351,12 @@ export function LandlordDashboardPage({
       {settingsOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+            <div className="px-5 py-4 bg-white border-b border-[#F1F5F9] flex items-center justify-between">
               <h3 className="text-base font-extrabold text-[#0F172A]">Cài đặt Zalo &amp; Mã PIN nhanh</h3>
               <button
                 type="button"
                 onClick={() => setSettingsOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-200 text-[#64748B] cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-[#475569] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2414,7 +2383,7 @@ export function LandlordDashboardPage({
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#334155] mb-1">Mã PIN nhanh mới (4 chữ số — bỏ trống nếu giữ nguyên)</label>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Mã PIN nhanh mới (4 chữ số, bỏ trống nếu giữ nguyên)</label>
                 <input
                   type="text"
                   maxLength={4}
@@ -2449,12 +2418,12 @@ export function LandlordDashboardPage({
       {leadModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+            <div className="px-5 py-4 bg-white border-b border-[#F1F5F9] flex items-center justify-between">
               <h3 className="text-base font-extrabold text-[#0F172A]">Thêm khách hẹn xem / đặt cọc</h3>
               <button
                 type="button"
                 onClick={() => setLeadModalOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-200 text-[#64748B] cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-[#475569] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2469,7 +2438,7 @@ export function LandlordDashboardPage({
                 >
                   {rooms.map((r) => (
                     <option key={r.roomId} value={r.roomId}>
-                      {r.roomCode} — {r.wardName} ({r.status === 'AVAILABLE' ? 'Còn trống' : 'Đã cọc'})
+                      {r.roomCode} · {r.wardName} ({r.status === 'AVAILABLE' ? 'Còn trống' : 'Đã cọc'})
                     </option>
                   ))}
                 </select>
@@ -2543,12 +2512,12 @@ export function LandlordDashboardPage({
       {tenantModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+            <div className="px-5 py-4 bg-white border-b border-[#F1F5F9] flex items-center justify-between">
               <h3 className="text-base font-extrabold text-[#0F172A]">Ghi nhận khách đang thuê phòng</h3>
               <button
                 type="button"
                 onClick={() => setTenantModalOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-200 text-[#64748B] cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-[#475569] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -2563,7 +2532,7 @@ export function LandlordDashboardPage({
                 >
                   {rooms.map((r) => (
                     <option key={r.roomId} value={r.roomId}>
-                      {r.roomCode} — {formatMoney(r.monthlyPrice)} ({r.wardName})
+                      {r.roomCode} · {formatMoney(r.monthlyPrice)} ({r.wardName})
                     </option>
                   ))}
                 </select>
@@ -2661,10 +2630,10 @@ export function LandlordDashboardPage({
         return (
           <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-lg overflow-hidden">
-              <div className="px-5 py-4 bg-[#F0FDFA] border-b border-[#CCFBF1] flex items-center justify-between">
+              <div className="px-5 py-4 bg-white border-b border-[#F1F5F9] flex items-center justify-between">
                 <div>
                   <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A]">
-                    Chốt tiền trọ {billModalRoom.roomCode} — Tháng {billMonth}
+                    Chốt tiền trọ {billModalRoom.roomCode} · Tháng {billMonth}
                   </h3>
                   <p className="text-xs text-[#0F766E]">
                     Giá phòng: {formatMoney(billModalRoom.monthlyPrice)} • Điện {formatMoney(billModalRoom.electricityPrice)}/kWh
@@ -2673,7 +2642,7 @@ export function LandlordDashboardPage({
                 <button
                   type="button"
                   onClick={() => setBillModalRoom(null)}
-                  className="p-1.5 rounded-lg hover:bg-teal-100 text-[#0F766E] cursor-pointer"
+                  className="p-1.5 rounded-lg hover:bg-slate-100 text-[#475569] cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>

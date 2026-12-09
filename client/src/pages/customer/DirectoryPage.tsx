@@ -340,8 +340,8 @@ export function DirectoryPage({
             </div>
           </div>
 
-          {/* Only Available Switch */}
-          <div className="mt-3.5 p-3 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-between gap-2">
+          {/* Only Available Switch (flat divider block, no nested card) */}
+          <div className="mt-4 py-3.5 border-y border-[#E2E8F0] flex items-center justify-between gap-2">
             <div>
               <div className="text-[13px] font-bold text-[#14532D]">Chỉ hiện phòng còn trống</div>
               <div className="text-xs text-[#15803D]">Ẩn các phòng đã nhận cọc</div>
@@ -350,9 +350,10 @@ export function DirectoryPage({
               type="button"
               role="switch"
               aria-checked={filters.onlyAvailable}
+              aria-label="Chỉ hiện phòng còn trống"
               onClick={() => updateFilters({ onlyAvailable: !filters.onlyAvailable })}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ${
-                filters.onlyAvailable ? 'bg-[#16A34A]' : 'bg-slate-300'
+                filters.onlyAvailable ? 'bg-[#15803D]' : 'bg-slate-300'
               }`}
             >
               <span
@@ -812,6 +813,7 @@ export function DirectoryPage({
             </div>
           ) : (
             <>
+              <h2 className="sr-only">Danh sách phòng phù hợp</h2>
               <div
                 className={
                   viewMode === 'list'

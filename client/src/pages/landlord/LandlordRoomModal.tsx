@@ -306,10 +306,10 @@ export function LandlordRoomModal({
   };
 
   const tabs: { id: FormStep; label: string; icon: typeof MapPin }[] = [
-    { id: 'basic', label: '1. Vị trí & Cơ bản', icon: MapPin },
+    { id: 'basic', label: '1. Cơ bản', icon: MapPin },
     { id: 'pricing', label: '2. Giá & Cọc', icon: Calculator },
     { id: 'media', label: `3. Ảnh (${formState.images?.length ?? 0})`, icon: ImagePlus },
-    { id: 'contact', label: '4. Tiện ích & Zalo', icon: Sparkles },
+    { id: 'contact', label: '4. Tiện ích', icon: Sparkles },
   ];
 
   return (
@@ -318,8 +318,8 @@ export function LandlordRoomModal({
         onSubmit={handleSubmit}
         className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
       >
-        {/* Fixed Modal Header + Step Tabs */}
-        <div className="px-6 sm:px-7 pt-5 pb-4 bg-[#F8FAFC] border-b border-[#E2E8F0] shrink-0">
+        {/* Modal Header + Flat Step Tabs (no nested shaded header card) */}
+        <div className="px-6 sm:px-7 pt-5 pb-4 bg-white border-b border-[#E2E8F0] shrink-0">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-extrabold text-[#0F172A]">
@@ -332,7 +332,7 @@ export function LandlordRoomModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg hover:bg-slate-200/70 text-[#475569] cursor-pointer"
+              className="p-2 rounded-lg hover:bg-slate-100 text-[#475569] cursor-pointer"
               aria-label="Đóng"
             >
               <X className="w-5 h-5" />
@@ -348,14 +348,14 @@ export function LandlordRoomModal({
                   key={t.id}
                   type="button"
                   onClick={() => setStep(t.id)}
-                  className={`h-9 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer border ${
+                  className={`h-9 px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#0F766E] border-[#0F766E] text-white shadow-2xs'
-                      : 'bg-white border-[#E2E8F0] text-[#475569] hover:border-[#0F766E]/40'
+                      ? 'bg-[#0F766E] text-white'
+                      : 'bg-[#F1F5F9] text-[#334155] hover:bg-[#E2E8F0]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{t.label}</span>
+                  <span className="whitespace-nowrap">{t.label}</span>
                 </button>
               );
             })}
@@ -629,7 +629,7 @@ export function LandlordRoomModal({
                         noticeDays: Math.max(15, p.noticeDays || 30),
                       }))
                     }
-                    className="h-8 px-3 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
+                    className="h-9 px-4 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
                   >
                     = 1 tháng ({formatMoney(formState.monthlyPrice)})
                   </button>
@@ -642,14 +642,14 @@ export function LandlordRoomModal({
                         noticeDays: 15,
                       }))
                     }
-                    className="h-8 px-3 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
+                    className="h-9 px-4 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
                   >
                     = 50%
                   </button>
                   <button
                     type="button"
                     onClick={() => setFormState((p) => ({ ...p, depositAmount: 0, noticeDays: 0 }))}
-                    className="h-8 px-3 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
+                    className="h-9 px-4 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#0F766E] font-semibold text-[#334155] cursor-pointer"
                   >
                     Không cọc (0đ)
                   </button>
@@ -851,7 +851,7 @@ export function LandlordRoomModal({
                 </div>
                 {(formState.images?.length ?? 0) === 0 ? (
                   <p className="text-xs text-[#475569] bg-[#F8FAFC] p-3.5 rounded-xl">
-                    Chưa có ảnh riêng nào — bạn có thể tải ảnh từ máy, dán URL hoặc bấm nhanh vào kho ảnh mẫu bên dưới.
+                    Chưa có ảnh riêng nào: bạn có thể tải ảnh từ máy, dán URL hoặc bấm nhanh vào kho ảnh mẫu bên dưới.
                   </p>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[210px] overflow-y-auto pr-1">
@@ -1028,8 +1028,8 @@ export function LandlordRoomModal({
           )}
         </div>
 
-        {/* Fixed Modal Footer (Always visible, never cut off!) */}
-        <div className="px-6 py-4 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between gap-3 shrink-0">
+        {/* Fixed Modal Footer (flat white, non-nested) */}
+        <div className="px-6 sm:px-7 py-4 bg-white border-t border-[#E2E8F0] flex items-center justify-between gap-3 shrink-0">
           <button
             type="button"
             onClick={onClose}

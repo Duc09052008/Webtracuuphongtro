@@ -245,7 +245,7 @@ export function RoomDetailPage({
           <span>
             Tin phòng <strong>{room.roomCode}</strong> đang ở trạng thái{' '}
             <strong>{room.approvalStatus === 'PENDING' ? 'Chờ Admin kiểm duyệt' : 'Từ chối hiển thị'}</strong>{' '}
-            — chưa xuất hiện công khai trong danh sách tìm kiếm.
+            (chưa xuất hiện công khai trong danh sách tìm kiếm).
           </span>
         </div>
       )}

@@ -36,7 +36,7 @@ export function CostEstimatorCard({ room, onEstimateChange }: CostEstimatorCardP
 
   useEffect(() => {
     if ((kwhInput !== '' && parsedKwh < 0) || (waterInput !== '' && parsedWater < 0)) {
-      setWarning('Số điện hoặc nước không được âm — hệ thống tự áp dụng mức tối thiểu hợp lệ.');
+      setWarning('Số điện hoặc nước không được âm, hệ thống tự áp dụng mức tối thiểu hợp lệ.');
     } else {
       setWarning(null);
     }
