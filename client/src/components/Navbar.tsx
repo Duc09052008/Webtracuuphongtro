@@ -191,16 +191,22 @@ export function Navbar({
 
         {/* Auth & Role Action Buttons */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <a
-            href={`https://zalo.me/${(siteConfig?.defaultZaloPhone || '0901002026').replace(/\D/g, '')}`}
-            target="_blank"
-            rel="noreferrer"
-            title="Hotline / Zalo hỗ trợ trực tiếp"
-            className="hidden 2xl:inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-xs font-bold text-[#15803D] hover:bg-[#DCFCE7] transition-colors whitespace-nowrap"
-          >
-            <span className="w-2 h-2 rounded-full bg-[#15803D]" />
-            <span>Hotline / Zalo: {siteConfig?.defaultZaloPhone || '0901002026'}</span>
-          </a>
+          {(() => {
+            const customHotline = siteConfig?.defaultZaloPhone?.trim() ?? '';
+            if (!customHotline || customHotline === '0901002026') return null;
+            return (
+              <a
+                href={`https://zalo.me/${customHotline.replace(/\D/g, '')}`}
+                target="_blank"
+                rel="noreferrer"
+                title="Hotline / Zalo hỗ trợ trực tiếp"
+                className="hidden 2xl:inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-[#F0FDF4] border border-[#BBF7D0] text-xs font-bold text-[#15803D] hover:bg-[#DCFCE7] transition-colors whitespace-nowrap"
+              >
+                <span className="w-2 h-2 rounded-full bg-[#15803D]" />
+                <span>Hotline / Zalo: {customHotline}</span>
+              </a>
+            );
+          })()}
           {!currentUser ? (
             <>
               <button

@@ -815,7 +815,7 @@ export function AdminSystemPage({
                       value={roomSearch}
                       onChange={(e) => setRoomSearch(e.target.value)}
                       placeholder="Tìm mã phòng, chủ trọ, phường..."
-                      className="w-full h-9 pl-9 pr-7 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs sm:text-sm outline-none focus:border-[#0F766E]"
+                      className="w-full h-9 pl-9 pr-7 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs sm:text-sm text-[#0F172A] placeholder:text-[#475569] outline-none focus:border-[#0F766E]"
                     />
                     {roomSearch && (
                       <button
@@ -1253,7 +1253,7 @@ export function AdminSystemPage({
                       value={userSearch}
                       onChange={(e) => setUserSearch(e.target.value)}
                       placeholder="Tìm tên, email hoặc SĐT..."
-                      className="w-full h-9 pl-9 pr-7 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs sm:text-sm outline-none focus:border-[#0F766E]"
+                      className="w-full h-9 pl-9 pr-7 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs sm:text-sm text-[#0F172A] placeholder:text-[#475569] outline-none focus:border-[#0F766E]"
                     />
                     {userSearch && (
                       <button
@@ -1562,7 +1562,7 @@ export function AdminSystemPage({
                   value={reportSearch}
                   onChange={(e) => setReportSearch(e.target.value)}
                   placeholder="Tìm mã phòng, lý do, người báo..."
-                  className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs outline-none focus:border-[#0F766E]"
+                  className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs text-[#0F172A] placeholder:text-[#475569] outline-none focus:border-[#0F766E]"
                 />
               </div>
             </div>
@@ -1956,7 +1956,8 @@ export function AdminSystemPage({
                     type="tel"
                     value={siteDefaultZalo}
                     onChange={(e) => setSiteDefaultZalo(e.target.value)}
-                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-semibold"
+                    placeholder="Nhập SĐT thật để hiện trên menu"
+                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-semibold text-[#0F172A] placeholder:text-[#475569]"
                   />
                 </div>
                 <div className="md:col-span-4">
@@ -2159,7 +2160,7 @@ export function AdminSystemPage({
                     value={logSearch}
                     onChange={(e) => setLogSearch(e.target.value)}
                     placeholder="Lọc nhật ký theo mã phòng, tên..."
-                    className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs outline-none focus:border-[#0F766E]"
+                    className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs text-[#0F172A] placeholder:text-[#475569] outline-none focus:border-[#0F766E]"
                   />
                 </div>
               </div>

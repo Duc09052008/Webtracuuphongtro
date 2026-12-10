@@ -112,7 +112,7 @@ export function LandingPage({
                 </span>
               </div>
 
-              <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-extrabold leading-[1.16] tracking-tight text-white">
+              <h1 className="text-[28px] sm:text-4xl lg:text-[40px] font-extrabold leading-[1.18] tracking-tight text-white text-balance">
                 Tìm phòng trọ xác thực quanh trường &amp; KCN – Kết nối Zalo 1 chạm
               </h1>
 
@@ -275,7 +275,7 @@ export function LandingPage({
                   onChange={(e) => setWizLandmarkId(e.target.value)}
                   className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-sm font-semibold text-[#0F172A] outline-none focus:border-[#0F766E]"
                 >
-                  <option value="">Tất cả trường &amp; KCN ({summary.availableRooms} phòng trống)</option>
+                  <option value="">Tất cả trường &amp; KCN ({summary.availableRooms} trống)</option>
                   {landmarks.map((lm) => (
                     <option key={lm.landmarkId} value={String(lm.landmarkId)}>
                       {lm.shortName} ({lm.availableCount} trống)
@@ -377,7 +377,7 @@ export function LandingPage({
                     </span>
                   </div>
 
-                  <h3 className="mt-3 text-[14px] font-bold text-[#0F172A] group-hover:text-[#0F766E] leading-snug transition-colors">
+                  <h3 className="mt-3 text-[14px] font-bold text-[#0F172A] group-hover:text-[#0F766E] leading-snug transition-colors text-balance">
                     {lm.name}
                   </h3>
                   <p className="mt-1 text-xs text-[#64748B] line-clamp-2">{lm.subtitle}</p>

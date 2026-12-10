@@ -82,7 +82,7 @@ export function AuthPage({ initialMode, onAuthSuccess, onNavigateHome }: AuthPag
               <h1 className="text-xl font-extrabold text-[#0F172A]">
                 {mode === 'login' ? 'Đăng nhập Nexus' : 'Đăng ký tài khoản Nexus'}
               </h1>
-              <p className="text-xs text-[#64748B]">
+              <p className="text-xs text-[#475569]">
                 Cổng tài khoản dành cho Khách tìm trọ, Chủ nhà trọ và Quản trị viên
               </p>
             </div>
@@ -96,7 +96,7 @@ export function AuthPage({ initialMode, onAuthSuccess, onNavigateHome }: AuthPag
                 setError(null);
               }}
               className={`h-10 rounded-lg text-sm font-bold transition-colors cursor-pointer ${
-                mode === 'login' ? 'bg-white text-[#0F766E] shadow-xs' : 'text-[#64748B]'
+                mode === 'login' ? 'bg-white text-[#0F766E] shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
               }`}
             >
               Đăng nhập
@@ -108,7 +108,7 @@ export function AuthPage({ initialMode, onAuthSuccess, onNavigateHome }: AuthPag
                 setError(null);
               }}
               className={`h-10 rounded-lg text-sm font-bold transition-colors cursor-pointer ${
-                mode === 'register' ? 'bg-white text-[#0F766E] shadow-xs' : 'text-[#64748B]'
+                mode === 'register' ? 'bg-white text-[#0F766E] shadow-xs' : 'text-[#334155] hover:text-[#0F172A]'
               }`}
             >
               Đăng ký
@@ -183,7 +183,7 @@ export function AuthPage({ initialMode, onAuthSuccess, onNavigateHome }: AuthPag
                       <User className="w-4 h-4 text-[#0F766E]" />
                       <span>Khách tìm trọ</span>
                     </div>
-                    <p className="mt-0.5 text-xs text-[#64748B]">
+                    <p className="mt-0.5 text-xs text-[#475569]">
                       Lưu tin &amp; theo dõi lịch hẹn
                     </p>
                   </button>
@@ -201,7 +201,7 @@ export function AuthPage({ initialMode, onAuthSuccess, onNavigateHome }: AuthPag
                       <Building2 className="w-4 h-4 text-[#0F766E]" />
                       <span>Chủ nhà trọ</span>
                     </div>
-                    <p className="mt-0.5 text-xs text-[#64748B]">
+                    <p className="mt-0.5 text-xs text-[#475569]">
                       Đăng phòng &amp; cập nhật 1 chạm
                     </p>
                   </button>
@@ -287,7 +287,7 @@ export function AuthPage({ initialMode, onAuthSuccess, onNavigateHome }: AuthPag
               </div>
 
               {regRole === 'LANDLORD' && (
-                <p className="text-xs text-[#64748B] bg-[#F8FAFC] p-2.5 rounded-lg border border-[#E2E8F0]">
+                <p className="text-xs text-[#475569] bg-[#F8FAFC] p-2.5 rounded-lg border border-[#E2E8F0]">
                   Tài khoản Chủ trọ mới sẽ được Quản trị viên xác thực trước khi tin đăng hiển thị công khai.
                 </p>
               )}
@@ -302,7 +302,7 @@ export function AuthPage({ initialMode, onAuthSuccess, onNavigateHome }: AuthPag
             </form>
           )}
 
-          <div className="mt-6 pt-4 border-t border-[#F1F5F9] flex items-center gap-2 text-xs text-[#64748B]">
+          <div className="mt-6 pt-4 border-t border-[#F1F5F9] flex items-center gap-2 text-xs text-[#475569]">
             <ShieldCheck className="w-4 h-4 text-[#0F766E] shrink-0" />
             <span>Mật khẩu được mã hóa an toàn và phân quyền riêng theo từng vai trò.</span>
           </div>

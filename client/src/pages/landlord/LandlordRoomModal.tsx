@@ -136,7 +136,7 @@ export function LandlordRoomModal({
           areaSqm: 20,
           status: 'AVAILABLE',
           description: '',
-          zaloPhone: defaultZaloPhone || '0901002026',
+          zaloPhone: defaultZaloPhone && defaultZaloPhone !== '0901002026' ? defaultZaloPhone : '',
           contactName: defaultContactName || 'Điều phối Nexus (Pilot)',
           amenityIds: amenities.slice(0, 5).map((a) => a.amenityId),
           ownerUserId: ownerOptions?.[0]?.userId,
@@ -1007,7 +1007,7 @@ export function LandlordRoomModal({
                     required
                     value={formState.zaloPhone}
                     onChange={(e) => setFormState({ ...formState, zaloPhone: e.target.value })}
-                    placeholder="0901002026"
+                    placeholder="VD: 09xxxxxxxx"
                     className="w-full h-10 px-3 rounded-xl border border-[#E2E8F0] focus:border-[#0068FF] outline-none text-sm font-semibold"
                   />
                 </div>
