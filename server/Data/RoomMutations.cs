@@ -84,13 +84,17 @@ public static class RoomMutations
         {
             if (req.OwnerUserId.HasValue && req.OwnerUserId.Value > 0)
             {
-                var ownerExists = await db.QuerySingleOrDefaultAsync<int?>(
-                    "SELECT UserId FROM dbo.Users WHERE UserId = @Id", new { Id = req.OwnerUserId.Value });
-                if (!ownerExists.HasValue)
+                var ownerRow = await db.QuerySingleOrDefaultAsync<(int UserId, string Role)?>(
+                    "SELECT UserId, Role FROM dbo.Users WHERE UserId = @Id", new { Id = req.OwnerUserId.Value });
+                if (ownerRow is null)
                 {
                     return Results.BadRequest(new { message = "Tài khoản chủ trọ được gán không tồn tại." });
                 }
-                targetOwnerId = ownerExists.Value;
+                if (ownerRow.Value.Role != "LANDLORD" && ownerRow.Value.Role != "ADMIN")
+                {
+                    return Results.BadRequest(new { message = "Không thể gán quyền sở hữu phòng cho tài khoản Khách thuê." });
+                }
+                targetOwnerId = ownerRow.Value.UserId;
             }
             else
             {
@@ -106,7 +110,16 @@ public static class RoomMutations
         var waterType = req.WaterBillingType?.Trim().ToUpperInvariant() == "PER_PERSON" ? "PER_PERSON" : "PER_CUBIC";
         var approvalStatus = (actorRole == "ADMIN" || ownerInfo.IsVerified) ? "APPROVED" : "PENDING";
 
-        var wardName = await db.QuerySingleOrDefaultAsync<string>("SELECT Name FROM dbo.Wards WHERE WardId = @WardId", new { req.WardId }) ?? "Đồng Nai";
+        var wardName = await db.QuerySingleOrDefaultAsync<string>("SELECT Name FROM dbo.Wards WHERE WardId = @WardId", new { req.WardId });
+        if (wardName is null)
+        {
+            return Results.BadRequest(new { message = "Khu vực / Phường được chọn không tồn tại." });
+        }
+        var landmarkExists = await db.QuerySingleAsync<int>("SELECT COUNT(1) FROM dbo.Landmarks WHERE LandmarkId = @Id", new { Id = req.PrimaryLandmarkId });
+        if (landmarkExists == 0)
+        {
+            return Results.BadRequest(new { message = "Điểm mốc gần nhất được chọn không tồn tại." });
+        }
         var address = string.IsNullOrWhiteSpace(req.Address) ? $"Khu vực {wardName}, Đồng Nai" : req.Address.Trim();
 
         var newId = await db.QuerySingleAsync<int>("""
@@ -159,7 +172,16 @@ public static class RoomMutations
         var wcImg = newId % 2 == 0 ? "/images/rooms/room-common-wc.png" : "/images/rooms/room-common-wc-2.jpg";
 
         var customImgs = (req.Images ?? new List<RoomImageInputDto>())
-            .Where(i => !string.IsNullOrWhiteSpace(i.ImageUrl))
+            .Where(i =>
+            {
+                var u = (i.ImageUrl ?? string.Empty).Trim();
+                if (string.IsNullOrWhiteSpace(u) || u.Length > 2_000_000) return false;
+                return u.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                    || u.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                    || u.StartsWith('/')
+                    || u.StartsWith("./")
+                    || u.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase);
+            })
             .Take(12)
             .ToList();
 
@@ -264,14 +286,27 @@ public static class RoomMutations
 
         var newStatus = req.Status?.Trim().ToUpperInvariant() == "BOOKED" ? "BOOKED" : "AVAILABLE";
         var waterType = req.WaterBillingType?.Trim().ToUpperInvariant() == "PER_PERSON" ? "PER_PERSON" : "PER_CUBIC";
-        var wardName = await db.QuerySingleOrDefaultAsync<string>("SELECT Name FROM dbo.Wards WHERE WardId = @WardId", new { req.WardId }) ?? "Đồng Nai";
+        var wardName = await db.QuerySingleOrDefaultAsync<string>("SELECT Name FROM dbo.Wards WHERE WardId = @WardId", new { req.WardId });
+        if (wardName is null)
+        {
+            return Results.BadRequest(new { message = "Khu vực / Phường được chọn không tồn tại." });
+        }
+        var landmarkExists = await db.QuerySingleAsync<int>("SELECT COUNT(1) FROM dbo.Landmarks WHERE LandmarkId = @Id", new { Id = req.PrimaryLandmarkId });
+        if (landmarkExists == 0)
+        {
+            return Results.BadRequest(new { message = "Điểm mốc gần nhất được chọn không tồn tại." });
+        }
 
         var targetOwnerId = existing.Value.OwnerUserId;
         if (actorRole == "ADMIN" && req.OwnerUserId.HasValue && req.OwnerUserId.Value > 0)
         {
-            var ownerExists = await db.QuerySingleOrDefaultAsync<int?>(
-                "SELECT UserId FROM dbo.Users WHERE UserId = @Id", new { Id = req.OwnerUserId.Value });
-            if (ownerExists.HasValue) targetOwnerId = ownerExists.Value;
+            var ownerRow = await db.QuerySingleOrDefaultAsync<(int UserId, string Role)?>(
+                "SELECT UserId, Role FROM dbo.Users WHERE UserId = @Id", new { Id = req.OwnerUserId.Value });
+            if (ownerRow is null || (ownerRow.Value.Role != "LANDLORD" && ownerRow.Value.Role != "ADMIN"))
+            {
+                return Results.BadRequest(new { message = "Chủ sở hữu phòng phải là tài khoản Chủ trọ hoặc Quản trị viên." });
+            }
+            targetOwnerId = ownerRow.Value.UserId;
         }
 
         // If a REJECTED room is edited by Landlord, require Admin re-approval
@@ -342,7 +377,16 @@ public static class RoomMutations
         if (req.Images is not null)
         {
             var customImgs = req.Images
-                .Where(i => !string.IsNullOrWhiteSpace(i.ImageUrl))
+                .Where(i =>
+                {
+                    var u = (i.ImageUrl ?? string.Empty).Trim();
+                    if (string.IsNullOrWhiteSpace(u) || u.Length > 2_000_000) return false;
+                    return u.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                        || u.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                        || u.StartsWith('/')
+                        || u.StartsWith("./")
+                        || u.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase);
+                })
                 .Take(12)
                 .ToList();
             if (customImgs.Count > 0)

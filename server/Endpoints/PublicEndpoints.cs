@@ -141,7 +141,9 @@ public static class PublicEndpoints
                         OR r.Title LIKE @SearchTerm
                         OR r.Address LIKE @SearchTerm
                         OR w.Name LIKE @SearchTerm
+                        OR w.District LIKE @SearchTerm
                         OR l.Name LIKE @SearchTerm
+                        OR l.ShortName LIKE @SearchTerm
                     )
                     """);
                 p.Add("SearchTerm", $"%{term}%");
@@ -414,6 +416,17 @@ public static class PublicEndpoints
                 return Results.Json(new { message = "Chủ trọ không thể tự gửi báo cáo vi phạm cho phòng của chính mình." }, statusCode: 403);
             }
 
+            if (tokenUser is not null)
+            {
+                var dupOpen = await db.QuerySingleAsync<int>(
+                    "SELECT COUNT(1) FROM dbo.RoomReports WHERE RoomId = @RoomId AND ReporterUserId = @UserId AND ReportStatus = N'OPEN'",
+                    new { RoomId = roomId, UserId = tokenUser.UserId });
+                if (dupOpen > 0)
+                {
+                    return Results.Conflict(new { message = "Bạn đã gửi báo cáo cho phòng này và đang chờ Quản trị viên xác minh." });
+                }
+            }
+
             await db.ExecuteAsync("""
                 INSERT INTO dbo.RoomReports (RoomId, ReporterUserId, Reason, Details)
                 VALUES (@RoomId, @ReporterUserId, @Reason, @Details)
@@ -474,6 +487,17 @@ public static class PublicEndpoints
                 return Results.Json(new { message = "Chủ trọ hoặc Quản trị viên không thể tự xác nhận độ chính xác cho tin đăng!" }, statusCode: 403);
             }
 
+            if (tokenUser is not null)
+            {
+                var alreadyVerified = await db.QuerySingleAsync<int>(
+                    "SELECT COUNT(1) FROM dbo.RoomVerifications WHERE RoomId = @RoomId AND VerifierUserId = @UserId",
+                    new { RoomId = roomId, UserId = tokenUser.UserId });
+                if (alreadyVerified > 0)
+                {
+                    return Results.Conflict(new { message = "Bạn đã xác nhận độ chính xác cho phòng này rồi." });
+                }
+            }
+
             await db.ExecuteAsync("""
                 INSERT INTO dbo.RoomVerifications (RoomId, VerifierUserId, IsAccurate, Note)
                 VALUES (@RoomId, @VerifierUserId, @IsAccurate, @Note)
@@ -487,13 +511,6 @@ public static class PublicEndpoints
                         ? "Người xem xác nhận giá phòng & điện nước đúng tin đăng"
                         : req.Note.Trim()
                 });
-
-            if (req.IsAccurate && room.Value.Status == "AVAILABLE")
-            {
-                await db.ExecuteAsync(
-                    "UPDATE dbo.Rooms SET UpdatedAt = SYSDATETIME() WHERE RoomId = @RoomId",
-                    new { RoomId = roomId });
-            }
 
             var updated = await db.QuerySingleAsync<RoomDto>(
                 RoomQueries.RoomSelectBase + " WHERE r.RoomId = @RoomId",

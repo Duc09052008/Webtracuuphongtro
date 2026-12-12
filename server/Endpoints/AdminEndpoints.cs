@@ -193,7 +193,7 @@ public static class AdminEndpoints
                 return Results.BadRequest(new { message = "Không thể tự khóa tài khoản Admin đang đăng nhập." });
             }
 
-            await db.ExecuteAsync("""
+            var rows = await db.ExecuteAsync("""
                 UPDATE dbo.Users
                 SET IsActive = COALESCE(@IsActive, IsActive),
                     IsVerified = COALESCE(@IsVerified, IsVerified)
@@ -201,6 +201,7 @@ public static class AdminEndpoints
                 """,
                 new { req.IsActive, req.IsVerified, UserId = userId });
 
+            if (rows == 0) return Results.NotFound(new { message = "Không tìm thấy tài khoản." });
             return Results.Ok(new { updated = true });
         });
 
@@ -444,9 +445,9 @@ public static class AdminEndpoints
             var (err, admin) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
-            var reportInfo = await db.QuerySingleOrDefaultAsync<(int ReportId, int RoomId, int OwnerUserId, string ReportStatus, string RoomCode)?>(
+            var reportInfo = await db.QuerySingleOrDefaultAsync<(int ReportId, int RoomId, int OwnerUserId, string ReportStatus, string? ResolutionType, string RoomCode)?>(
                 """
-                SELECT rep.ReportId, rep.RoomId, r.OwnerUserId, rep.ReportStatus, r.RoomCode
+                SELECT rep.ReportId, rep.RoomId, r.OwnerUserId, rep.ReportStatus, rep.ResolutionType, r.RoomCode
                 FROM dbo.RoomReports rep
                 INNER JOIN dbo.Rooms r ON r.RoomId = rep.RoomId
                 WHERE rep.ReportId = @ReportId
@@ -464,7 +465,7 @@ public static class AdminEndpoints
                 "UPDATE dbo.RoomReports SET ReportStatus = @Status, ResolutionType = @ResolutionType WHERE ReportId = @ReportId",
                 new { Status = next, ResolutionType = resolutionType, ReportId = reportId });
 
-            if (next == "RESOLVED" && req.ConfirmViolation == true && reportInfo.Value.ReportStatus != "RESOLVED")
+            if (next == "RESOLVED" && req.ConfirmViolation == true && reportInfo.Value.ReportStatus != "RESOLVED" && reportInfo.Value.ResolutionType != "VIOLATION_PENALIZED")
             {
                 await db.ExecuteAsync(
                     "UPDATE dbo.Users SET PenaltyCount = PenaltyCount + 1 WHERE UserId = @OwnerId",
@@ -587,12 +588,18 @@ public static class AdminEndpoints
             var subtitle = string.IsNullOrWhiteSpace(req.Subtitle) ? "Khu vực mở rộng mới" : req.Subtitle.Trim();
             if (string.IsNullOrWhiteSpace(name)) return Results.BadRequest(new { message = "Vui lòng nhập tên điểm mốc." });
 
+            var wardExists = await db.QuerySingleAsync<int>("SELECT COUNT(1) FROM dbo.Wards WHERE WardId = @WardId", new { req.WardId });
+            if (wardExists == 0) return Results.BadRequest(new { message = "Khu vực / Phường được chọn không tồn tại." });
+
             var cat = (req.Category ?? "AREA").Trim().ToUpperInvariant();
             if (cat != "UNIVERSITY" && cat != "INDUSTRIAL_ZONE" && cat != "AREA") cat = "AREA";
             var icon = string.IsNullOrWhiteSpace(req.IconName) ? (cat == "UNIVERSITY" ? "GraduationCap" : cat == "INDUSTRIAL_ZONE" ? "Factory" : "MapPin") : req.IconName.Trim();
 
-            var rawSlug = new string(shortName.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
-            var slug = $"{(string.IsNullOrWhiteSpace(rawSlug) ? "landmark" : rawSlug)}-{DateTimeOffset.UtcNow.ToUnixTimeSeconds() % 10000}";
+            var rawSlug = new string(shortName.ToLowerInvariant().Select(c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ? c : '-').ToArray()).Trim('-');
+            while (rawSlug.Contains("--")) rawSlug = rawSlug.Replace("--", "-");
+            if (string.IsNullOrWhiteSpace(rawSlug)) rawSlug = "landmark";
+            if (rawSlug.Length > 70) rawSlug = rawSlug[..70].TrimEnd('-');
+            var slug = $"{rawSlug}-{Guid.NewGuid().ToString("N")[..6]}";
             var nextOrder = await db.QuerySingleAsync<int>("SELECT ISNULL(MAX(SortOrder), 0) + 1 FROM dbo.Landmarks");
 
             var newId = await db.QuerySingleAsync<int>("""
@@ -619,6 +626,9 @@ public static class AdminEndpoints
             var shortName = string.IsNullOrWhiteSpace(req.ShortName) ? name : req.ShortName.Trim();
             var subtitle = string.IsNullOrWhiteSpace(req.Subtitle) ? "Khu vực mở rộng" : req.Subtitle.Trim();
             if (string.IsNullOrWhiteSpace(name)) return Results.BadRequest(new { message = "Vui lòng nhập tên điểm mốc." });
+
+            var wardExists = await db.QuerySingleAsync<int>("SELECT COUNT(1) FROM dbo.Wards WHERE WardId = @WardId", new { req.WardId });
+            if (wardExists == 0) return Results.BadRequest(new { message = "Khu vực / Phường được chọn không tồn tại." });
 
             var cat = (req.Category ?? "AREA").Trim().ToUpperInvariant();
             if (cat != "UNIVERSITY" && cat != "INDUSTRIAL_ZONE" && cat != "AREA") cat = "AREA";

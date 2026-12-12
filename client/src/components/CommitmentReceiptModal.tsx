@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
+import { logZaloInquiry } from '../api';
 import type { Room } from '../types';
 import { buildZaloDeepLink, formatMoney } from '../utils/format';
 import { ZaloBadgeIcon } from './Icons';
@@ -19,6 +20,7 @@ interface CommitmentReceiptModalProps {
   room: Room;
   estimatedTotal: number;
   zaloPhone: string;
+  canLogInquiry?: boolean;
   onClose: () => void;
   onOpenReport: () => void;
 }
@@ -35,11 +37,13 @@ export function CommitmentReceiptModal({
   room,
   estimatedTotal,
   zaloPhone,
+  canLogInquiry = true,
   onClose,
   onOpenReport,
 }: CommitmentReceiptModalProps) {
   const [checkedSteps, setCheckedSteps] = useState<number[]>([0, 1]);
   const [copied, setCopied] = useState(false);
+  const [loggedSnapshot, setLoggedSnapshot] = useState(false);
 
   const nowStr = new Date().toLocaleString('vi-VN', {
     hour: '2-digit',
@@ -76,13 +80,20 @@ export function CommitmentReceiptModal({
     );
   };
 
-  const handleCopy = async () => {
+  const handleCopy = async (channel: 'COMMITMENT_ZALO' | 'COMMITMENT_COPY' = 'COMMITMENT_COPY') => {
     try {
       await navigator.clipboard.writeText(receiptText);
     } catch {
       // ignore clipboard restriction
     }
     setCopied(true);
+    if (canLogInquiry && !loggedSnapshot) {
+      setLoggedSnapshot(true);
+      logZaloInquiry(room.roomId, estimatedTotal, channel, {
+        appointmentNote: `Xuất Phiếu chốt giá ${receiptId} (Giá thuê ${formatMoney(room.monthlyPrice)} • Dự toán ~${formatMoney(estimatedTotal)}/th)`,
+        leadStatus: 'NEW',
+      }).catch(() => {});
+    }
     setTimeout(() => setCopied(false), 2500);
   };
 
@@ -218,7 +229,7 @@ export function CommitmentReceiptModal({
               href={zaloWithReceiptUrl}
               target="_blank"
               rel="noreferrer"
-              onClick={handleCopy}
+              onClick={() => void handleCopy('COMMITMENT_ZALO')}
               className="w-full py-2.5 px-4 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white font-bold text-sm inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
             >
               <ZaloBadgeIcon className="w-4 h-4" />
@@ -229,7 +240,7 @@ export function CommitmentReceiptModal({
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={handleCopy}
+                onClick={() => void handleCopy('COMMITMENT_COPY')}
                 className="py-2 px-3 rounded-xl border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs font-bold text-[#334155] inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 {copied ? <Check className="w-3.5 h-3.5 text-[#15803D]" /> : <Copy className="w-3.5 h-3.5" />}

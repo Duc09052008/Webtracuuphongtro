@@ -1012,6 +1012,7 @@ export function RoomDetailPage({
           room={room}
           estimatedTotal={estimatedTotal}
           zaloPhone={effectiveZaloPhone}
+          canLogInquiry={canReportOrVerify}
           onClose={() => setReceiptOpen(false)}
           onOpenReport={() => setReportOpen(true)}
         />

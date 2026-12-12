@@ -93,6 +93,7 @@ interface StoredInquiry {
 interface StoredVisitorLog {
   visitId: number;
   sessionId: string;
+  deviceId?: string | null;
   pageName: string;
   pagePath: string;
   roomCode?: string | null;
@@ -100,11 +101,8 @@ interface StoredVisitorLog {
   osName: string;
   browserName: string;
   screenResolution?: string | null;
-  clientIp?: string | null;
   referrer?: string | null;
   visitedAt: string;
-  userName?: string | null;
-  userRole?: string | null;
 }
 
 interface StaticDbState {
@@ -125,11 +123,11 @@ interface StaticDbState {
     string,
     {
       sessionId: string;
+      deviceId?: string | null;
       deviceType: string;
       osName: string;
       browserName: string;
       screenResolution?: string | null;
-      clientIp?: string | null;
       currentPage: string;
       currentPath: string;
       currentRoomCode?: string | null;
@@ -138,8 +136,6 @@ interface StaticDbState {
       pageViews: number;
       firstSeenAt: string;
       lastSeenAt: string;
-      userName?: string | null;
-      userRole?: string | null;
     }
   >;
   siteConfig: SiteConfig;
@@ -588,10 +584,18 @@ export const staticApi = {
     role: 'CUSTOMER' | 'LANDLORD'; zaloPhone?: string; quickPin?: string;
   }): AuthResponse {
     const db = loadDb();
+    const fullName = payload.fullName.trim();
     const email = payload.email.trim().toLowerCase();
     const phone = payload.phone.trim();
+    if (!fullName || !email || payload.password.length < 6) {
+      throw new Error('Vui lòng nhập đầy đủ họ tên, email và mật khẩu từ 6 ký tự.');
+    }
     if (!isValidVnPhone(phone)) {
       throw new Error('Số điện thoại phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
+    }
+    const zalo = payload.zaloPhone?.trim() || phone;
+    if (!isValidVnPhone(zalo)) {
+      throw new Error('Số Zalo phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
     }
     if (db.users.some((u) => u.email.toLowerCase() === email || u.phone === phone)) {
       throw new Error('Email hoặc số điện thoại này đã được đăng ký.');
@@ -600,12 +604,12 @@ export const staticApi = {
     const role: UserRole = payload.role === 'LANDLORD' ? 'LANDLORD' : 'CUSTOMER';
     const created: StoredUser = {
       userId: nextId,
-      fullName: payload.fullName.trim(),
+      fullName,
       email,
       phone,
       password: payload.password,
       role,
-      zaloPhone: payload.zaloPhone || phone,
+      zaloPhone: zalo,
       quickPin: role === 'LANDLORD' ? (payload.quickPin || '2026') : null,
       isVerified: role === 'CUSTOMER',
       isActive: true,
@@ -628,8 +632,8 @@ export const staticApi = {
   verifyPin(token: string | null, pin: string): { valid: boolean; message: string } {
     const db = loadDb();
     const user = currentStaticUser(db, token);
-    if (!user || user.role !== 'LANDLORD') {
-      throw new Error('Chức năng này chỉ dành cho tài khoản Chủ trọ.');
+    if (!user || (user.role !== 'LANDLORD' && user.role !== 'ADMIN')) {
+      throw new Error('Chức năng này chỉ dành cho tài khoản Chủ trọ hoặc Quản trị viên.');
     }
     if ((user.quickPin ?? '2026') !== pin.trim()) {
       throw new Error('Mã PIN không chính xác.');
@@ -854,6 +858,9 @@ export const staticApi = {
   },
 
   reportRoom(roomId: number, reason: string, details: string | undefined, token: string | null) {
+    if (!reason.trim()) {
+      throw new Error('Vui lòng chọn lý do báo cáo.');
+    }
     const db = loadDb();
     const user = currentStaticUser(db, token);
     const room = db.rooms.find((r) => r.roomId === roomId);
@@ -862,6 +869,9 @@ export const staticApi = {
     }
     if (user && user.userId === room.ownerUserId) {
       throw new Error('Chủ trọ không thể tự gửi báo cáo vi phạm cho phòng của chính mình.');
+    }
+    if (user && db.reports.some((rep) => rep.roomId === roomId && rep.reporterUserId === user.userId && rep.reportStatus === 'OPEN')) {
+      throw new Error('Bạn đã gửi báo cáo cho phòng này và đang chờ Quản trị viên xác minh.');
     }
     const nextId = Math.max(0, ...db.reports.map((r) => r.reportId)) + 1;
     const owner = db.users.find((u) => u.userId === room?.ownerUserId);
@@ -913,6 +923,9 @@ export const staticApi = {
       throw new Error('Chủ trọ hoặc Quản trị viên không thể tự xác nhận độ chính xác cho tin đăng!');
     }
     if (!db.verifications) db.verifications = [];
+    if (user && db.verifications.some((v) => v.roomId === roomId && v.verifierUserId === user.userId)) {
+      throw new Error('Bạn đã xác nhận độ chính xác cho phòng này rồi.');
+    }
     const nextId = Math.max(0, ...db.verifications.map((v) => v.verificationId)) + 1;
     db.verifications.push({
       verificationId: nextId,
@@ -922,9 +935,6 @@ export const staticApi = {
       note: note?.trim() || 'Người xem xác nhận giá phòng & điện nước đúng tin đăng',
       createdAt: new Date().toISOString(),
     });
-    if (room.status === 'AVAILABLE') {
-      room.updatedAt = new Date().toISOString();
-    }
     saveDb(db);
     const decorated = decorateRooms(db, [room], user?.userId)[0];
     return {
@@ -1955,9 +1965,17 @@ export const staticApi = {
     if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
     const target = db.wards.find((w) => w.wardId === wardId);
     if (!target) throw new Error('Không tìm thấy khu vực.');
-    target.name = payload.name.trim();
+    const nextName = payload.name.trim();
+    if (!nextName) throw new Error('Tên khu vực không được để trống.');
+    if (db.wards.some((w) => w.wardId !== wardId && w.name.toLowerCase() === nextName.toLowerCase())) {
+      throw new Error(`Khu vực '${nextName}' đã tồn tại.`);
+    }
+    target.name = nextName;
     target.district = payload.district.trim();
     target.isFilterFeatured = payload.isFilterFeatured;
+    db.landmarks.forEach((lm) => {
+      if (lm.wardId === wardId) lm.wardName = nextName;
+    });
     saveDb(db);
     return { updated: true };
   },
@@ -2049,6 +2067,7 @@ export const staticApi = {
   recordVisit(
     payload: {
       sessionId: string;
+      deviceId?: string | null;
       pageName: string;
       pagePath: string;
       roomCode?: string | null;
@@ -2056,10 +2075,12 @@ export const staticApi = {
       screenHeight?: number;
       referrer?: string | null;
     },
-    token: string | null
+    _token: string | null
   ) {
+    if (payload.pageName === 'admin' || payload.pagePath.startsWith('/admin')) {
+      return { recorded: false };
+    }
     const db = loadDb();
-    const user = currentStaticUser(db, token);
     if (!db.visitorLogs) db.visitorLogs = [];
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent.toLowerCase() : '';
     const deviceType = /ipad|tablet/.test(ua)
@@ -2090,10 +2111,12 @@ export const staticApi = {
       ? 'Safari'
       : 'Khác';
 
+    const deviceKey = payload.deviceId?.trim() || payload.sessionId;
     const nextId = Math.max(0, ...db.visitorLogs.map((v) => v.visitId)) + 1;
     db.visitorLogs.unshift({
       visitId: nextId,
       sessionId: payload.sessionId,
+      deviceId: deviceKey,
       pageName: payload.pageName,
       pagePath: payload.pagePath,
       roomCode: payload.roomCode ?? null,
@@ -2104,20 +2127,18 @@ export const staticApi = {
         payload.screenWidth && payload.screenHeight
           ? `${payload.screenWidth}x${payload.screenHeight}`
           : null,
-      clientIp: 'Static Demo (Browser)',
       referrer: payload.referrer ?? null,
       visitedAt: new Date().toISOString(),
-      userName: user?.fullName ?? null,
-      userRole: user?.role ?? null,
     });
-    if (db.visitorLogs.length > 250) {
-      db.visitorLogs = db.visitorLogs.slice(0, 250);
+    if (db.visitorLogs.length > 500) {
+      db.visitorLogs = db.visitorLogs.slice(0, 500);
     }
     if (!db.visitorSessions) db.visitorSessions = {};
     const existingSess = db.visitorSessions[payload.sessionId];
     const nowIso = new Date().toISOString();
     db.visitorSessions[payload.sessionId] = {
       sessionId: payload.sessionId,
+      deviceId: deviceKey,
       deviceType,
       osName,
       browserName,
@@ -2125,7 +2146,6 @@ export const staticApi = {
         payload.screenWidth && payload.screenHeight
           ? `${payload.screenWidth}x${payload.screenHeight}`
           : existingSess?.screenResolution ?? null,
-      clientIp: 'Static Demo (Browser)',
       currentPage: payload.pageName,
       currentPath: payload.pagePath,
       currentRoomCode: payload.roomCode ?? null,
@@ -2134,8 +2154,6 @@ export const staticApi = {
       pageViews: (existingSess?.pageViews ?? 0) + 1,
       firstSeenAt: existingSess?.firstSeenAt ?? nowIso,
       lastSeenAt: nowIso,
-      userName: user?.fullName ?? existingSess?.userName ?? null,
-      userRole: user?.role ?? existingSess?.userRole ?? null,
     };
     saveDb(db);
     return { recorded: true, deviceType, osName, browserName };
@@ -2144,6 +2162,7 @@ export const staticApi = {
   recordHeartbeat(
     payload: {
       sessionId: string;
+      deviceId?: string | null;
       pageName: string;
       pagePath: string;
       roomCode?: string | null;
@@ -2152,10 +2171,12 @@ export const staticApi = {
       isVisible: boolean;
       isClosing: boolean;
     },
-    token: string | null
+    _token: string | null
   ) {
+    if (payload.pageName === 'admin' || payload.pagePath.startsWith('/admin')) {
+      return { alive: false };
+    }
     const db = loadDb();
-    const user = currentStaticUser(db, token);
     if (!db.visitorSessions) db.visitorSessions = {};
     const existingSess = db.visitorSessions[payload.sessionId];
     const nowIso = new Date().toISOString();
@@ -2187,8 +2208,10 @@ export const staticApi = {
       : /safari\//.test(ua)
       ? 'Safari'
       : 'Khác';
+    const deviceKey = payload.deviceId?.trim() || existingSess?.deviceId || payload.sessionId;
     db.visitorSessions[payload.sessionId] = {
       sessionId: payload.sessionId,
+      deviceId: deviceKey,
       deviceType: existingSess?.deviceType ?? deviceType,
       osName: existingSess?.osName ?? osName,
       browserName: existingSess?.browserName ?? browserName,
@@ -2196,7 +2219,6 @@ export const staticApi = {
         payload.screenWidth && payload.screenHeight
           ? `${payload.screenWidth}x${payload.screenHeight}`
           : existingSess?.screenResolution ?? null,
-      clientIp: 'Static Demo (Browser)',
       currentPage: payload.pageName,
       currentPath: payload.pagePath,
       currentRoomCode: payload.roomCode ?? null,
@@ -2205,8 +2227,6 @@ export const staticApi = {
       pageViews: existingSess?.pageViews ?? 1,
       firstSeenAt: existingSess?.firstSeenAt ?? nowIso,
       lastSeenAt: nowIso,
-      userName: user?.fullName ?? existingSess?.userName ?? null,
-      userRole: user?.role ?? existingSess?.userRole ?? null,
     };
     saveDb(db);
     return { alive: !payload.isClosing };
@@ -2216,9 +2236,9 @@ export const staticApi = {
     const db = loadDb();
     const user = currentStaticUser(db, token);
     if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
-    const logs = db.visitorLogs ?? [];
+    const logs = (db.visitorLogs ?? []).filter((l) => l.pageName !== 'admin' && l.deviceType !== 'Bot');
     const now = Date.now();
-    const twoMinAgo = now - 120_000;
+    const ninetySecAgo = now - 90_000;
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
     const rangeHours = range === '30d' ? 24 * 30 : range === '7d' ? 24 * 7 : 24;
@@ -2226,12 +2246,29 @@ export const staticApi = {
 
     const allSessions = Object.values(db.visitorSessions ?? {});
     const liveSessions = allSessions
-      .filter((s) => !s.isClosed && new Date(s.lastSeenAt).getTime() >= twoMinAgo)
+      .filter(
+        (s) =>
+          !s.isClosed &&
+          s.currentPage !== 'admin' &&
+          s.deviceType !== 'Bot' &&
+          new Date(s.lastSeenAt).getTime() >= ninetySecAgo
+      )
       .sort((a, b) => new Date(b.lastSeenAt).getTime() - new Date(a.lastSeenAt).getTime());
+
+    const liveDeviceState = new Map<string, { visible: boolean; deviceType: string }>();
+    liveSessions.forEach((s) => {
+      const devKey = s.deviceId?.trim() || s.sessionId;
+      const prev = liveDeviceState.get(devKey);
+      liveDeviceState.set(devKey, {
+        visible: Boolean(prev?.visible || s.isTabVisible),
+        deviceType: prev?.deviceType ?? s.deviceType,
+      });
+    });
+
     const todayLogs = logs.filter((l) => new Date(l.visitedAt).getTime() >= todayStart.getTime());
     const rangeLogs = logs.filter((l) => new Date(l.visitedAt).getTime() >= rangeStart);
 
-    const uniq = (arr: StoredVisitorLog[]) => new Set(arr.map((i) => i.sessionId)).size;
+    const uniq = (arr: StoredVisitorLog[]) => new Set(arr.map((i) => i.deviceId?.trim() || i.sessionId)).size;
     const groupBy = (arr: StoredVisitorLog[], keyFn: (l: StoredVisitorLog) => string) => {
       const map = new Map<string, StoredVisitorLog[]>();
       arr.forEach((item) => {
@@ -2242,12 +2279,12 @@ export const staticApi = {
       });
       return Array.from(map.entries())
         .map(([name, list]) => ({ name, visits: list.length, uniqueSessions: uniq(list) }))
-        .sort((a, b) => b.visits - a.visits);
+        .sort((a, b) => b.uniqueSessions - a.uniqueSessions || b.visits - a.visits);
     };
 
     const onlineMap = new Map<string, number>();
-    liveSessions.forEach((s) => {
-      onlineMap.set(s.deviceType, (onlineMap.get(s.deviceType) ?? 0) + 1);
+    liveDeviceState.forEach(({ deviceType }) => {
+      onlineMap.set(deviceType, (onlineMap.get(deviceType) ?? 0) + 1);
     });
 
     const pageMap = new Map<string, StoredVisitorLog[]>();
@@ -2266,13 +2303,25 @@ export const staticApi = {
       .slice(0, 8);
 
     const last24Logs = logs.filter((l) => new Date(l.visitedAt).getTime() >= now - 24 * 3600_000);
-    const hourBuckets = new Map<string, StoredVisitorLog[]>();
+    const hourBuckets = new Map<string, { sortKey: number; hourLabel: string; list: StoredVisitorLog[] }>();
     last24Logs.forEach((l) => {
       const d = new Date(l.visitedAt);
+      const bucketKey = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`;
       const label = `${String(d.getHours()).padStart(2, '0')}:00`;
-      const list = hourBuckets.get(label) ?? [];
-      list.push(l);
-      hourBuckets.set(label, list);
+      const sortKey = new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()).getTime();
+      const existing = hourBuckets.get(bucketKey);
+      if (existing) {
+        existing.list.push(l);
+      } else {
+        hourBuckets.set(bucketKey, { sortKey, hourLabel: label, list: [l] });
+      }
+    });
+
+    let activeViewingNow = 0;
+    let idleHangingNow = 0;
+    liveDeviceState.forEach(({ visible }) => {
+      if (visible) activeViewingNow++;
+      else idleHangingNow++;
     });
 
     return {
@@ -2280,9 +2329,9 @@ export const staticApi = {
       generatedAt: new Date().toISOString(),
       summary: {
         onlineNow: liveSessions.length,
-        onlineDevices: liveSessions.length,
-        activeViewingNow: liveSessions.filter((s) => s.isTabVisible).length,
-        idleHangingNow: liveSessions.filter((s) => !s.isTabVisible).length,
+        onlineDevices: liveDeviceState.size,
+        activeViewingNow,
+        idleHangingNow,
         todayVisits: todayLogs.length,
         todayUniqueSessions: uniq(todayLogs),
         rangeVisits: rangeLogs.length,
@@ -2296,11 +2345,13 @@ export const staticApi = {
       byOs: groupBy(rangeLogs, (l) => l.osName),
       byBrowser: groupBy(rangeLogs, (l) => l.browserName),
       topPages,
-      hourlyTrend: Array.from(hourBuckets.entries()).map(([hourLabel, list]) => ({
-        hourLabel,
-        visits: list.length,
-        uniqueSessions: uniq(list),
-      })),
+      hourlyTrend: Array.from(hourBuckets.values())
+        .sort((a, b) => a.sortKey - b.sortKey)
+        .map(({ hourLabel, list }) => ({
+          hourLabel,
+          visits: list.length,
+          uniqueSessions: uniq(list),
+        })),
     };
   },
 };

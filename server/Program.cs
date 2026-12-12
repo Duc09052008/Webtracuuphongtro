@@ -38,6 +38,7 @@ app.MapCustomerEndpoints();
 app.MapLandlordEndpoints();
 app.MapAdminEndpoints();
 
+app.Map("/api/{**rest}", () => Results.NotFound(new { message = "API endpoint không tồn tại." }));
 app.MapFallbackToFile("index.html");
 
 app.Run();

@@ -308,7 +308,7 @@ export function LandlordDashboardPage({
       'Diện tích (m2)',
       'Giá thuê cơ sở (VNĐ)',
       'Giá điện (đ/kWh)',
-      'Giá nước (đ/m3)',
+      'Giá nước',
       'Trạng thái',
       'Kiểm duyệt',
       'Lượt hỏi Zalo',
@@ -324,7 +324,7 @@ export function LandlordDashboardPage({
       r.areaSqm,
       r.monthlyPrice,
       r.electricityPrice,
-      r.waterPrice,
+      `${r.waterPrice} (${r.waterBillingType === 'PER_PERSON' ? 'đ/người' : 'đ/m3'})`,
       r.status === 'AVAILABLE' ? 'Còn trống' : 'Đã nhận cọc',
       r.approvalStatus === 'APPROVED' ? 'Đã duyệt' : r.approvalStatus === 'PENDING' ? 'Chờ duyệt' : 'Từ chối',
       r.inquiryCount,
@@ -1152,6 +1152,38 @@ export function LandlordDashboardPage({
                         <span>Xem như khách</span>
                       </button>
                     </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F1F5F9] text-xs">
+                      <span className="font-semibold text-[#475569]">
+                        {room.inquiryCount} lượt hỏi Zalo • Cập nhật {formatRelativeTime(room.updatedAt)}
+                      </span>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleRefreshVerifiedTime(room)}
+                          className="font-bold text-[#15803D] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span>Làm mới</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDuplicateRoom(room)}
+                          className="font-bold text-[#0F766E] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <CopyPlus className="w-3.5 h-3.5" />
+                          <span>Nhân bản</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteRoom(room)}
+                          className="font-bold text-[#DC2626] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Xóa</span>
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 );
               })}
@@ -1524,7 +1556,11 @@ export function LandlordDashboardPage({
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <Droplets className="w-3.5 h-3.5 text-sky-600" />
-                          Nước cũ: <strong>{t.lastWaterIndex}</strong> m³
+                          {room?.waterBillingType === 'PER_PERSON' ? (
+                            <>Nước: <strong>Khoán theo người</strong></>
+                          ) : (
+                            <>Nước cũ: <strong>{t.lastWaterIndex}</strong> m³</>
+                          )}
                         </span>
                       </div>
                     </div>
