@@ -9,6 +9,7 @@ import type {
   CustomerReportItem,
   DirectoryFilters,
   LandlordInquiry,
+  LandlordOpenReportItem,
   LandlordTrustStats,
   LeadStatus,
   MonthlyBill,
@@ -80,6 +81,7 @@ export function getApiConnectionInfo(): { mode: 'live' | 'static'; apiBase: stri
 
 export function setCustomApiBase(url: string | null): void {
   const clean = (url ?? '').trim().replace(/\/+$/, '');
+  const existingToken = getStoredToken();
   if (!clean) {
     localStorage.removeItem(API_BASE_STORAGE_KEY);
     customApiBase = (import.meta.env.VITE_API_URL as string | undefined)?.trim().replace(/\/+$/, '') ?? '';
@@ -87,6 +89,10 @@ export function setCustomApiBase(url: string | null): void {
     localStorage.setItem(API_BASE_STORAGE_KEY, clean);
     customApiBase = clean;
     useStaticFallback = false;
+    // Clear static-demo token so live SQL backend requests aren't intercepted by fallbackStore
+    if (staticApi.isStaticToken(existingToken)) {
+      setStoredToken(null);
+    }
   }
 }
 
@@ -293,6 +299,7 @@ export async function fetchRoomDetail(codeOrId: string): Promise<RoomDetailRespo
     () => staticApi.roomDetail(codeOrId, getStoredToken())
   );
   return {
+    ...res,
     room: normalizeRoomAssets(res.room),
     similarAvailableRooms: res.similarAvailableRooms.map(normalizeRoomAssets),
   };
@@ -401,6 +408,9 @@ export async function fetchLandlordRooms(): Promise<{
   recentInquiries: LandlordInquiry[];
   tenants?: RoomTenant[];
   recentBills?: MonthlyBill[];
+  openReports?: LandlordOpenReportItem[];
+  rejectionNotes?: Record<number, string>;
+  nextSuggestedRoomCode?: string;
   trustStats?: LandlordTrustStats;
 }> {
   const res = await requestJson<{
@@ -409,6 +419,9 @@ export async function fetchLandlordRooms(): Promise<{
     recentInquiries: LandlordInquiry[];
     tenants?: RoomTenant[];
     recentBills?: MonthlyBill[];
+    openReports?: LandlordOpenReportItem[];
+    rejectionNotes?: Record<number, string>;
+    nextSuggestedRoomCode?: string;
     trustStats?: LandlordTrustStats;
   }>(
     '/api/landlord/rooms',
@@ -545,12 +558,13 @@ export async function fetchAdminOverview(): Promise<AdminOverviewResponse> {
 
 export function updateRoomApproval(
   roomId: number,
-  approvalStatus: ApprovalStatus
-): Promise<{ roomId: number; approvalStatus: ApprovalStatus }> {
+  approvalStatus: ApprovalStatus,
+  reason?: string
+): Promise<{ roomId: number; approvalStatus: ApprovalStatus; reason?: string | null }> {
   return requestJson(
     `/api/admin/rooms/${roomId}/approval`,
-    { method: 'PATCH', body: JSON.stringify({ approvalStatus }) },
-    () => staticApi.updateApproval(roomId, approvalStatus, getStoredToken())
+    { method: 'PATCH', body: JSON.stringify({ approvalStatus, reason: reason?.trim() || undefined }) },
+    () => staticApi.updateApproval(roomId, approvalStatus, getStoredToken(), reason)
   );
 }
 

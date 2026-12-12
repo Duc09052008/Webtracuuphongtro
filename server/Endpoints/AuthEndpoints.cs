@@ -206,6 +206,13 @@ public static class AuthEndpoints
                     QuickPin = (payload.Role == "LANDLORD" || payload.Role == "ADMIN") ? pin : null
                 });
 
+            if (payload.Role == "LANDLORD" && zaloPhone is not null)
+            {
+                await db.ExecuteAsync(
+                    "UPDATE dbo.Rooms SET ZaloPhone = @ZaloPhone, UpdatedAt = SYSDATETIME() WHERE OwnerUserId = @UserId",
+                    new { ZaloPhone = zaloPhone, UserId = payload.UserId });
+            }
+
             var row = await db.QuerySingleAsync<(int UserId, string FullName, string Email, string Phone, string Role, string? ZaloPhone, string? QuickPin, bool IsVerified, bool IsActive)>(
                 "SELECT UserId, FullName, Email, Phone, Role, ZaloPhone, QuickPin, IsVerified, IsActive FROM dbo.Users WHERE UserId = @UserId",
                 new { payload.UserId });

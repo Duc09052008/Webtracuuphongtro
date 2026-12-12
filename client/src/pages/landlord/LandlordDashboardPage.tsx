@@ -13,6 +13,7 @@ import {
   KeyRound,
   LayoutGrid,
   Lock,
+  LogOut,
   MapPin,
   MessageCircle,
   MessageSquare,
@@ -55,6 +56,7 @@ import type {
   AuthUser,
   Landmark,
   LandlordInquiry,
+  LandlordOpenReportItem,
   LandlordTrustStats,
   LeadStatus,
   MonthlyBill,
@@ -78,9 +80,10 @@ interface LandlordDashboardPageProps {
   onNavigateHome: () => void;
   onNavigateDirectory?: () => void;
   onViewRoom: (room: Room) => void;
+  onLogout?: () => void;
 }
 
-type SidebarSection = 'overview' | 'rooms' | 'billing' | 'zalo' | 'inquiries';
+type SidebarSection = 'rooms' | 'billing' | 'zalo' | 'inquiries';
 const EASY_MODE_KEY = 'nexus_landlord_easy_mode';
 
 export function LandlordDashboardPage({
@@ -93,6 +96,7 @@ export function LandlordDashboardPage({
   onNavigateHome,
   onNavigateDirectory,
   onViewRoom,
+  onLogout,
 }: LandlordDashboardPageProps) {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [summary, setSummary] = useState<RoomSummaryStats>({
@@ -103,6 +107,9 @@ export function LandlordDashboardPage({
   const [inquiries, setInquiries] = useState<LandlordInquiry[]>([]);
   const [tenants, setTenants] = useState<RoomTenant[]>([]);
   const [recentBills, setRecentBills] = useState<MonthlyBill[]>([]);
+  const [openReports, setOpenReports] = useState<LandlordOpenReportItem[]>([]);
+  const [rejectionNotes, setRejectionNotes] = useState<Record<number, string>>({});
+  const [serverSuggestedCode, setServerSuggestedCode] = useState<string | null>(null);
   const [trustStats, setTrustStats] = useState<LandlordTrustStats | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -147,7 +154,7 @@ export function LandlordDashboardPage({
   const [billNote, setBillNote] = useState('');
   const [savingBill, setSavingBill] = useState(false);
 
-  const [navSection, setNavSection] = useState<SidebarSection>('overview');
+  const [navSection, setNavSection] = useState<SidebarSection>('rooms');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusTab, setStatusTab] = useState<'ALL' | RoomStatus>('ALL');
   const [approvalTab, setApprovalTab] = useState<'ALL' | ApprovalStatus>('ALL');
@@ -165,12 +172,12 @@ export function LandlordDashboardPage({
   const [billStatusFilter, setBillStatusFilter] = useState<'ALL' | 'UNPAID' | 'PAID'>('ALL');
   const [toast, setToast] = useState<{ msg: string; undoRoom?: Room } | null>(null);
 
-  // Settings (Zalo & Quick PIN) state + modal
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  // Settings (Zalo & Quick PIN) state
   const [profileName, setProfileName] = useState(currentUser.fullName);
   const [profileZalo, setProfileZalo] = useState(currentUser.zaloPhone || currentUser.phone);
   const [profilePin, setProfilePin] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [creatingLead, setCreatingLead] = useState(false);
 
   // Add walk-in lead / appointment modal
   const [leadModalOpen, setLeadModalOpen] = useState(false);
@@ -208,6 +215,9 @@ export function LandlordDashboardPage({
       setInquiries(res.recentInquiries);
       setTenants(res.tenants ?? []);
       setRecentBills(res.recentBills ?? []);
+      setOpenReports(res.openReports ?? []);
+      setRejectionNotes(res.rejectionNotes ?? {});
+      setServerSuggestedCode(res.nextSuggestedRoomCode ?? null);
       setTrustStats(res.trustStats ?? null);
     } finally {
       setLoading(false);
@@ -271,12 +281,13 @@ export function LandlordDashboardPage({
   }, [inquiries, leadStatusFilter, leadSearch]);
 
   const suggestedRoomCode = useMemo(() => {
+    if (serverSuggestedCode) return serverSuggestedCode;
     const maxCodeNum = rooms.reduce((max, r) => {
       const n = Number(r.roomCode.replace(/\D/g, ''));
       return Number.isFinite(n) ? Math.max(max, n) : max;
     }, 137);
     return `#P${Math.max(138, maxCodeNum + 1)}`;
-  }, [rooms]);
+  }, [rooms, serverSuggestedCode]);
 
   const newLeadsCount = inquiries.filter((i) => i.leadStatus === 'NEW' || i.leadStatus === 'SCHEDULED').length;
 
@@ -335,6 +346,17 @@ export function LandlordDashboardPage({
 
   const handleToggleStatus = async (room: Room, skipUndo = false) => {
     const nextStatus: RoomStatus = room.status === 'AVAILABLE' ? 'BOOKED' : 'AVAILABLE';
+    if (nextStatus === 'AVAILABLE') {
+      const activeTenant = tenants.find((t) => t.roomId === room.roomId);
+      if (
+        activeTenant &&
+        !window.confirm(
+          `Phòng ${room.roomCode} hiện đang có khách thuê "${activeTenant.tenantName}" trong Sổ khách ở.\nBạn vẫn muốn mở phòng thành Còn trống trên trang tìm kiếm?`
+        )
+      ) {
+        return;
+      }
+    }
     setTogglingId(room.roomId);
     try {
       const res = await toggleLandlordRoomStatus(room.roomId, nextStatus);
@@ -379,9 +401,13 @@ export function LandlordDashboardPage({
 
   const handleDeleteRoom = async (room: Room) => {
     if (!window.confirm(`Xác nhận xóa phòng ${room.roomCode} khỏi cụm trọ của bạn?`)) return;
-    await deleteLandlordRoom(room.roomId);
-    await Promise.all([loadMyRooms(), onDataChanged()]);
-    showToast(`Đã xóa phòng ${room.roomCode}`);
+    try {
+      await deleteLandlordRoom(room.roomId);
+      await Promise.all([loadMyRooms(), onDataChanged()]);
+      showToast(`Đã xóa phòng ${room.roomCode}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể xóa phòng');
+    }
   };
 
   const handleRefreshVerifiedTime = async (room: Room) => {
@@ -396,43 +422,73 @@ export function LandlordDashboardPage({
       setSummary(res.summary);
       await onDataChanged();
       showToast(`Đã làm mới thời gian xác thực cho ${room.roomCode}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể làm mới trạng thái');
     } finally {
       setTogglingId(null);
     }
   };
 
   const handleUpdateLead = async (inq: LandlordInquiry, nextStatus: LeadStatus, customNote?: string) => {
-    const res = await updateInquiryLead(inq.inquiryId, nextStatus, customNote);
-    await Promise.all([loadMyRooms(), onDataChanged()]);
-    setEditingNoteId(null);
-    if (res.autoBooked) {
-      showToast(`Đã xác nhận cọc! Phòng ${res.roomCode} tự động chuyển sang Đã nhận cọc.`);
-    } else {
-      showToast(`Đã cập nhật lịch hẹn phòng ${inq.roomCode}`);
+    if (
+      nextStatus === 'DEPOSITED' &&
+      !window.confirm(`Xác nhận khách "${inq.customerName || 'Khách'}" đã đặt cọc và tự động khóa phòng ${inq.roomCode}?`)
+    ) {
+      return;
+    }
+    if (
+      nextStatus === 'CANCELLED' &&
+      !window.confirm(`Xác nhận hủy lịch hẹn xem phòng ${inq.roomCode} của "${inq.customerName || 'Khách'}"?`)
+    ) {
+      return;
+    }
+    try {
+      const res = await updateInquiryLead(inq.inquiryId, nextStatus, customNote);
+      await Promise.all([loadMyRooms(), onDataChanged()]);
+      setEditingNoteId(null);
+      if (res.autoBooked) {
+        showToast(`Đã xác nhận cọc! Phòng ${res.roomCode} tự động chuyển sang Đã nhận cọc.`);
+      } else {
+        showToast(`Đã cập nhật lịch hẹn phòng ${inq.roomCode}`);
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể cập nhật lịch hẹn');
     }
   };
 
   const handleCreateLeadSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (creatingLead) return;
     const targetRoomId = leadRoomId || rooms[0]?.roomId;
     if (!targetRoomId || !leadCustomerName.trim()) return;
-    const res = await createLandlordInquiry({
-      roomId: targetRoomId,
-      customerName: leadCustomerName,
-      customerPhone: leadCustomerPhone || undefined,
-      appointmentNote: leadNote || undefined,
-      leadStatus: leadInitialStatus,
-    });
-    setLeadModalOpen(false);
-    setLeadCustomerName('');
-    setLeadCustomerPhone('');
-    setLeadNote('');
-    await Promise.all([loadMyRooms(), onDataChanged()]);
-    showToast(
-      res.autoBooked
-        ? `Đã thêm khách cọc & tự khóa phòng ${res.roomCode}!`
-        : `Đã lưu lịch hẹn xem phòng ${res.roomCode}`
-    );
+    if (leadCustomerPhone.trim() && !isValidVnPhone(leadCustomerPhone.trim())) {
+      showToast('SĐT khách hàng phải gồm đúng 10 chữ số bắt đầu bằng số 0');
+      return;
+    }
+    setCreatingLead(true);
+    try {
+      const res = await createLandlordInquiry({
+        roomId: targetRoomId,
+        customerName: leadCustomerName.trim(),
+        customerPhone: leadCustomerPhone.trim() || undefined,
+        appointmentNote: leadNote.trim() || undefined,
+        leadStatus: leadInitialStatus,
+      });
+      setLeadModalOpen(false);
+      setLeadCustomerName('');
+      setLeadCustomerPhone('');
+      setLeadNote('');
+      await Promise.all([loadMyRooms(), onDataChanged()]);
+      showToast(
+        res.autoBooked
+          ? `Đã thêm khách cọc & tự khóa phòng ${res.roomCode}!`
+          : `Đã lưu lịch hẹn xem phòng ${res.roomCode}`
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể lưu lịch hẹn');
+    } finally {
+      setCreatingLead(false);
+    }
   };
 
   const handleSaveProfile = async (e: FormEvent) => {
@@ -453,9 +509,9 @@ export function LandlordDashboardPage({
         quickPin: profilePin.trim() || undefined,
       });
       onUserUpdated?.(res.user);
-      setSettingsOpen(false);
+      await Promise.all([loadMyRooms(), onDataChanged()]);
       setProfilePin('');
-      showToast('Đã cập nhật SĐT Zalo & mã PIN của bạn');
+      showToast('Đã cập nhật SĐT Zalo & đồng bộ sang toàn bộ phòng của bạn');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Không thể cập nhật cài đặt');
     } finally {
@@ -593,6 +649,8 @@ export function LandlordDashboardPage({
       if (sendZalo && bill.tenantPhone) {
         window.open(`https://zalo.me/${bill.tenantPhone.replace(/\D/g, '')}`, '_blank', 'noopener,noreferrer');
         showToast(`Đã lưu hóa đơn ${bill.roomCode} (${formatMoney(bill.totalAmount)}), chép tin nhắn & mở Zalo khách!`);
+      } else if (sendZalo && !bill.tenantPhone) {
+        showToast(`Đã chốt hóa đơn ${bill.roomCode} (${formatMoney(bill.totalAmount)}) — Phòng chưa có SĐT khách trong Sổ khách ở, đã chép tin nhắn để bạn tự dán Zalo!`);
       } else {
         showToast(`Đã chốt hóa đơn ${bill.roomCode}: ${formatMoney(bill.totalAmount)} (đã copy mẫu tin nhắn Zalo)`);
       }
@@ -681,11 +739,10 @@ export function LandlordDashboardPage({
   const unpaidBillsCount = recentBills.filter((b) => !b.isPaid).length;
 
   const navItems: { key: SidebarSection; label: string; icon: typeof LayoutGrid; badge?: number }[] = [
-    { key: 'overview', label: 'Tổng quan', icon: LayoutGrid },
     { key: 'rooms', label: 'Danh sách phòng', icon: Building2, badge: summary.totalRooms },
     { key: 'billing', label: 'Thu tiền & Khách ở', icon: Wallet, badge: unpaidBillsCount || undefined },
-    { key: 'zalo', label: 'Kết nối Zalo', icon: MessageSquare },
     { key: 'inquiries', label: 'Lịch hẹn xem phòng', icon: CalendarDays, badge: newLeadsCount || undefined },
+    { key: 'zalo', label: 'Kết nối Zalo', icon: MessageSquare },
   ];
 
   const zaloPhoneDigits = (currentUser.zaloPhone || currentUser.phone || '').replace(/\D/g, '');
@@ -845,7 +902,8 @@ export function LandlordDashboardPage({
         )}
       </section>
 
-      {/* Mobile & Tablet 1-Tap Card List (< lg) */}
+      {/* Mobile & Tablet 1-Tap Card List (< lg) — Hidden when Senior Easy Mode is ON so Easy Mode cards show everywhere */}
+      {!easyMode && (
       <section className="lg:hidden space-y-3">
         {loading ? (
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 text-center text-sm text-[#64748B]">
@@ -859,6 +917,7 @@ export function LandlordDashboardPage({
           filteredRooms.map((room) => {
             const isAvail = room.status === 'AVAILABLE';
             const isBusy = togglingId === room.roomId;
+            const rejNote = rejectionNotes[room.roomId];
             return (
               <div
                 key={room.roomId}
@@ -872,10 +931,25 @@ export function LandlordDashboardPage({
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="px-2 py-0.5 rounded bg-[#0F172A] text-white text-xs font-extrabold">
                           {room.roomCode}
                         </span>
+                        {room.approvalStatus === 'PENDING' && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
+                            Chờ duyệt
+                          </span>
+                        )}
+                        {room.approvalStatus === 'REJECTED' && (
+                          <span className="px-2 py-0.5 rounded-full bg-red-100 text-[#DC2626] text-xs font-bold">
+                            Bị ẩn / Từ chối
+                          </span>
+                        )}
+                        {(room.openReportCount ?? 0) > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-red-50 text-[#DC2626] text-xs font-bold">
+                            ⚠ {room.openReportCount} báo cáo
+                          </span>
+                        )}
                         <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] text-[#004EC4] text-xs font-bold">
                           {room.inquiryCount} hỏi Zalo
                         </span>
@@ -888,6 +962,11 @@ export function LandlordDashboardPage({
                     <p className="text-xs text-[#64748B] truncate">
                       {room.address || room.wardName} • {formatDistance(room.distanceMeters)}
                     </p>
+                    {room.approvalStatus === 'REJECTED' && rejNote && (
+                      <p className="mt-1 text-xs font-semibold text-[#B91C1C]">
+                        Lý do: {rejNote}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -954,10 +1033,11 @@ export function LandlordDashboardPage({
           })
         )}
       </section>
+      )}
 
-      {/* Desktop Senior-Friendly Big Card View (when easyMode is ON) OR Data Table (default Image 1) */}
+      {/* Senior-Friendly Big Card View (ALL screens including Mobile when easyMode is ON) OR Desktop Data Table */}
       {easyMode ? (
-        <section className="hidden lg:block">
+        <section>
           <h2 className="sr-only">Danh sách phòng đang quản lý</h2>
           {loading ? (
             <div className="bg-white rounded-2xl border border-[#E2E8F0] p-10 text-center text-base text-[#64748B]">
@@ -973,25 +1053,43 @@ export function LandlordDashboardPage({
                 const isAvail = room.status === 'AVAILABLE';
                 const isBusy = togglingId === room.roomId;
                 const tenant = tenants.find((t) => t.roomId === room.roomId);
+                const rejNote = rejectionNotes[room.roomId];
                 return (
                   <div
                     key={room.roomId}
-                    className={`bg-white rounded-2xl border-2 p-5 space-y-4 shadow-xs ${
+                    className={`bg-white rounded-2xl border-2 p-4 sm:p-5 space-y-4 shadow-xs ${
                       isAvail ? 'border-[#BBF7D0]' : 'border-[#FECACA]'
                     }`}
                   >
-                    <div className="flex items-start gap-4">
+                    <div className="flex items-start gap-3.5 sm:gap-4">
                       <img
                         src={room.primaryImageUrl}
                         alt=""
-                        className="w-24 h-20 rounded-xl object-cover border border-[#E2E8F0] shrink-0"
+                        className="w-20 h-18 sm:w-24 sm:h-20 rounded-xl object-cover border border-[#E2E8F0] shrink-0"
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="px-3 py-1 rounded-lg bg-[#0F172A] text-white text-sm font-extrabold">
-                            {room.roomCode}
-                          </span>
-                          <span className="text-lg font-extrabold text-[#0F766E]">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="px-3 py-1 rounded-lg bg-[#0F172A] text-white text-sm font-extrabold">
+                              {room.roomCode}
+                            </span>
+                            {room.approvalStatus === 'PENDING' && (
+                              <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
+                                Chờ Admin duyệt
+                              </span>
+                            )}
+                            {room.approvalStatus === 'REJECTED' && (
+                              <span className="px-2.5 py-0.5 rounded-full bg-red-100 text-[#DC2626] text-xs font-bold">
+                                Bị ẩn / Cần sửa
+                              </span>
+                            )}
+                            {(room.openReportCount ?? 0) > 0 && (
+                              <span className="px-2.5 py-0.5 rounded-full bg-red-50 text-[#DC2626] text-xs font-bold">
+                                ⚠ {room.openReportCount} báo sai
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-base sm:text-lg font-extrabold text-[#0F766E]">
                             {formatMoney(room.monthlyPrice)}/tháng
                           </span>
                         </div>
@@ -1002,6 +1100,11 @@ export function LandlordDashboardPage({
                           {room.wardName} • {room.areaSqm}m²
                           {tenant ? ` • Khách đang ở: ${tenant.tenantName}` : ''}
                         </p>
+                        {room.approvalStatus === 'REJECTED' && rejNote && (
+                          <p className="mt-1 text-xs font-semibold text-[#B91C1C]">
+                            Lý do Admin ẩn tin: {rejNote}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -1009,7 +1112,7 @@ export function LandlordDashboardPage({
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleToggleStatus(room)}
-                      className={`w-full h-12 rounded-xl font-extrabold text-base flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                      className={`w-full min-h-12 py-2.5 px-3 rounded-xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                         isAvail
                           ? 'bg-[#15803D] hover:bg-[#166534] text-white'
                           : 'bg-[#B91C1C] hover:bg-[#991B1B] text-white'
@@ -1020,7 +1123,7 @@ export function LandlordDashboardPage({
                         : 'ĐÃ NHẬN CỌC · BẤM ĐỂ MỞ LẠI KHI PHÒNG TRỐNG'}
                     </button>
 
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <button
                         type="button"
                         onClick={() => {
@@ -1742,7 +1845,7 @@ export function LandlordDashboardPage({
                     onClick={() => handleUpdateLead(inq, 'SCHEDULED')}
                     className="py-2.5 px-4 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-blue-100 text-[#004EC4] text-xs font-bold cursor-pointer"
                   >
-                    Hẹn xem phòng
+                    Xác nhận lịch hẹn
                   </button>
                 )}
                 {inq.leadStatus !== 'DEPOSITED' ? (
@@ -1754,30 +1857,39 @@ export function LandlordDashboardPage({
                     Xác nhận đã cọc &amp; Khóa phòng
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const rm = rooms.find((r) => r.roomId === inq.roomId);
-                      if (rm) {
-                        openTenantModal(rm, tenants.find((t) => t.roomId === rm.roomId) ?? {
-                          tenantLeaseId: 0,
-                          roomId: rm.roomId,
-                          roomCode: rm.roomCode,
-                          tenantName: inq.customerName || '',
-                          tenantPhone: inq.customerPhone || '',
-                          moveInDate: new Date().toISOString().slice(0, 10),
-                          depositPaid: rm.depositAmount,
-                          lastElecIndex: 1000,
-                          lastWaterIndex: 50,
-                          updatedAt: new Date().toISOString(),
-                        });
-                      }
-                    }}
-                    className="h-9 px-3 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <UserCheck className="w-3.5 h-3.5" />
-                    <span>Đưa vào Sổ Khách Ở</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const rm = rooms.find((r) => r.roomId === inq.roomId);
+                        if (rm) {
+                          openTenantModal(rm, tenants.find((t) => t.roomId === rm.roomId) ?? {
+                            tenantLeaseId: 0,
+                            roomId: rm.roomId,
+                            roomCode: rm.roomCode,
+                            tenantName: inq.customerName || '',
+                            tenantPhone: inq.customerPhone || '',
+                            moveInDate: new Date().toISOString().slice(0, 10),
+                            depositPaid: rm.depositAmount,
+                            lastElecIndex: 1000,
+                            lastWaterIndex: 50,
+                            updatedAt: new Date().toISOString(),
+                          });
+                        }
+                      }}
+                      className="h-9 px-3 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <UserCheck className="w-3.5 h-3.5" />
+                      <span>Đưa vào Sổ Khách Ở</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateLead(inq, 'SCHEDULED', 'Hoàn tác trạng thái cọc')}
+                      className="h-9 px-3 rounded-lg border border-[#CBD5E1] hover:bg-slate-50 text-[#334155] text-xs font-semibold cursor-pointer"
+                    >
+                      Hoàn tác cọc
+                    </button>
+                  </>
                 )}
                 {inq.leadStatus !== 'CANCELLED' && inq.leadStatus !== 'DEPOSITED' && (
                   <button
@@ -1975,19 +2087,31 @@ export function LandlordDashboardPage({
             })}
           </nav>
 
-          {/* Minimal Sidebar Bottom Bar (flat, zero nested card/buttons) */}
-          <div className="mt-auto px-4 py-3 border-t border-[#F1F5F9] flex items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-[#0F172A] leading-snug">
-              {currentUser.fullName.split(/[–-]/)[0].trim()}
-            </span>
-            <button
-              type="button"
-              onClick={() => setPinLocked(true)}
-              className="inline-flex items-center gap-1 font-bold text-[#0F766E] hover:underline shrink-0 cursor-pointer"
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>Khóa PIN</span>
-            </button>
+          {/* Minimal Sidebar Bottom Bar */}
+          <div className="mt-auto px-4 py-3 border-t border-[#F1F5F9] space-y-2 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-[#0F172A] leading-snug truncate">
+                {currentUser.fullName.split(/[–-]/)[0].trim()}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPinLocked(true)}
+                className="inline-flex items-center gap-1 font-bold text-[#0F766E] hover:underline shrink-0 cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Khóa PIN</span>
+              </button>
+            </div>
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="w-full h-8 rounded-lg border border-[#E2E8F0] hover:bg-[#FEF2F2] hover:border-[#FECACA] hover:text-[#DC2626] text-[#475569] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Đăng xuất tài khoản</span>
+              </button>
+            )}
           </div>
         </aside>
 
@@ -2039,6 +2163,16 @@ export function LandlordDashboardPage({
                 >
                   <span>Xem giao diện tìm kiếm</span>
                 </button>
+                {onLogout && (
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    className="lg:hidden h-9 px-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-xs font-bold text-[#DC2626] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Thoát</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -2123,36 +2257,69 @@ export function LandlordDashboardPage({
             {/* Trust Accountability Strip */}
             {trustStats && (
               <section
-                className={`rounded-xl border px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 ${
+                className={`rounded-xl border px-4 py-3 space-y-2.5 ${
                   trustStats.openReportCount > 0
                     ? 'bg-[#FEF2F2] border-[#FECACA]'
                     : 'bg-[#F0FDFA] border-[#CCFBF1]'
                 }`}
               >
-                <div className="flex items-center gap-3 text-xs sm:text-sm">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0] font-extrabold text-[#0F766E]">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    Uy tín Chủ trọ: {trustStats.trustScore}/100
-                  </span>
-                  <span className="text-[#334155]">
-                    <strong>{trustStats.verifiedMatchCount}</strong> xác nhận đúng tin •{' '}
-                    <strong>{trustStats.penaltyCount}</strong> lần vi phạm
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 text-xs sm:text-sm">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0] font-extrabold text-[#0F766E]">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      Uy tín Chủ trọ: {trustStats.trustScore}/100
+                    </span>
+                    <span className="text-[#334155]">
+                      <strong>{trustStats.verifiedMatchCount}</strong> xác nhận đúng tin •{' '}
+                      <strong>{trustStats.penaltyCount}</strong> lần vi phạm
+                    </span>
+                  </div>
+                  {trustStats.openReportCount > 0 ? (
+                    <span className="text-xs font-extrabold text-[#DC2626]">
+                      ⚠ Có {trustStats.openReportCount} phản ánh sai tin đang chờ xử lý
+                    </span>
+                  ) : (
+                    <span className="text-xs font-bold text-[#15803D]">
+                      ✓ Trạng thái minh bạch · cập nhật đúng thực tế để giữ huy hiệu Chính chủ duyệt
+                    </span>
+                  )}
                 </div>
-                {trustStats.openReportCount > 0 ? (
-                  <span className="text-xs font-extrabold text-[#DC2626]">
-                    ⚠ Có {trustStats.openReportCount} phòng đang bị khách báo sai giá/trạng thái
-                  </span>
-                ) : (
-                  <span className="text-xs font-bold text-[#15803D]">
-                    ✓ Trạng thái minh bạch · cập nhật đúng thực tế để giữ huy hiệu Chính chủ duyệt
-                  </span>
+
+                {openReports.length > 0 && (
+                  <div className="pt-2 border-t border-[#FECACA]/80 space-y-1.5">
+                    {openReports.slice(0, 4).map((rep) => {
+                      const targetRoom = rooms.find((r) => r.roomId === rep.roomId);
+                      return (
+                        <div
+                          key={rep.reportId}
+                          className="flex flex-wrap items-center justify-between gap-2 text-xs bg-white/90 rounded-lg px-3 py-2 border border-[#FECACA]"
+                        >
+                          <div className="text-[#7F1D1D]">
+                            <strong>{rep.roomCode}</strong> — {rep.reason}
+                            {rep.details ? `: "${rep.details}"` : ''}
+                          </div>
+                          {targetRoom && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingRoom(targetRoom);
+                                setModalOpen(true);
+                              }}
+                              className="h-7 px-2.5 rounded-md bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-bold cursor-pointer shrink-0"
+                            >
+                              Kiểm tra &amp; Sửa phòng
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
               </section>
             )}
 
-            {/* 3 Accent-Left-Bordered KPI Cards (Image 1) */}
-            {(navSection === 'overview' || navSection === 'rooms') && (
+            {/* 3 Accent-Left-Bordered KPI Cards */}
+            {navSection === 'rooms' && (
               <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <button
                   type="button"
@@ -2278,7 +2445,7 @@ export function LandlordDashboardPage({
             )}
 
             {/* Dynamic Section Body */}
-            {(navSection === 'overview' || navSection === 'rooms') && renderRoomsWorkspace()}
+            {navSection === 'rooms' && renderRoomsWorkspace()}
             {navSection === 'billing' && renderBillingWorkspace()}
             {navSection === 'zalo' && renderZaloWorkspace()}
             {navSection === 'inquiries' && renderInquiriesWorkspace()}
@@ -2294,7 +2461,7 @@ export function LandlordDashboardPage({
               <KeyRound className="w-6 h-6" />
             </div>
             <h2 className="mt-4 text-lg font-extrabold text-[#0F172A]">Mở khóa nhanh bằng mã PIN</h2>
-            <p className="mt-1 text-xs text-[#64748B]">
+            <p className="mt-1 text-xs text-[#475569]">
               Nhập mã PIN 4 số của {currentUser.fullName}
             </p>
 
@@ -2310,6 +2477,11 @@ export function LandlordDashboardPage({
                     inputMode="numeric"
                     maxLength={1}
                     value={digit}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Backspace' && !digit && i > 0) {
+                        pinInputRefs.current[i - 1]?.focus();
+                      }
+                    }}
                     onChange={(e) => {
                       const d = e.target.value.replace(/\D/g, '').slice(-1);
                       const next = [...pinDigits];
@@ -2325,10 +2497,28 @@ export function LandlordDashboardPage({
               {pinError && <p className="mt-2.5 text-xs font-semibold text-[#DC2626]">{pinError}</p>}
               <button
                 type="submit"
-                className="mt-5 w-full h-11 rounded-xl bg-[#0F766E] text-white text-sm font-bold cursor-pointer"
+                className="mt-5 w-full h-11 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-bold cursor-pointer"
               >
                 Mở khóa
               </button>
+              <div className="mt-3 flex items-center justify-center gap-4 text-xs">
+                <button
+                  type="button"
+                  onClick={onNavigateHome}
+                  className="font-semibold text-[#475569] hover:text-[#0F172A] cursor-pointer"
+                >
+                  Về trang chủ
+                </button>
+                {onLogout && (
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    className="font-bold text-[#DC2626] hover:underline cursor-pointer"
+                  >
+                    Quên PIN? Đăng xuất
+                  </button>
+                )}
+              </div>
             </form>
           </div>
         </div>
@@ -2346,74 +2536,6 @@ export function LandlordDashboardPage({
           onClose={() => setModalOpen(false)}
           onSave={handleSaveRoom}
         />
-      )}
-
-      {/* Modal: Cài đặt Zalo & Quick PIN */}
-      {settingsOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
-            <div className="px-5 pt-5 pb-3 bg-white flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-[#0F172A]">Cài đặt Zalo &amp; Mã PIN nhanh</h3>
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 text-[#475569] cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="mx-5 h-px bg-[#E2E8F0]" />
-            <form onSubmit={handleSaveProfile} className="p-5 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-[#334155] mb-1">Tên hiển thị Chủ trọ / Điều phối</label>
-                <input
-                  type="text"
-                  required
-                  value={profileName}
-                  onChange={(e) => setProfileName(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-[#334155] mb-1">SĐT Zalo mặc định nhận tin</label>
-                <input
-                  type="tel"
-                  required
-                  value={profileZalo}
-                  onChange={(e) => setProfileZalo(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-semibold"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-[#334155] mb-1">Mã PIN nhanh mới (4 chữ số, bỏ trống nếu giữ nguyên)</label>
-                <input
-                  type="text"
-                  maxLength={4}
-                  value={profilePin}
-                  onChange={(e) => setProfilePin(e.target.value.replace(/\D/g, ''))}
-                  placeholder="VD: 2026"
-                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-bold"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen(false)}
-                  className="h-10 px-4 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-[#475569] cursor-pointer"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingProfile}
-                  className="h-10 px-5 rounded-xl bg-[#0F766E] text-white text-sm font-bold cursor-pointer"
-                >
-                  {savingProfile ? 'Đang lưu...' : 'Lưu cài đặt'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
       )}
 
       {/* Modal: Thêm khách hẹn xem / đặt cọc ngoài web */}
@@ -2531,7 +2653,17 @@ export function LandlordDashboardPage({
                 <label className="block text-xs font-bold text-[#334155] mb-1">Chọn phòng</label>
                 <select
                   value={tenantRoomId || rooms[0]?.roomId || ''}
-                  onChange={(e) => setTenantRoomId(Number(e.target.value))}
+                  onChange={(e) => {
+                    const nextId = Number(e.target.value);
+                    setTenantRoomId(nextId);
+                    const nextRoom = rooms.find((r) => r.roomId === nextId);
+                    const nextExisting = tenants.find((t) => t.roomId === nextId);
+                    setTenantName(nextExisting?.tenantName ?? '');
+                    setTenantPhone(nextExisting?.tenantPhone ?? '');
+                    setTenantDeposit(nextExisting?.depositPaid ?? nextRoom?.depositAmount ?? 0);
+                    setTenantElecStart(nextExisting?.lastElecIndex ?? 1000);
+                    setTenantWaterStart(nextExisting?.lastWaterIndex ?? 50);
+                  }}
                   className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm font-semibold"
                 >
                   {rooms.map((r) => (
@@ -2628,7 +2760,10 @@ export function LandlordDashboardPage({
         const isWaterPerson = billModalRoom.waterBillingType === 'PER_PERSON';
         const waterUnits = isWaterPerson ? Math.max(1, billNewWater) : Math.max(0, billNewWater - billOldWater);
         const waterCost = waterUnits * billModalRoom.waterPrice;
-        const fixedCost = billModalRoom.wifiFee + billModalRoom.garbageFee + billModalRoom.parkingFee;
+        const fixedCost =
+          billModalRoom.showDetailedFees !== false
+            ? billModalRoom.wifiFee + billModalRoom.garbageFee + billModalRoom.parkingFee
+            : 0;
         const totalBill = billModalRoom.monthlyPrice + elecCost + waterCost + fixedCost + Math.max(0, billExtraFee);
 
         return (

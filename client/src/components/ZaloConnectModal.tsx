@@ -1,8 +1,8 @@
-import { CalendarCheck, Check, Copy, ExternalLink, MessageSquareText, QrCode, Smartphone, X } from 'lucide-react';
+import { CalendarCheck, Check, Copy, ExternalLink, MessageSquareText, QrCode, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useState } from 'react';
 import { logZaloInquiry } from '../api';
-import type { Room } from '../types';
+import type { AuthUser, Room } from '../types';
 import {
   buildZaloDeepLink,
   buildZaloInquiryMessage,
@@ -10,15 +10,15 @@ import {
   formatDistance,
   formatMoney,
   formatPriceVnd,
-  getDemoZaloOverride,
-  getEffectiveZaloPhone,
-  setDemoZaloOverride,
+  isValidVnPhone,
 } from '../utils/format';
 import { ZaloBadgeIcon } from './Icons';
 
 interface ZaloConnectModalProps {
   room: Room | null;
   estimatedMonthlyTotal?: number;
+  initialTab?: 'qr' | 'schedule';
+  currentUser?: AuthUser | null;
   onClose: () => void;
   onOpenDetail: (room: Room) => void;
 }
@@ -28,24 +28,27 @@ type ModalTab = 'qr' | 'schedule' | 'preview';
 export function ZaloConnectModal({
   room,
   estimatedMonthlyTotal,
+  initialTab = 'qr',
+  currentUser = null,
   onClose,
   onOpenDetail,
 }: ZaloConnectModalProps) {
-  const [tab, setTab] = useState<ModalTab>('qr');
+  const [tab, setTab] = useState<ModalTab>(initialTab);
   const [copied, setCopied] = useState(false);
   const [triedOpen, setTriedOpen] = useState(false);
-  const [editingTestPhone, setEditingTestPhone] = useState(false);
-  const [testPhoneInput, setTestPhoneInput] = useState(() => getDemoZaloOverride());
-  const [guestName, setGuestName] = useState('');
-  const [guestPhone, setGuestPhone] = useState('');
+  const [guestName, setGuestName] = useState(() => currentUser?.fullName ?? '');
+  const [guestPhone, setGuestPhone] = useState(
+    () => currentUser?.zaloPhone ?? currentUser?.phone ?? ''
+  );
   const [visitTime, setVisitTime] = useState('');
+  const [submittingSchedule, setSubmittingSchedule] = useState(false);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [appointmentSaved, setAppointmentSaved] = useState(false);
-  const [, setVersion] = useState(0);
 
   if (!room) return null;
 
   const estTotal = estimatedMonthlyTotal ?? computeDefaultMonthlyEstimate(room);
-  const { phone: effectivePhone, isOverridden } = getEffectiveZaloPhone(room);
+  const effectivePhone = room.zaloPhone;
   const zaloUrl = buildZaloDeepLink(room);
   const basePrefilledMsg = buildZaloInquiryMessage(room, estTotal);
   const prefilledMsg = visitTime.trim()
@@ -73,7 +76,7 @@ export function ZaloConnectModal({
             appointmentNote: visitTime.trim()
               ? `Hẹn xem phòng: ${visitTime.trim()}`
               : 'Khách để lại thông tin liên hệ trên web',
-            leadStatus: 'SCHEDULED',
+            leadStatus: 'NEW',
           }
         : undefined
     )
@@ -84,16 +87,34 @@ export function ZaloConnectModal({
   };
 
   const handleOnlySaveSchedule = async () => {
-    if (!guestName.trim() && !guestPhone.trim() && !visitTime.trim()) return;
-    await logZaloInquiry(room.roomId, estTotal, 'WEB_APPOINTMENT', {
-      customerName: guestName.trim() || 'Khách đặt lịch web',
-      customerPhone: guestPhone.trim() || undefined,
-      appointmentNote: visitTime.trim()
-        ? `Hẹn xem phòng: ${visitTime.trim()}`
-        : 'Khách yêu cầu chủ trọ gọi lại tư vấn',
-      leadStatus: 'SCHEDULED',
-    });
-    setAppointmentSaved(true);
+    if (submittingSchedule) return;
+    setScheduleError(null);
+    const cleanPhone = guestPhone.trim();
+    const cleanTime = visitTime.trim();
+    if (!cleanPhone && !cleanTime) {
+      setScheduleError('Vui lòng nhập ít nhất SĐT liên hệ hoặc giờ muốn xem phòng.');
+      return;
+    }
+    if (cleanPhone && !isValidVnPhone(cleanPhone)) {
+      setScheduleError('Số điện thoại liên hệ phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
+      return;
+    }
+    setSubmittingSchedule(true);
+    try {
+      await logZaloInquiry(room.roomId, estTotal, 'WEB_APPOINTMENT', {
+        customerName: guestName.trim() || currentUser?.fullName || 'Khách đặt lịch web',
+        customerPhone: cleanPhone || undefined,
+        appointmentNote: cleanTime
+          ? `Hẹn xem phòng: ${cleanTime}`
+          : 'Khách yêu cầu chủ trọ gọi lại tư vấn',
+        leadStatus: 'NEW',
+      });
+      setAppointmentSaved(true);
+    } catch (err) {
+      setScheduleError(err instanceof Error ? err.message : 'Không thể gửi lịch hẹn lúc này.');
+    } finally {
+      setSubmittingSchedule(false);
+    }
   };
 
   return (
@@ -169,51 +190,9 @@ export function ZaloConnectModal({
               <p className="mt-2.5 text-xs font-semibold text-[#334155]">
                 Quét bằng Zalo trên điện thoại · {effectivePhone}
               </p>
-              <button
-                type="button"
-                onClick={() => setEditingTestPhone((p) => !p)}
-                className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-[#0068FF] hover:underline cursor-pointer"
-              >
-                <Smartphone className="w-3 h-3" />
-                <span>{isOverridden ? 'Đang dùng SĐT test (Đổi)' : 'Demo 1 mình? Đổi sang SĐT của bạn'}</span>
-              </button>
-
-              {editingTestPhone && (
-                <div className="mt-2.5 w-full flex gap-1.5">
-                  <input
-                    type="tel"
-                    value={testPhoneInput}
-                    onChange={(e) => setTestPhoneInput(e.target.value)}
-                    placeholder="Nhập SĐT Zalo test (VD: 090...)"
-                    className="flex-1 h-8 px-2.5 rounded-lg border border-[#CBD5E1] text-xs outline-none focus:border-[#0068FF]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDemoZaloOverride(testPhoneInput);
-                      setVersion((v) => v + 1);
-                      setEditingTestPhone(false);
-                    }}
-                    className="h-8 px-3 rounded-lg bg-[#0068FF] text-white text-xs font-bold cursor-pointer"
-                  >
-                    Lưu
-                  </button>
-                  {isOverridden && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDemoZaloOverride('');
-                        setTestPhoneInput('');
-                        setVersion((v) => v + 1);
-                        setEditingTestPhone(false);
-                      }}
-                      className="h-8 px-2.5 rounded-lg border border-[#E2E8F0] text-xs font-semibold text-[#475569] cursor-pointer"
-                    >
-                      Gốc
-                    </button>
-                  )}
-                </div>
-              )}
+              <p className="mt-1 text-xs text-[#475569]">
+                Kết nối trực tiếp với chủ trọ {room.contactName}
+              </p>
             </div>
           )}
 
@@ -248,32 +227,37 @@ export function ZaloConnectModal({
                 />
                 <button
                   type="button"
+                  disabled={submittingSchedule}
                   onClick={handleOnlySaveSchedule}
-                  className="h-9 px-3.5 rounded-lg bg-[#0F766E] text-white text-xs font-bold cursor-pointer shrink-0"
+                  className="h-9 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] disabled:opacity-50 text-white text-xs font-bold cursor-pointer shrink-0"
                 >
-                  Gửi lịch
+                  {submittingSchedule ? 'Đang gửi...' : 'Gửi lịch'}
                 </button>
               </div>
+              {scheduleError && (
+                <div className="p-2.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-xs font-semibold text-[#B91C1C]">
+                  {scheduleError}
+                </div>
+              )}
               {appointmentSaved && (
                 <div className="p-2.5 rounded-lg bg-[#F0FDF4] border border-[#BBF7D0] text-xs font-semibold text-[#15803D]">
-                  ✓ Đã gửi lịch hẹn xem phòng cho chủ trọ!
+                  ✓ Đã gửi yêu cầu hẹn xem cho chủ trọ — Chờ chủ xác nhận giờ hẹn!
                 </div>
               )}
             </div>
           )}
 
           {tab === 'preview' && (
-            <div className="p-3.5 rounded-xl bg-[#E5EFFA] border border-[#BFDBFE] space-y-2.5">
-              <div className="flex items-center justify-between text-xs font-bold text-[#1E3A8A]">
-                <span>Khung chat Zalo chủ trọ nhận được:</span>
-                <span className="px-2 py-0.5 rounded-full bg-white text-[#15803D]">Phản hồi &lt; 1 phút</span>
+            <div className="p-3.5 rounded-xl bg-[#E5EFFA] border border-[#BFDBFE] space-y-2">
+              <div className="text-xs font-bold text-[#1E3A8A]">
+                Nội dung tin nhắn tự động soạn sẵn khi mở Zalo:
               </div>
-              <div className="bg-white rounded-xl rounded-tl-xs p-2.5 text-xs text-[#0F172A] shadow-2xs border border-blue-100 leading-relaxed">
+              <div className="bg-white rounded-xl p-3 text-xs text-[#0F172A] shadow-2xs border border-blue-100 leading-relaxed">
                 {prefilledMsg}
               </div>
-              <div className="bg-[#0068FF] text-white rounded-xl rounded-tr-xs p-2.5 text-xs ml-6 shadow-2xs leading-relaxed">
-                Chào bạn, phòng này hiện đang <strong>Còn trống</strong> ạ. Bạn muốn qua xem lúc mấy giờ?
-              </div>
+              <p className="text-[11px] text-[#334155]">
+                Hệ thống sẽ tự sao chép tin nhắn này vào bộ nhớ tạm để bạn dán ngay vào khung chat Zalo của chủ trọ.
+              </p>
             </div>
           )}
 

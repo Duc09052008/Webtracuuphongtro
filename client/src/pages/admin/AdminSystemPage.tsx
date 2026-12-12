@@ -117,6 +117,7 @@ export function AdminSystemPage({
 }: AdminSystemPageProps) {
   const [data, setData] = useState<AdminOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<AdminTab>('rooms');
   const [approvalFilter, setApprovalFilter] = useState<'ALL' | ApprovalStatus>('ALL');
   const [adminWardFilter, setAdminWardFilter] = useState<number | 'ALL'>('ALL');
@@ -216,6 +217,7 @@ export function AdminSystemPage({
 
   const loadOverview = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [res] = await Promise.all([
         fetchAdminOverview(),
@@ -228,6 +230,8 @@ export function AdminSystemPage({
         setSiteDefaultZalo(res.siteConfig.defaultZaloPhone);
         setSiteDefaultContact(res.siteConfig.defaultContactName);
       }
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Không thể tải dữ liệu Quản trị viên.');
     } finally {
       setLoading(false);
     }
@@ -236,6 +240,10 @@ export function AdminSystemPage({
   useEffect(() => {
     loadOverview();
   }, []);
+
+  useEffect(() => {
+    setRoomPage(1);
+  }, [approvalFilter, adminWardFilter, adminOwnerFilter, adminStatusFilter, roomSearch]);
 
   useEffect(() => {
     loadAnalytics(analyticsRange);
@@ -340,9 +348,22 @@ export function AdminSystemPage({
   }, [visibleRooms, safeRoomPage]);
 
   const handleApproval = async (roomId: number, status: ApprovalStatus) => {
-    await updateRoomApproval(roomId, status);
-    await Promise.all([loadOverview(), onDataChanged()]);
-    showToast(`Đã cập nhật kiểm duyệt phòng: ${approvalViLabel(status)}`);
+    let reason: string | undefined;
+    if (status === 'REJECTED') {
+      const input = window.prompt(
+        'Nhập lý do ẩn / từ chối tin (sẽ hiển thị rõ cho chủ trọ để sửa lại):',
+        'Thông tin giá thuê hoặc ảnh phòng chưa khớp thực tế'
+      );
+      if (input === null) return;
+      reason = input.trim() || undefined;
+    }
+    try {
+      await updateRoomApproval(roomId, status, reason);
+      await Promise.all([loadOverview(), onDataChanged()]);
+      showToast(`Đã cập nhật kiểm duyệt phòng: ${approvalViLabel(status)}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể cập nhật kiểm duyệt');
+    }
   };
 
   const handleBulkApprovePending = async () => {
@@ -354,6 +375,8 @@ export function AdminSystemPage({
       await Promise.all(pendingList.map((r) => updateRoomApproval(r.roomId, 'APPROVED')));
       await Promise.all([loadOverview(), onDataChanged()]);
       showToast(`Đã duyệt hiển thị hàng loạt ${pendingList.length} phòng đang chờ!`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Lỗi khi duyệt hàng loạt');
     } finally {
       setBulkApproving(false);
     }
@@ -392,9 +415,13 @@ export function AdminSystemPage({
 
   const handleToggleRoomAvailability = async (room: Room) => {
     const next = room.status === 'AVAILABLE' ? 'BOOKED' : 'AVAILABLE';
-    await adminToggleRoomStatus(room.roomId, next, 'Admin hệ thống điều chỉnh trạng thái');
-    await Promise.all([loadOverview(), onDataChanged()]);
-    showToast(`Đã đổi trạng thái ${room.roomCode} sang ${next === 'AVAILABLE' ? 'Còn trống' : 'Đã nhận cọc'}`);
+    try {
+      await adminToggleRoomStatus(room.roomId, next, 'Admin hệ thống điều chỉnh trạng thái');
+      await Promise.all([loadOverview(), onDataChanged()]);
+      showToast(`Đã đổi trạng thái ${room.roomCode} sang ${next === 'AVAILABLE' ? 'Còn trống' : 'Đã nhận cọc'}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể đổi trạng thái phòng');
+    }
   };
 
   const handleSaveRoom = async (payload: UpsertRoomPayload, editingRoomId?: number) => {
@@ -410,15 +437,19 @@ export function AdminSystemPage({
 
   const handleDeleteRoom = async (room: Room) => {
     if (!window.confirm(`Xác nhận xóa vĩnh viễn phòng ${room.roomCode}?`)) return;
-    await adminDeleteRoom(room.roomId);
-    await Promise.all([loadOverview(), onDataChanged()]);
-    showToast(`Đã xóa phòng ${room.roomCode}`);
+    try {
+      await adminDeleteRoom(room.roomId);
+      await Promise.all([loadOverview(), onDataChanged()]);
+      showToast(`Đã xóa phòng ${room.roomCode}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể xóa phòng');
+    }
   };
 
   const handleToggleUserActive = async (userId: number, currentActive: boolean) => {
     try {
       await updateUserStatus(userId, { isActive: !currentActive });
-      await loadOverview();
+      await Promise.all([loadOverview(), onDataChanged()]);
       showToast(!currentActive ? 'Đã mở khóa tài khoản' : 'Đã tạm khóa tài khoản');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Lỗi cập nhật tài khoản');
@@ -426,16 +457,20 @@ export function AdminSystemPage({
   };
 
   const handleToggleUserVerified = async (userId: number, currentVerified: boolean) => {
-    await updateUserStatus(userId, { isVerified: !currentVerified });
-    await Promise.all([loadOverview(), onDataChanged()]);
-    showToast(!currentVerified ? 'Đã cấp huy hiệu Chủ trọ xác thực' : 'Đã gỡ huy hiệu xác thực');
+    try {
+      await updateUserStatus(userId, { isVerified: !currentVerified });
+      await Promise.all([loadOverview(), onDataChanged()]);
+      showToast(!currentVerified ? 'Đã cấp huy hiệu Chủ trọ xác thực' : 'Đã gỡ huy hiệu xác thực');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể cập nhật trạng thái xác thực');
+    }
   };
 
   const handleDeleteUser = async (u: AdminOverviewResponse['users'][number]) => {
     if (!window.confirm(`Xác nhận xóa tài khoản "${u.fullName}"?`)) return;
     try {
       await adminDeleteUser(u.userId);
-      await loadOverview();
+      await Promise.all([loadOverview(), onDataChanged()]);
       showToast(`Đã xóa tài khoản ${u.fullName}`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Không thể xóa tài khoản');
@@ -446,13 +481,17 @@ export function AdminSystemPage({
     reportId: number,
     options?: { confirmViolation?: boolean; hideRoom?: boolean }
   ) => {
-    await resolveReport(reportId, 'RESOLVED', options);
-    await loadOverview();
-    showToast(
-      options?.confirmViolation
-        ? 'Đã xác nhận chủ báo sai tin (-15đ uy tín chủ trọ)'
-        : 'Đã xác minh tin đúng thực tế & đóng báo cáo'
-    );
+    try {
+      await resolveReport(reportId, 'RESOLVED', options);
+      await Promise.all([loadOverview(), onDataChanged()]);
+      showToast(
+        options?.confirmViolation
+          ? 'Đã xác nhận chủ báo sai tin (-15đ uy tín & ẩn tin khỏi trang khách)'
+          : 'Đã xác minh tin đúng thực tế & đóng báo cáo'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể xử lý báo cáo');
+    }
   };
 
   const handleCreateWardSubmit = async (e: FormEvent) => {
@@ -573,7 +612,7 @@ export function AdminSystemPage({
       password: '',
       role: u.role,
       zaloPhone: u.zaloPhone || u.phone,
-      quickPin: u.quickPin || '2026',
+      quickPin: u.role === 'CUSTOMER' ? '' : u.quickPin || '',
       isVerified: u.isVerified,
       isActive: u.isActive,
     });
@@ -605,7 +644,7 @@ export function AdminSystemPage({
           phone: userForm.phone,
           role: userForm.role,
           zaloPhone: userForm.zaloPhone,
-          quickPin: userForm.quickPin,
+          quickPin: userForm.role === 'CUSTOMER' ? '' : userForm.quickPin,
           isVerified: userForm.isVerified,
           isActive: userForm.isActive,
         });
@@ -618,7 +657,7 @@ export function AdminSystemPage({
           password: userForm.password,
           role: userForm.role,
           zaloPhone: userForm.zaloPhone,
-          quickPin: userForm.quickPin,
+          quickPin: userForm.role === 'CUSTOMER' ? '' : userForm.quickPin,
           isVerified: userForm.isVerified,
         });
         showToast(`Đã tạo tài khoản ${userForm.fullName}`);
@@ -644,11 +683,16 @@ export function AdminSystemPage({
     e.preventDefault();
     if (!pwModalUser) return;
     setPwError(null);
+    const trimmedPin = newQuickPin.trim();
+    if (trimmedPin && !/^\d{4}$/.test(trimmedPin)) {
+      setPwError('Mã PIN nhanh phải gồm đúng 4 chữ số (hoặc để trống để giữ nguyên).');
+      return;
+    }
     setSavingPw(true);
     try {
       await adminResetPassword(pwModalUser.userId, {
         newPassword,
-        newQuickPin: newQuickPin.trim().length === 4 ? newQuickPin.trim() : undefined,
+        newQuickPin: trimmedPin || undefined,
       });
       setPwModalUser(null);
       await loadOverview();
@@ -659,6 +703,33 @@ export function AdminSystemPage({
       setSavingPw(false);
     }
   };
+
+  if (loadError && !data) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white rounded-2xl border border-[#FECACA] p-6 text-center space-y-3 shadow-sm">
+          <h1 className="text-lg font-extrabold text-[#0F172A]">Không thể tải dữ liệu Quản trị viên</h1>
+          <p className="text-sm text-[#475569]">{loadError}</p>
+          <div className="flex justify-center gap-2 pt-2">
+            <button
+              type="button"
+              onClick={loadOverview}
+              className="h-10 px-4 rounded-xl bg-[#0F766E] text-white text-sm font-bold cursor-pointer"
+            >
+              Thử tải lại
+            </button>
+            <button
+              type="button"
+              onClick={onNavigateHome}
+              className="h-10 px-4 rounded-xl border border-[#CBD5E1] text-sm font-semibold text-[#334155] cursor-pointer"
+            >
+              Về trang chủ
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (loading || !data) {
     return (
@@ -728,9 +799,40 @@ export function AdminSystemPage({
         {/* System KPI Grid */}
         <section className="grid grid-cols-2 lg:grid-cols-6 gap-3.5">
           {[
-            { label: 'Tổng phòng', val: data.stats.totalRooms, color: 'text-[#0F172A]', onClick: () => { setTab('rooms'); setApprovalFilter('ALL'); } },
-            { label: 'Chờ duyệt', val: data.stats.pendingRooms, color: 'text-amber-600', onClick: () => { setTab('rooms'); setApprovalFilter('PENDING'); } },
-            { label: 'Đang trống', val: data.stats.availableApprovedRooms, color: 'text-[#15803D]', onClick: () => { setTab('rooms'); setApprovalFilter('APPROVED'); } },
+            {
+              label: 'Tổng phòng',
+              val: data.stats.totalRooms,
+              color: 'text-[#0F172A]',
+              onClick: () => {
+                setTab('rooms');
+                setApprovalFilter('ALL');
+                setAdminStatusFilter('ALL');
+                setAdminOwnerFilter('ALL');
+                setAdminWardFilter('ALL');
+              },
+            },
+            {
+              label: 'Chờ duyệt',
+              val: data.stats.pendingRooms,
+              color: 'text-amber-600',
+              onClick: () => {
+                setTab('rooms');
+                setApprovalFilter('PENDING');
+                setAdminStatusFilter('ALL');
+                setAdminOwnerFilter('ALL');
+              },
+            },
+            {
+              label: 'Đang trống',
+              val: data.stats.availableApprovedRooms,
+              color: 'text-[#15803D]',
+              onClick: () => {
+                setTab('rooms');
+                setApprovalFilter('APPROVED');
+                setAdminStatusFilter('AVAILABLE');
+                setAdminOwnerFilter('ALL');
+              },
+            },
             { label: 'Tài khoản Chủ trọ', val: data.stats.totalLandlords, color: 'text-[#0F766E]', onClick: () => { setTab('users'); setUserRoleFilter('LANDLORD'); } },
             { label: 'Lượt kết nối Zalo', val: data.stats.totalInquiries, color: 'text-[#0068FF]', onClick: () => setTab('logs') },
             { label: 'Báo cáo chờ xử lý', val: data.stats.openReports, color: 'text-[#DC2626]', onClick: () => setTab('reports') },
@@ -1597,7 +1699,9 @@ export function AdminSystemPage({
                         </div>
                         <p className="mt-1 text-xs text-[#334155] max-w-[56ch]">{rep.details || rep.roomTitle}</p>
                         <p className="mt-0.5 text-xs text-[#475569]">
-                          Chủ trọ: <strong className="text-[#0F172A]">{rep.ownerName || '—'}</strong> • Người báo: {rep.reporterName} • {formatRelativeTime(rep.createdAt)}
+                          Chủ trọ: <strong className="text-[#0F172A]">{rep.ownerName || '—'}</strong>
+                          {rep.ownerPhone ? ` (${rep.ownerPhone})` : ''} • Người báo: {rep.reporterName}
+                          {rep.reporterPhone ? ` (${rep.reporterPhone})` : ''} • {formatRelativeTime(rep.createdAt)}
                           {rep.resolutionType === 'VIOLATION_PENALIZED' && (
                             <span className="ml-2 font-bold text-[#DC2626]">• Đã xử phạt -15đ uy tín</span>
                           )}
@@ -1606,16 +1710,26 @@ export function AdminSystemPage({
 
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
                         {targetRoom && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingRoom(targetRoom);
-                              setRoomModalOpen(true);
-                            }}
-                            className="py-2 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-xs font-bold text-[#334155] cursor-pointer"
-                          >
-                            Sửa phòng {rep.roomCode}
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => onViewRoom(targetRoom)}
+                              className="py-2 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0068FF] text-xs font-bold text-[#0068FF] inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Xem phòng</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingRoom(targetRoom);
+                                setRoomModalOpen(true);
+                              }}
+                              className="py-2 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-xs font-bold text-[#334155] cursor-pointer"
+                            >
+                              Sửa phòng {rep.roomCode}
+                            </button>
+                          </>
                         )}
                         {rep.reportStatus === 'OPEN' && (
                           <>
@@ -1939,6 +2053,17 @@ export function AdminSystemPage({
                     onChange={(e) => setSiteSpotlightCode(e.target.value)}
                     className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm font-semibold"
                   >
+                    {siteSpotlightCode &&
+                      !data.rooms.some(
+                        (r) =>
+                          r.roomCode === siteSpotlightCode &&
+                          r.approvalStatus === 'APPROVED' &&
+                          r.status === 'AVAILABLE'
+                      ) && (
+                        <option value={siteSpotlightCode}>
+                          {siteSpotlightCode} · (Phòng đang khóa/ẩn — nên chọn phòng trống khác)
+                        </option>
+                      )}
                     {data.rooms
                       .filter((r) => r.approvalStatus === 'APPROVED' && r.status === 'AVAILABLE')
                       .map((r) => (
@@ -1994,9 +2119,8 @@ export function AdminSystemPage({
               </form>
             </section>
 
-            {data.landmarkStats && data.landmarkStats.length > 0 && (
-              <section className="bg-white rounded-xl border border-[#E2E8F0] p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <section className="bg-white rounded-xl border border-[#E2E8F0] p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                   <h2 className="text-base font-extrabold text-[#0F172A]">
                     Hiệu quả phòng trọ &amp; Quản lý Điểm mốc / Khu vực
                   </h2>
@@ -2034,7 +2158,7 @@ export function AdminSystemPage({
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                  {data.landmarkStats.map((ls) => {
+                  {(data.landmarkStats ?? []).map((ls) => {
                     const lmObj = landmarks.find((l) => l.landmarkId === ls.landmarkId);
                     const availPct =
                       ls.totalRooms > 0 ? Math.round((ls.availableRooms / ls.totalRooms) * 100) : 0;
@@ -2142,8 +2266,7 @@ export function AdminSystemPage({
                     ))}
                   </div>
                 </div>
-              </section>
-            )}
+            </section>
 
             <section className="bg-white rounded-xl border border-[#E2E8F0] p-5 divide-y divide-[#F1F5F9]">
               <div className="pb-3 flex flex-wrap items-center justify-between gap-2">
@@ -2188,20 +2311,27 @@ export function AdminSystemPage({
       </main>
 
       {/* Modal: Create / Edit Room by Admin */}
-      {roomModalOpen && (
-        <LandlordRoomModal
-          editingRoom={editingRoom}
-          wards={wards}
-          landmarks={landmarks}
-          amenities={amenities}
-          defaultZaloPhone={currentUser.zaloPhone ?? currentUser.phone}
-          defaultContactName={currentUser.fullName}
-          suggestedRoomCode={`#P${Math.max(138, ...data.rooms.map((r) => Number(r.roomCode.replace(/\D/g, '')) || 0)) + 1}`}
-          ownerOptions={data.users.filter((u) => u.role === 'LANDLORD' || u.role === 'ADMIN')}
-          onClose={() => setRoomModalOpen(false)}
-          onSave={handleSaveRoom}
-        />
-      )}
+      {roomModalOpen && (() => {
+        const sortedOwners = [
+          ...data.users.filter((u) => u.role === 'LANDLORD'),
+          ...data.users.filter((u) => u.role === 'ADMIN'),
+        ];
+        const defaultOwner = sortedOwners[0];
+        return (
+          <LandlordRoomModal
+            editingRoom={editingRoom}
+            wards={wards}
+            landmarks={landmarks}
+            amenities={amenities}
+            defaultZaloPhone={defaultOwner?.zaloPhone ?? defaultOwner?.phone ?? currentUser.phone}
+            defaultContactName={defaultOwner?.fullName ?? currentUser.fullName}
+            suggestedRoomCode={`#P${Math.max(138, ...data.rooms.map((r) => Number(r.roomCode.replace(/\D/g, '')) || 0)) + 1}`}
+            ownerOptions={sortedOwners}
+            onClose={() => setRoomModalOpen(false)}
+            onSave={handleSaveRoom}
+          />
+        );
+      })()}
 
       {/* Modal: Thêm Khu vực / Phường mới */}
       {wardModalOpen && (
@@ -2470,7 +2600,7 @@ export function AdminSystemPage({
                       className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
                     />
                   </div>
-                ) : (
+                ) : userForm.role !== 'CUSTOMER' ? (
                   <div>
                     <label className="block text-xs font-bold text-[#334155] mb-1">Mã PIN 4 số</label>
                     <input
@@ -2480,10 +2610,11 @@ export function AdminSystemPage({
                       onChange={(e) =>
                         setUserForm({ ...userForm, quickPin: e.target.value.replace(/\D/g, '') })
                       }
+                      placeholder="Bỏ trống để giữ nguyên"
                       className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-bold"
                     />
                   </div>
-                )}
+                ) : null}
               </div>
 
               <div className="flex flex-wrap items-center gap-5 pt-1 text-xs font-semibold text-[#334155]">

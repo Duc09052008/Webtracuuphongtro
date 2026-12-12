@@ -42,7 +42,7 @@ type RouteView =
   | { name: 'saved' }
   | { name: 'landlord' }
   | { name: 'admin' }
-  | { name: 'auth'; mode: 'login' | 'register' };
+  | { name: 'auth'; mode: 'login' | 'register'; initialRole?: 'CUSTOMER' | 'LANDLORD' };
 
 const DEFAULT_FILTERS: DirectoryFilters = {
   q: '',
@@ -153,8 +153,9 @@ export function App() {
     bookedRooms: 0,
   });
 
-  const [quickZaloRoom, setQuickZaloRoom] = useState<{ room: Room; est?: number } | null>(null);
+  const [quickZaloRoom, setQuickZaloRoom] = useState<{ room: Room; est?: number; initialTab?: 'qr' | 'schedule' } | null>(null);
   const [compareRooms, setCompareRooms] = useState<Room[]>([]);
+  const returnAfterAuthRef = useRef<{ route: RouteView; path: string } | null>(null);
   const lastTrackedRef = useRef<{ key: string; ts: number }>({ key: '', ts: 0 });
   const lastActivityRef = useRef<number>(Date.now());
   const wasActiveRef = useRef<boolean>(true);
@@ -356,6 +357,9 @@ export function App() {
   const handleSelectWardFromNav = (wardId: number | null) => {
     setFilters((prev) => ({
       ...prev,
+      q: '',
+      landmarkId: null,
+      maxDistance: null,
       wardIds: wardId === null ? [] : [wardId],
     }));
   };
@@ -367,14 +371,22 @@ export function App() {
 
   const handleToggleSave = async (room: Room) => {
     if (!currentUser) {
+      const currentMeta = resolveRouteMeta(route);
+      if (route.name !== 'auth') {
+        returnAfterAuthRef.current = { route, path: currentMeta.pagePath };
+      }
       navigate({ name: 'auth', mode: 'login' }, '/dang-nhap');
       return;
     }
     const nextSaved = !room.isSaved;
-    if (nextSaved) await saveRoom(room.roomId);
-    else await unsaveRoom(room.roomId);
+    try {
+      if (nextSaved) await saveRoom(room.roomId);
+      else await unsaveRoom(room.roomId);
+    } catch {
+      return;
+    }
 
-    // Optimistically update local views
+    // Optimistically update local views while preserving areaAvgPrice & recentLogs
     setBootstrap((prev) =>
       prev
         ? {
@@ -391,6 +403,7 @@ export function App() {
     setDetailData((prev) =>
       prev
         ? {
+            ...prev,
             room:
               prev.room.roomId === room.roomId
                 ? { ...prev.room, isSaved: nextSaved }
@@ -407,9 +420,15 @@ export function App() {
     setCurrentUser(user);
     await loadBootstrap();
     if (user.role === 'ADMIN') {
+      returnAfterAuthRef.current = null;
       navigate({ name: 'admin' }, '/admin');
     } else if (user.role === 'LANDLORD') {
+      returnAfterAuthRef.current = null;
       navigate({ name: 'landlord' }, '/chu-tro');
+    } else if (returnAfterAuthRef.current) {
+      const target = returnAfterAuthRef.current;
+      returnAfterAuthRef.current = null;
+      navigate(target.route, target.path);
     } else {
       navigate({ name: 'landing' }, '/');
     }
@@ -540,6 +559,7 @@ export function App() {
         onNavigateHome={() => navigate({ name: 'landing' }, '/')}
         onNavigateDirectory={() => navigate({ name: 'directory' }, '/phong-tro')}
         onViewRoom={handleOpenDetail}
+        onLogout={handleLogout}
       />
     );
   }
@@ -635,7 +655,9 @@ export function App() {
           onLogout={handleLogout}
         />
         <AuthPage
+          key={`${route.mode}-${route.initialRole ?? 'CUSTOMER'}`}
           initialMode={route.mode}
+          initialRole={route.initialRole}
           onAuthSuccess={handleAuthSuccess}
           onNavigateHome={() => navigate({ name: 'landing' }, '/')}
         />
@@ -809,7 +831,7 @@ export function App() {
                   navigate({ name: 'directory' }, '/phong-tro');
                 }}
                 onOpenDetail={handleOpenDetail}
-                onQuickZalo={(room, est) => setQuickZaloRoom({ room, est })}
+                onQuickZalo={(room, est, initialTab) => setQuickZaloRoom({ room, est, initialTab })}
                 onToggleSave={handleToggleSave}
               />
             )}
@@ -844,7 +866,7 @@ export function App() {
             </button>
             <button
               type="button"
-              onClick={() => navigate({ name: 'auth', mode: 'register' }, '/dang-ky')}
+              onClick={() => navigate({ name: 'auth', mode: 'register', initialRole: 'LANDLORD' }, '/dang-ky')}
               className="hover:text-[#0F766E] cursor-pointer"
             >
               Đăng ký chủ trọ
@@ -897,8 +919,11 @@ export function App() {
       )}
 
       <ZaloConnectModal
+        key={quickZaloRoom ? `${quickZaloRoom.room.roomId}-${quickZaloRoom.initialTab ?? 'qr'}` : 'closed'}
         room={quickZaloRoom?.room ?? null}
         estimatedMonthlyTotal={quickZaloRoom?.est}
+        initialTab={quickZaloRoom?.initialTab}
+        currentUser={currentUser}
         onClose={() => setQuickZaloRoom(null)}
         onOpenDetail={handleOpenDetail}
       />

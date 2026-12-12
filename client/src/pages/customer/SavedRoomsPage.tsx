@@ -253,6 +253,8 @@ export function SavedRoomsPage({
                         ? 'Chủ đã chốt lịch hẹn'
                         : inq.leadStatus === 'CANCELLED'
                         ? 'Đã hủy lịch'
+                        : inq.appointmentNote?.includes('Hẹn xem')
+                        ? 'Đã gửi lịch · Chờ chủ xác nhận'
                         : 'Đang chờ chủ phản hồi'}
                     </span>
                   </div>
@@ -347,13 +349,19 @@ export function SavedRoomsPage({
                     {rep.details || rep.roomTitle} • {formatRelativeTime(rep.createdAt)}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onOpenDetail({ roomId: rep.roomId, roomCode: rep.roomCode } as Room)}
-                  className="h-8 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-xs font-bold text-[#334155] cursor-pointer"
-                >
-                  Xem chi tiết
-                </button>
+                {rep.roomApprovalStatus === 'REJECTED' ? (
+                  <span className="h-8 px-3 rounded-lg bg-slate-100 border border-[#E2E8F0] text-xs font-semibold text-[#475569] inline-flex items-center">
+                    Tin đã bị ẩn
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDetail({ roomId: rep.roomId, roomCode: rep.roomCode } as Room)}
+                    className="h-8 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-xs font-bold text-[#334155] cursor-pointer"
+                  >
+                    Xem chi tiết
+                  </button>
+                )}
               </div>
             ))}
           </div>

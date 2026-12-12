@@ -20,7 +20,7 @@ import {
   Wifi,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RoomCard } from '../../components/RoomCard';
 import type {
   Amenity,
@@ -104,6 +104,15 @@ export function DirectoryPage({
   const [showAllLandmarks, setShowAllLandmarks] = useState(false);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+
+  useEffect(() => {
+    setPage(1);
+  }, [filters]);
+
+  const goToPage = (nextPage: number) => {
+    setPage(nextPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const featuredWards = useMemo(
     () => (showAllWards ? wards : wards.filter((w) => w.isFilterFeatured).slice(0, 5)),
@@ -450,7 +459,7 @@ export function DirectoryPage({
                       onChange={() =>
                         updateFilters({
                           landmarkId: lm.landmarkId,
-                          maxDistance: filters.maxDistance ?? defaultRadius,
+                          maxDistance: defaultRadius,
                         })
                       }
                       className="w-4 h-4 border-[#CBD5E1] accent-[#0F766E] shrink-0"
@@ -850,7 +859,7 @@ export function DirectoryPage({
                     <button
                       type="button"
                       disabled={currentPage <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      onClick={() => goToPage(Math.max(1, currentPage - 1))}
                       className="h-9 px-2.5 rounded-lg border border-[#E2E8F0] text-sm font-medium text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer inline-flex items-center"
                     >
                       <ChevronLeft className="w-4 h-4" />
@@ -862,7 +871,7 @@ export function DirectoryPage({
                         <button
                           key={pageNum}
                           type="button"
-                          onClick={() => setPage(pageNum)}
+                          onClick={() => goToPage(pageNum)}
                           className={`w-9 h-9 rounded-lg text-sm font-bold transition-colors cursor-pointer ${
                             pageNum === currentPage
                               ? 'bg-[#0F766E] text-white'
@@ -877,7 +886,7 @@ export function DirectoryPage({
                     <button
                       type="button"
                       disabled={currentPage >= totalPages}
-                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      onClick={() => goToPage(Math.min(totalPages, currentPage + 1))}
                       className="h-9 px-2.5 rounded-lg border border-[#E2E8F0] text-sm font-medium text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer inline-flex items-center"
                     >
                       <ChevronRight className="w-4 h-4" />

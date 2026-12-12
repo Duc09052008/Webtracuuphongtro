@@ -138,6 +138,17 @@ export interface CustomerReportItem {
   reportStatus: 'OPEN' | 'RESOLVED';
   resolutionType?: string | null;
   createdAt: string;
+  roomApprovalStatus?: ApprovalStatus;
+}
+
+export interface LandlordOpenReportItem {
+  reportId: number;
+  roomId: number;
+  roomCode: string;
+  roomTitle: string;
+  reason: string;
+  details?: string | null;
+  createdAt: string;
 }
 
 export interface BootstrapData {
@@ -348,6 +359,9 @@ export interface AdminOverviewResponse {
     resolutionType?: string | null;
     createdAt: string;
     reporterName: string;
+    ownerPhone?: string | null;
+    reporterPhone?: string | null;
+    roomApprovalStatus?: ApprovalStatus;
   }[];
   logs: {
     logId: number;

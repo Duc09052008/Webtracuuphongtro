@@ -1,16 +1,22 @@
 import { ArrowLeft, Building2, KeyRound, Lock, Mail, Phone, ShieldCheck, User } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { loginUser, registerUser, setStoredToken } from '../../api';
 import { NexusLogo } from '../../components/Icons';
 import type { AuthUser } from '../../types';
 
 interface AuthPageProps {
   initialMode: 'login' | 'register';
+  initialRole?: 'CUSTOMER' | 'LANDLORD';
   onAuthSuccess: (user: AuthUser) => void;
   onNavigateHome: () => void;
 }
 
-export function AuthPage({ initialMode, onAuthSuccess, onNavigateHome }: AuthPageProps) {
+export function AuthPage({
+  initialMode,
+  initialRole = 'CUSTOMER',
+  onAuthSuccess,
+  onNavigateHome,
+}: AuthPageProps) {
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,8 +28,19 @@ export function AuthPage({ initialMode, onAuthSuccess, onNavigateHome }: AuthPag
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [regPassword, setRegPassword] = useState('');
-  const [regRole, setRegRole] = useState<'CUSTOMER' | 'LANDLORD'>('CUSTOMER');
+  const [regRole, setRegRole] = useState<'CUSTOMER' | 'LANDLORD'>(initialRole);
   const [quickPin, setQuickPin] = useState('2026');
+
+  useEffect(() => {
+    setMode(initialMode);
+    setError(null);
+  }, [initialMode]);
+
+  useEffect(() => {
+    if (initialRole) {
+      setRegRole(initialRole);
+    }
+  }, [initialRole]);
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();

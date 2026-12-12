@@ -24,7 +24,7 @@ public static class LandlordEndpoints
             var summary = await RoomQueries.GetOwnerSummaryStatsAsync(db, user.UserId);
 
             var recentInquiries = (await db.QueryAsync<LandlordInquiryRowDto>("""
-                SELECT TOP 20
+                SELECT TOP 100
                     zi.InquiryId, zi.RoomId, r.RoomCode, r.Status AS RoomStatus,
                     zi.CustomerName, zi.CustomerPhone,
                     zi.EstimatedMonthlyTotal, zi.Channel, zi.LeadStatus, zi.AppointmentNote, zi.CreatedAt
@@ -62,6 +62,42 @@ public static class LandlordEndpoints
                 """,
                 new { OwnerId = user.UserId })).ToList();
 
+            var openReports = (await db.QueryAsync<LandlordOpenReportDto>("""
+                SELECT
+                    rep.ReportId, rep.RoomId, r.RoomCode, r.Title AS RoomTitle,
+                    rep.Reason, rep.Details, rep.CreatedAt
+                FROM dbo.RoomReports rep
+                INNER JOIN dbo.Rooms r ON r.RoomId = rep.RoomId
+                WHERE r.OwnerUserId = @OwnerId AND rep.ReportStatus = N'OPEN'
+                ORDER BY rep.CreatedAt DESC
+                """,
+                new { OwnerId = user.UserId })).ToList();
+
+            var rejectionRows = (await db.QueryAsync<LandlordRoomRejectionDto>("""
+                SELECT l.RoomId, l.Note, l.ChangedAt
+                FROM dbo.StatusChangeLogs l
+                INNER JOIN dbo.Rooms r ON r.RoomId = l.RoomId
+                WHERE r.OwnerUserId = @OwnerId AND r.ApprovalStatus = N'REJECTED'
+                  AND l.Note LIKE N'%REJECTED%'
+                ORDER BY l.ChangedAt DESC
+                """,
+                new { OwnerId = user.UserId })).ToList();
+            var rejectionNotes = rejectionRows
+                .GroupBy(x => x.RoomId)
+                .ToDictionary(g => g.Key, g => g.First().Note ?? string.Empty);
+
+            var allCodes = await db.QueryAsync<string>("SELECT RoomCode FROM dbo.Rooms");
+            var maxCodeNum = 137;
+            foreach (var code in allCodes)
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(code ?? string.Empty, @"(\d+)");
+                if (m.Success && int.TryParse(m.Groups[1].Value, out var num) && num > maxCodeNum && num < 900)
+                {
+                    maxCodeNum = num;
+                }
+            }
+            var nextSuggestedRoomCode = $"#P{maxCodeNum + 1}";
+
             var penaltyCount = await db.QuerySingleAsync<int>(
                 "SELECT PenaltyCount FROM dbo.Users WHERE UserId = @OwnerId",
                 new { OwnerId = user.UserId });
@@ -77,6 +113,9 @@ public static class LandlordEndpoints
                 recentInquiries,
                 tenants,
                 recentBills,
+                openReports,
+                rejectionNotes,
+                nextSuggestedRoomCode,
                 trustStats = new
                 {
                     trustScore,
@@ -404,7 +443,7 @@ public static class LandlordEndpoints
 
             var elecAmount = elecUnits * room.ElectricityPrice;
             var waterAmount = waterUnits * room.WaterPrice;
-            var fixedFees = room.WifiFee + room.GarbageFee + room.ParkingFee;
+            var fixedFees = room.ShowDetailedFees ? (room.WifiFee + room.GarbageFee + room.ParkingFee) : 0;
             var extraFee = Math.Max(0, req.ExtraFee);
             var totalAmount = room.MonthlyPrice + elecAmount + waterAmount + fixedFees + extraFee;
             var billingMonth = string.IsNullOrWhiteSpace(req.BillingMonth) ? DateTime.Now.ToString("yyyy-MM") : req.BillingMonth.Trim();
@@ -416,7 +455,7 @@ public static class LandlordEndpoints
                 (RoomId, BillingMonth, TenantName, TenantPhone, BaseRent, OldElec, NewElec, ElecAmount, OldWater, NewWater, WaterAmount, FixedFees, ExtraFee, TotalAmount, IsPaid, PaidAt, Note)
                 OUTPUT INSERTED.BillId
                 VALUES
-                (@RoomId, @BillingMonth, @TenantName, @TenantPhone, @BaseRent, @OldElec, @NewElec, @ElecAmount, @OldWater, @NewWater, @WaterAmount, @FixedFees, @ExtraFee, @TotalAmount, @IsPaid, @PaidAt, @Note)
+                (@RoomId, @BillingMonth, @TenantName, @TenantPhone, @BaseRent, @OldElec, @NewElec, @ElecAmount, @OldWater, @NewWater, @WaterAmount, @FixedFees, @ExtraFee, @TotalAmount, @IsPaid, CASE WHEN @IsPaid = 1 THEN SYSDATETIME() ELSE NULL END, @Note)
                 """,
                 new
                 {
@@ -435,7 +474,6 @@ public static class LandlordEndpoints
                     ExtraFee = extraFee,
                     TotalAmount = totalAmount,
                     IsPaid = req.IsPaid,
-                    PaidAt = req.IsPaid ? DateTime.UtcNow : (DateTime?)null,
                     Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim()
                 });
 

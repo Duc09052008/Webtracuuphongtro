@@ -19,7 +19,7 @@ public static class AdminEndpoints
             var stats = await db.QuerySingleAsync("""
                 SELECT
                     (SELECT COUNT(*) FROM dbo.Rooms) AS totalRooms,
-                    (SELECT COUNT(*) FROM dbo.Rooms WHERE ApprovalStatus = N'APPROVED' AND Status = N'AVAILABLE') AS availableApprovedRooms,
+                    (SELECT COUNT(*) FROM dbo.Rooms r INNER JOIN dbo.Users u ON u.UserId = r.OwnerUserId WHERE r.ApprovalStatus = N'APPROVED' AND r.Status = N'AVAILABLE' AND u.IsActive = 1) AS availableApprovedRooms,
                     (SELECT COUNT(*) FROM dbo.Rooms WHERE ApprovalStatus = N'PENDING') AS pendingRooms,
                     (SELECT COUNT(*) FROM dbo.Users WHERE Role = N'LANDLORD') AS totalLandlords,
                     (SELECT COUNT(*) FROM dbo.Users WHERE Role = N'CUSTOMER') AS totalCustomers,
@@ -47,7 +47,10 @@ public static class AdminEndpoints
                     rep.ReportId, rep.RoomId, r.RoomCode, r.Title AS RoomTitle, r.OwnerUserId,
                     owner.FullName AS OwnerName, owner.PenaltyCount AS OwnerPenaltyCount,
                     rep.Reason, rep.Details, rep.ReportStatus, rep.ResolutionType, rep.CreatedAt,
-                    ISNULL(u.FullName, N'Khách vãng lai') AS ReporterName
+                    ISNULL(u.FullName, N'Khách vãng lai') AS ReporterName,
+                    COALESCE(NULLIF(owner.ZaloPhone, N''), owner.Phone) AS OwnerPhone,
+                    COALESCE(NULLIF(u.ZaloPhone, N''), u.Phone) AS ReporterPhone,
+                    r.ApprovalStatus AS RoomApprovalStatus
                 FROM dbo.RoomReports rep
                 INNER JOIN dbo.Rooms r ON r.RoomId = rep.RoomId
                 INNER JOIN dbo.Users owner ON owner.UserId = r.OwnerUserId
@@ -69,11 +72,12 @@ public static class AdminEndpoints
                 SELECT
                     l.LandmarkId, l.Name, l.ShortName,
                     COUNT(r.RoomId) AS TotalRooms,
-                    ISNULL(SUM(CASE WHEN r.Status = N'AVAILABLE' AND r.ApprovalStatus = N'APPROVED' THEN 1 ELSE 0 END), 0) AS AvailableRooms,
+                    ISNULL(SUM(CASE WHEN r.Status = N'AVAILABLE' AND r.ApprovalStatus = N'APPROVED' AND owner.IsActive = 1 THEN 1 ELSE 0 END), 0) AS AvailableRooms,
                     ISNULL(SUM(r.ViewCount), 0) AS TotalViews,
                     (SELECT COUNT(*) FROM dbo.ZaloInquiries zi INNER JOIN dbo.Rooms r2 ON r2.RoomId = zi.RoomId WHERE r2.PrimaryLandmarkId = l.LandmarkId) AS TotalInquiries
                 FROM dbo.Landmarks l
                 LEFT JOIN dbo.Rooms r ON r.PrimaryLandmarkId = l.LandmarkId
+                LEFT JOIN dbo.Users owner ON owner.UserId = r.OwnerUserId
                 GROUP BY l.LandmarkId, l.Name, l.ShortName, l.SortOrder
                 ORDER BY l.SortOrder
                 """)).ToList();
@@ -115,11 +119,16 @@ public static class AdminEndpoints
 
             if (rows == 0) return Results.NotFound(new { message = "Không tìm thấy phòng." });
 
+            var reasonText = string.IsNullOrWhiteSpace(req.Reason) ? null : req.Reason.Trim();
+            var logNote = reasonText is not null
+                ? $"Admin cập nhật kiểm duyệt: {status} — Lý do: {reasonText}"
+                : $"Admin cập nhật kiểm duyệt: {status}";
+
             await db.ExecuteAsync(
                 "INSERT INTO dbo.StatusChangeLogs (RoomId, ActorUserId, OldStatus, NewStatus, Note) SELECT RoomId, @ActorId, Status, Status, @Note FROM dbo.Rooms WHERE RoomId = @RoomId",
-                new { RoomId = roomId, ActorId = user!.UserId, Note = $"Admin cập nhật kiểm duyệt: {status}" });
+                new { RoomId = roomId, ActorId = user!.UserId, Note = logNote });
 
-            return Results.Ok(new { roomId, approvalStatus = status });
+            return Results.Ok(new { roomId, approvalStatus = status, reason = reasonText });
         });
 
         // Dedicated ADMIN room management endpoints (separate from Landlord self-portal)
@@ -207,6 +216,10 @@ public static class AdminEndpoints
             var fullName = (req.FullName ?? string.Empty).Trim();
             var email = (req.Email ?? string.Empty).Trim().ToLowerInvariant();
             var phone = (req.Phone ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(email))
+            {
+                return Results.BadRequest(new { message = "Họ tên và Email không được để trống." });
+            }
             var role = (req.Role ?? "CUSTOMER").Trim().ToUpperInvariant();
             if (role != "CUSTOMER" && role != "LANDLORD" && role != "ADMIN") role = "CUSTOMER";
 
@@ -274,6 +287,10 @@ public static class AdminEndpoints
             var fullName = (req.FullName ?? string.Empty).Trim();
             var email = (req.Email ?? string.Empty).Trim().ToLowerInvariant();
             var phone = (req.Phone ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(email))
+            {
+                return Results.BadRequest(new { message = "Họ tên và Email không được để trống." });
+            }
             var role = (req.Role ?? "CUSTOMER").Trim().ToUpperInvariant();
             if (role != "CUSTOMER" && role != "LANDLORD" && role != "ADMIN") role = "CUSTOMER";
 
@@ -315,18 +332,18 @@ public static class AdminEndpoints
                 return Results.Conflict(new { message = "Email hoặc SĐT đã thuộc về tài khoản khác." });
             }
 
-            var pin = !string.IsNullOrWhiteSpace(req.QuickPin) && req.QuickPin.Trim().Length == 4
+            var pin = (role == "LANDLORD" || role == "ADMIN") && !string.IsNullOrWhiteSpace(req.QuickPin) && req.QuickPin.Trim().Length == 4
                 ? req.QuickPin.Trim()
                 : null;
 
-            await db.ExecuteAsync("""
+            var updatedRows = await db.ExecuteAsync("""
                 UPDATE dbo.Users
                 SET FullName = @FullName,
                     Email = @Email,
                     Phone = @Phone,
                     Role = @Role,
                     ZaloPhone = @ZaloPhone,
-                    QuickPin = COALESCE(@QuickPin, QuickPin),
+                    QuickPin = CASE WHEN @Role = N'CUSTOMER' THEN NULL ELSE COALESCE(@QuickPin, QuickPin) END,
                     IsVerified = @IsVerified,
                     IsActive = @IsActive
                 WHERE UserId = @UserId
@@ -344,6 +361,7 @@ public static class AdminEndpoints
                     req.IsActive
                 });
 
+            if (updatedRows == 0) return Results.NotFound(new { message = "Không tìm thấy tài khoản." });
             return Results.Ok(new { updated = true });
         });
 
@@ -363,9 +381,16 @@ public static class AdminEndpoints
             }
 
             var hash = SecurityService.HashPassword(req.NewPassword);
-            var pin = !string.IsNullOrWhiteSpace(req.NewQuickPin) && req.NewQuickPin.Trim().Length == 4
-                ? req.NewQuickPin.Trim()
-                : null;
+            string? pin = null;
+            if (!string.IsNullOrWhiteSpace(req.NewQuickPin))
+            {
+                var trimmedPin = req.NewQuickPin.Trim();
+                if (trimmedPin.Length != 4 || !trimmedPin.All(char.IsDigit))
+                {
+                    return Results.BadRequest(new { message = "Mã PIN nhanh phải gồm đúng 4 chữ số." });
+                }
+                pin = trimmedPin;
+            }
 
             var rows = await db.ExecuteAsync("""
                 UPDATE dbo.Users
@@ -402,6 +427,7 @@ public static class AdminEndpoints
 
             await db.ExecuteAsync("UPDATE dbo.ZaloInquiries SET CustomerUserId = NULL WHERE CustomerUserId = @UserId", new { UserId = userId });
             await db.ExecuteAsync("UPDATE dbo.RoomReports SET ReporterUserId = NULL WHERE ReporterUserId = @UserId", new { UserId = userId });
+            await db.ExecuteAsync("UPDATE dbo.RoomVerifications SET VerifierUserId = NULL WHERE VerifierUserId = @UserId", new { UserId = userId });
             await db.ExecuteAsync("UPDATE dbo.StatusChangeLogs SET ActorUserId = NULL WHERE ActorUserId = @UserId", new { UserId = userId });
             var rows = await db.ExecuteAsync("DELETE FROM dbo.Users WHERE UserId = @UserId", new { UserId = userId });
             if (rows == 0) return Results.NotFound(new { message = "Không tìm thấy tài khoản." });
@@ -692,7 +718,7 @@ public static class AdminEndpoints
                     (SELECT COUNT(*) FROM dbo.VisitorSessions WHERE IsClosed = 0 AND DeviceType <> N'Bot' AND LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME())) AS OnlineNow,
                     (SELECT COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) FROM dbo.VisitorSessions WHERE IsClosed = 0 AND DeviceType <> N'Bot' AND LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME())) AS OnlineDevices,
                     (SELECT COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) FROM dbo.VisitorSessions WHERE IsClosed = 0 AND DeviceType <> N'Bot' AND IsTabVisible = 1 AND LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME())) AS ActiveViewingNow,
-                    (SELECT COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) FROM dbo.VisitorSessions WHERE IsClosed = 0 AND DeviceType <> N'Bot' AND IsTabVisible = 0 AND LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME())) AS IdleHangingNow,
+                    (SELECT COUNT(DISTINCT COALESCE(NULLIF(s.DeviceId, N''), s.SessionId)) FROM dbo.VisitorSessions s WHERE s.IsClosed = 0 AND s.DeviceType <> N'Bot' AND s.IsTabVisible = 0 AND s.LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME()) AND NOT EXISTS (SELECT 1 FROM dbo.VisitorSessions s2 WHERE COALESCE(NULLIF(s2.DeviceId, N''), s2.SessionId) = COALESCE(NULLIF(s.DeviceId, N''), s.SessionId) AND s2.IsClosed = 0 AND s2.DeviceType <> N'Bot' AND s2.IsTabVisible = 1 AND s2.LastSeenAt >= DATEADD(SECOND, -90, SYSDATETIME()))) AS IdleHangingNow,
                     (SELECT COUNT(*) FROM dbo.VisitorLogs WHERE DeviceType <> N'Bot' AND PageName <> N'admin' AND VisitedAt >= CAST(SYSDATETIME() AS DATE)) AS TodayVisits,
                     (SELECT COUNT(DISTINCT COALESCE(NULLIF(DeviceId, N''), SessionId)) FROM dbo.VisitorLogs WHERE DeviceType <> N'Bot' AND PageName <> N'admin' AND VisitedAt >= CAST(SYSDATETIME() AS DATE)) AS TodayUniqueSessions,
                     (SELECT COUNT(*) FROM dbo.VisitorLogs WHERE DeviceType <> N'Bot' AND PageName <> N'admin' AND VisitedAt >= DATEADD(HOUR, -@HoursBack, SYSDATETIME())) AS RangeVisits,

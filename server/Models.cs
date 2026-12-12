@@ -177,7 +177,7 @@ public sealed record VerifyRoomRequest(
     string? Note
 );
 
-public sealed record ApprovalUpdateRequest(string ApprovalStatus);
+public sealed record ApprovalUpdateRequest(string ApprovalStatus, string? Reason = null);
 
 public sealed record UserStatusUpdateRequest(bool? IsActive, bool? IsVerified);
 
@@ -386,7 +386,10 @@ public sealed record AdminReportRowDto(
     string ReportStatus,
     string? ResolutionType,
     DateTime CreatedAt,
-    string ReporterName
+    string ReporterName,
+    string? OwnerPhone = null,
+    string? ReporterPhone = null,
+    string RoomApprovalStatus = "APPROVED"
 );
 
 public sealed record AdminLogRowDto(
@@ -434,7 +437,24 @@ public sealed record CustomerReportRowDto(
     string? Details,
     string ReportStatus,
     string? ResolutionType,
+    DateTime CreatedAt,
+    string RoomApprovalStatus = "APPROVED"
+);
+
+public sealed record LandlordOpenReportDto(
+    int ReportId,
+    int RoomId,
+    string RoomCode,
+    string RoomTitle,
+    string Reason,
+    string? Details,
     DateTime CreatedAt
+);
+
+public sealed record LandlordRoomRejectionDto(
+    int RoomId,
+    string? Note,
+    DateTime ChangedAt
 );
 
 public sealed record LandlordInquiryRowDto(

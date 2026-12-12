@@ -345,12 +345,12 @@ public static class PublicEndpoints
 
             if (tokenUser is not null)
             {
-                var u = await db.QuerySingleOrDefaultAsync<(string FullName, string Phone)?>(
-                    "SELECT FullName, Phone FROM dbo.Users WHERE UserId = @UserId", new { tokenUser.UserId });
+                var u = await db.QuerySingleOrDefaultAsync<(string FullName, string? EffectivePhone)?>(
+                    "SELECT FullName, COALESCE(NULLIF(ZaloPhone, N''), Phone) FROM dbo.Users WHERE UserId = @UserId", new { tokenUser.UserId });
                 if (u is not null)
                 {
                     custName = u.Value.FullName;
-                    custPhone = u.Value.Phone;
+                    custPhone = u.Value.EffectivePhone;
                 }
             }
 
@@ -363,12 +363,10 @@ public static class PublicEndpoints
                 custPhone = req.CustomerPhone.Trim();
             }
 
-            var reqLeadStatus = (req.LeadStatus ?? string.Empty).Trim().ToUpperInvariant();
-            var leadStatus = (reqLeadStatus == "SCHEDULED" || !string.IsNullOrWhiteSpace(req.AppointmentNote))
-                ? "SCHEDULED"
-                : "NEW";
+            // Customer-created inquiries always start as NEW until the landlord confirms the viewing schedule
+            var leadStatus = "NEW";
             var note = string.IsNullOrWhiteSpace(req.AppointmentNote)
-                ? (leadStatus == "SCHEDULED" ? "Khách đặt lịch xem phòng qua web" : "Khách bấm liên hệ qua web")
+                ? "Khách bấm liên hệ qua web"
                 : req.AppointmentNote.Trim();
 
             await db.ExecuteAsync("""

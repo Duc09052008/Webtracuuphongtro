@@ -10,6 +10,7 @@ import type {
   CustomerReportItem,
   DirectoryFilters,
   LandlordInquiry,
+  LandlordOpenReportItem,
   LandlordTrustStats,
   LeadStatus,
   MonthlyBill,
@@ -510,9 +511,23 @@ function decorateRooms(db: StaticDbState, rooms: Room[], userId?: number | null)
   const savedSet = new Set(userId ? db.savedByUser[userId] ?? [] : []);
   const verifications = db.verifications ?? [];
   return rooms.map((r) => {
+    const owner = db.users.find((u) => u.userId === r.ownerUserId);
+    const ward = db.wards.find((w) => w.wardId === r.wardId);
+    const landmark = db.landmarks.find((l) => l.landmarkId === r.primaryLandmarkId);
     const ownerTrust = computeOwnerTrustScore(db, r.ownerUserId);
+    const sortedImages = [...(r.images ?? [])].sort(
+      (a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.sortOrder - b.sortOrder || a.imageId - b.imageId
+    );
     return {
       ...r,
+      ownerName: owner?.fullName ?? r.ownerName,
+      ownerVerified: owner ? owner.isVerified : r.ownerVerified,
+      wardName: ward?.name ?? r.wardName,
+      district: ward?.district ?? r.district,
+      landmarkName: landmark?.name ?? r.landmarkName,
+      landmarkShortName: landmark?.shortName ?? r.landmarkShortName,
+      primaryImageUrl: sortedImages[0]?.imageUrl ?? r.primaryImageUrl,
+      images: sortedImages,
       inquiryCount: db.inquiries.filter((i) => i.roomId === r.roomId).length,
       verifiedMatchCount: verifications.filter((v) => v.roomId === r.roomId && v.isAccurate).length,
       openReportCount: db.reports.filter((rep) => rep.roomId === r.roomId && rep.reportStatus === 'OPEN').length,
@@ -819,14 +834,9 @@ export const staticApi = {
     }
     const nextId = Math.max(0, ...db.inquiries.map((i) => i.inquiryId)) + 1;
     const custName = appointment?.customerName?.trim() || user?.fullName || 'Khách vãng lai';
-    const custPhone = appointment?.customerPhone?.trim() || user?.phone || null;
-    const leadStatus: LeadStatus =
-      appointment?.leadStatus === 'SCHEDULED' || appointment?.appointmentNote?.trim()
-        ? 'SCHEDULED'
-        : 'NEW';
-    const note =
-      appointment?.appointmentNote?.trim() ||
-      (leadStatus === 'SCHEDULED' ? 'Khách đặt lịch xem phòng qua web' : 'Khách bấm liên hệ qua web');
+    const custPhone = appointment?.customerPhone?.trim() || user?.zaloPhone || user?.phone || null;
+    const leadStatus: LeadStatus = 'NEW';
+    const note = appointment?.appointmentNote?.trim() || 'Khách bấm liên hệ qua web';
     db.inquiries.unshift({
       inquiryId: nextId,
       roomId,
@@ -991,18 +1001,22 @@ export const staticApi = {
     const user = currentStaticUser(db, token);
     if (!user) throw new Error('Vui lòng đăng nhập.');
     const items = db.reports
-      .filter((rep) => rep.reporterUserId === user.userId || rep.reporterName === user.fullName)
-      .map((rep) => ({
-        reportId: rep.reportId,
-        roomId: rep.roomId,
-        roomCode: rep.roomCode,
-        roomTitle: rep.roomTitle,
-        reason: rep.reason,
-        details: rep.details,
-        reportStatus: rep.reportStatus,
-        resolutionType: rep.resolutionType,
-        createdAt: rep.createdAt,
-      }));
+      .filter((rep) => rep.reporterUserId === user.userId)
+      .map((rep) => {
+        const rm = db.rooms.find((r) => r.roomId === rep.roomId);
+        return {
+          reportId: rep.reportId,
+          roomId: rep.roomId,
+          roomCode: rep.roomCode,
+          roomTitle: rep.roomTitle,
+          reason: rep.reason,
+          details: rep.details,
+          reportStatus: rep.reportStatus,
+          resolutionType: rep.resolutionType,
+          createdAt: rep.createdAt,
+          roomApprovalStatus: rm?.approvalStatus ?? 'APPROVED',
+        };
+      });
     return { items };
   },
 
@@ -1012,6 +1026,9 @@ export const staticApi = {
     recentInquiries: LandlordInquiry[];
     tenants: RoomTenant[];
     recentBills: MonthlyBill[];
+    openReports: LandlordOpenReportItem[];
+    rejectionNotes: Record<number, string>;
+    nextSuggestedRoomCode: string;
     trustStats?: LandlordTrustStats;
   } {
     const db = loadDb();
@@ -1023,7 +1040,7 @@ export const staticApi = {
     const myIds = new Set(mine.map((r) => r.roomId));
     const recentInquiries = db.inquiries
       .filter((i) => myIds.has(i.roomId))
-      .slice(0, 20)
+      .slice(0, 100)
       .map((i) => {
         const rm = db.rooms.find((r) => r.roomId === i.roomId);
         return {
@@ -1042,6 +1059,31 @@ export const staticApi = {
       });
     const tenants = (db.tenants ?? []).filter((t) => myIds.has(t.roomId));
     const recentBills = (db.bills ?? []).filter((b) => myIds.has(b.roomId));
+    const openReports = db.reports
+      .filter((rep) => myIds.has(rep.roomId) && rep.reportStatus === 'OPEN')
+      .map((rep) => ({
+        reportId: rep.reportId,
+        roomId: rep.roomId,
+        roomCode: rep.roomCode,
+        roomTitle: rep.roomTitle,
+        reason: rep.reason,
+        details: rep.details ?? null,
+        createdAt: rep.createdAt,
+      }));
+    const rejectionNotes: Record<number, string> = {};
+    mine
+      .filter((r) => r.approvalStatus === 'REJECTED')
+      .forEach((r) => {
+        const rejLog = db.logs.find((l) => l.roomId === r.roomId && (l.note ?? '').includes('REJECTED'));
+        if (rejLog?.note) rejectionNotes[r.roomId] = rejLog.note;
+      });
+    let maxCodeNum = 137;
+    db.rooms.forEach((r) => {
+      const m = r.roomCode.match(/(\d+)/);
+      const n = m ? Number(m[1]) : 0;
+      if (n > maxCodeNum && n < 900) maxCodeNum = n;
+    });
+    const nextSuggestedRoomCode = `#P${maxCodeNum + 1}`;
     const decoratedMine = decorateRooms(db, mine, user.userId);
     const trust = computeOwnerTrustScore(db, user.userId);
     return {
@@ -1054,6 +1096,9 @@ export const staticApi = {
       recentInquiries,
       tenants,
       recentBills,
+      openReports,
+      rejectionNotes,
+      nextSuggestedRoomCode,
       trustStats: {
         trustScore: trust.trustScore,
         verifiedMatchCount: decoratedMine.reduce((acc, r) => acc + (r.verifiedMatchCount ?? 0), 0),
@@ -1138,7 +1183,7 @@ export const staticApi = {
       room.waterBillingType === 'PER_PERSON'
         ? Math.max(1, payload.newWater) * room.waterPrice
         : Math.max(0, payload.newWater - payload.oldWater) * room.waterPrice;
-    const fixedFees = room.wifiFee + room.garbageFee + room.parkingFee;
+    const fixedFees = room.showDetailedFees !== false ? room.wifiFee + room.garbageFee + room.parkingFee : 0;
     const extraFee = Math.max(0, payload.extraFee);
     const totalAmount = room.monthlyPrice + elecAmount + waterAmount + fixedFees + extraFee;
     const now = new Date().toISOString();
@@ -1406,8 +1451,17 @@ export const staticApi = {
     if (!room) throw new Error('Không tìm thấy phòng.');
     if (!asAdmin && room.ownerUserId !== user.userId) throw new Error('Không có quyền.');
     db.rooms = db.rooms.filter((r) => r.roomId !== roomId);
+    db.reports = db.reports.filter((rep) => rep.roomId !== roomId);
+    db.inquiries = db.inquiries.filter((inq) => inq.roomId !== roomId);
+    db.logs = db.logs.filter((l) => l.roomId !== roomId);
+    db.tenants = (db.tenants ?? []).filter((t) => t.roomId !== roomId);
+    db.bills = (db.bills ?? []).filter((b) => b.roomId !== roomId);
+    db.verifications = (db.verifications ?? []).filter((v) => v.roomId !== roomId);
+    Object.keys(db.savedByUser).forEach((uid) => {
+      db.savedByUser[Number(uid)] = (db.savedByUser[Number(uid)] ?? []).filter((id) => id !== roomId);
+    });
     saveDb(db);
-    const mine = db.rooms.filter((r) => r.ownerUserId === user.userId);
+    const mine = db.rooms.filter((r) => r.ownerUserId === room.ownerUserId);
     return { deleted: true, summary: { totalRooms: mine.length, availableRooms: mine.filter((r) => r.status === 'AVAILABLE').length, bookedRooms: mine.filter((r) => r.status === 'BOOKED').length } };
   },
 
@@ -1452,14 +1506,23 @@ export const staticApi = {
     return {
       stats: {
         totalRooms: db.rooms.length,
-        availableApprovedRooms: db.rooms.filter((r) => r.approvalStatus === 'APPROVED' && r.status === 'AVAILABLE').length,
+        availableApprovedRooms: getPublicApprovedRooms(db).filter((r) => r.status === 'AVAILABLE').length,
         pendingRooms: db.rooms.filter((r) => r.approvalStatus === 'PENDING').length,
         totalLandlords: db.users.filter((u) => u.role === 'LANDLORD').length,
         totalCustomers: db.users.filter((u) => u.role === 'CUSTOMER').length,
         totalInquiries: db.inquiries.length,
         openReports: db.reports.filter((r) => r.reportStatus === 'OPEN').length,
       },
-      rooms: decorateRooms(db, db.rooms, user.userId),
+      rooms: decorateRooms(
+        db,
+        [...db.rooms].sort((a, b) => {
+          const pa = a.approvalStatus === 'PENDING' ? 0 : 1;
+          const pb = b.approvalStatus === 'PENDING' ? 0 : 1;
+          if (pa !== pb) return pa - pb;
+          return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+        }),
+        user.userId
+      ),
       users: db.users.map((u) => {
         const owned = db.rooms.filter((r) => r.ownerUserId === u.userId);
         const ownedIds = new Set(owned.map((r) => r.roomId));
@@ -1483,10 +1546,14 @@ export const staticApi = {
       reports: db.reports.map((rep) => {
         const rm = db.rooms.find((r) => r.roomId === rep.roomId);
         const ow = rm ? db.users.find((u) => u.userId === rm.ownerUserId) : undefined;
+        const reporter = rep.reporterUserId ? db.users.find((u) => u.userId === rep.reporterUserId) : undefined;
         return {
           ...rep,
           ownerUserId: ow?.userId ?? rep.ownerUserId,
           ownerName: ow?.fullName ?? rep.ownerName,
+          ownerPhone: ow?.zaloPhone || ow?.phone || null,
+          reporterPhone: reporter?.zaloPhone || reporter?.phone || null,
+          roomApprovalStatus: rm?.approvalStatus ?? 'APPROVED',
           ownerPenaltyCount: ow?.penaltyCount ?? rep.ownerPenaltyCount ?? 0,
         };
       }),
@@ -1499,7 +1566,7 @@ export const staticApi = {
           name: lm.name,
           shortName: lm.shortName,
           totalRooms: lmRooms.length,
-          availableRooms: lmRooms.filter((r) => r.approvalStatus === 'APPROVED' && r.status === 'AVAILABLE').length,
+          availableRooms: lmRooms.filter((r) => r.approvalStatus === 'APPROVED' && r.status === 'AVAILABLE' && isOwnerActive(db, r.ownerUserId)).length,
           totalViews: lmRooms.reduce((acc, r) => acc + r.viewCount, 0),
           totalInquiries: db.inquiries.filter((i) => lmRoomIds.has(i.roomId)).length,
         };
@@ -1513,11 +1580,12 @@ export const staticApi = {
     };
   },
 
-  updateApproval(roomId: number, approvalStatus: ApprovalStatus, token: string | null) {
+  updateApproval(roomId: number, approvalStatus: ApprovalStatus, token: string | null, reason?: string) {
     const db = loadDb();
     const user = currentStaticUser(db, token);
     if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
     const room = db.rooms.find((r) => r.roomId === roomId);
+    const reasonText = reason?.trim() || null;
     if (room) {
       room.approvalStatus = approvalStatus;
       room.updatedAt = new Date().toISOString();
@@ -1528,12 +1596,14 @@ export const staticApi = {
         oldStatus: room.status,
         newStatus: room.status,
         changedAt: room.updatedAt,
-        note: `Admin cập nhật kiểm duyệt: ${approvalStatus}`,
+        note: reasonText
+          ? `Admin cập nhật kiểm duyệt: ${approvalStatus} — Lý do: ${reasonText}`
+          : `Admin cập nhật kiểm duyệt: ${approvalStatus}`,
         actorName: user.fullName,
       });
       saveDb(db);
     }
-    return { roomId, approvalStatus };
+    return { roomId, approvalStatus, reason: reasonText };
   },
 
   updateUserStatus(userId: number, payload: { isActive?: boolean; isVerified?: boolean }, token: string | null) {
@@ -1614,9 +1684,14 @@ export const staticApi = {
     const db = loadDb();
     const actor = currentStaticUser(db, token);
     if (!actor || actor.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    if (actor.userId === userId && (!payload.isActive || payload.role !== 'ADMIN')) {
+      throw new Error('Không thể tự khóa hoặc hạ quyền Admin đang đăng nhập.');
+    }
     const target = db.users.find((u) => u.userId === userId);
     if (!target) throw new Error('Không tìm thấy tài khoản.');
+    const fullName = payload.fullName.trim();
     const email = payload.email.trim().toLowerCase();
+    if (!fullName || !email) throw new Error('Họ tên và Email không được để trống.');
     const phone = payload.phone.trim();
     if (!isValidVnPhone(phone)) throw new Error('Số điện thoại phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
     const zalo = payload.zaloPhone?.trim() || phone;
@@ -1631,12 +1706,17 @@ export const staticApi = {
       throw new Error('Email hoặc SĐT đã thuộc về tài khoản khác.');
     }
     Object.assign(target, {
-      fullName: payload.fullName.trim(),
+      fullName,
       email,
       phone,
       role: payload.role,
-      zaloPhone: payload.zaloPhone?.trim() || phone,
-      quickPin: payload.quickPin?.trim().length === 4 ? payload.quickPin.trim() : target.quickPin,
+      zaloPhone: zalo,
+      quickPin:
+        payload.role === 'CUSTOMER'
+          ? null
+          : payload.quickPin?.trim().length === 4
+          ? payload.quickPin.trim()
+          : target.quickPin,
       isVerified: payload.isVerified,
       isActive: payload.isActive,
     });
@@ -1737,7 +1817,20 @@ export const staticApi = {
       if (user.role === 'LANDLORD' || user.role === 'ADMIN') user.quickPin = p;
     }
     if (payload.fullName?.trim()) user.fullName = payload.fullName.trim();
-    if (payload.zaloPhone?.trim()) user.zaloPhone = payload.zaloPhone.trim();
+    if (payload.zaloPhone?.trim()) {
+      const cleanZalo = payload.zaloPhone.trim();
+      if (!isValidVnPhone(cleanZalo)) throw new Error('Số Zalo phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
+      user.zaloPhone = cleanZalo;
+      if (user.role === 'LANDLORD') {
+        const nowIso = new Date().toISOString();
+        db.rooms.forEach((r) => {
+          if (r.ownerUserId === user.userId) {
+            r.zaloPhone = cleanZalo;
+            r.updatedAt = nowIso;
+          }
+        });
+      }
+    }
     saveDb(db);
     const { password: _pw, quickPin: _pin, ...dto } = user;
     return { user: dto };

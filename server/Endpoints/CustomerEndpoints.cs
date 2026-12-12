@@ -75,7 +75,7 @@ public static class CustomerEndpoints
             if (err is not null) return err;
 
             var inquiries = (await db.QueryAsync<CustomerInquiryRowDto>("""
-                SELECT TOP 20
+                SELECT TOP 50
                     zi.InquiryId, zi.RoomId, r.RoomCode, r.Title, r.MonthlyPrice, r.Status,
                     w.Name AS WardName, zi.EstimatedMonthlyTotal, zi.Channel, zi.LeadStatus, zi.AppointmentNote, zi.CreatedAt
                 FROM dbo.ZaloInquiries zi
@@ -128,9 +128,10 @@ public static class CustomerEndpoints
             if (err is not null) return err;
 
             var reports = (await db.QueryAsync<CustomerReportRowDto>("""
-                SELECT TOP 20
+                SELECT TOP 30
                     rep.ReportId, rep.RoomId, r.RoomCode, r.Title AS RoomTitle,
-                    rep.Reason, rep.Details, rep.ReportStatus, rep.ResolutionType, rep.CreatedAt
+                    rep.Reason, rep.Details, rep.ReportStatus, rep.ResolutionType, rep.CreatedAt,
+                    r.ApprovalStatus AS RoomApprovalStatus
                 FROM dbo.RoomReports rep
                 INNER JOIN dbo.Rooms r ON r.RoomId = rep.RoomId
                 WHERE rep.ReporterUserId = @UserId

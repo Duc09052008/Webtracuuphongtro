@@ -323,7 +323,11 @@ export function LandlordRoomModal({
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-extrabold text-[#0F172A]">
-                {editingRoom ? `Cập nhật phòng ${editingRoom.roomCode}` : 'Thêm phòng trọ mới'}
+                {editingRoom && editingRoom.roomId > 0
+                  ? `Cập nhật phòng ${editingRoom.roomCode}`
+                  : editingRoom
+                  ? `Nhân bản phòng mới (${editingRoom.roomCode})`
+                  : 'Thêm phòng trọ mới'}
               </h2>
               <p className="text-xs text-[#475569] mt-0.5">
                 Nhập thông tin chuẩn xác để đồng bộ bảng dự toán &amp; kết nối Zalo

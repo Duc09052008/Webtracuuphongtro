@@ -155,10 +155,13 @@ export function CommitmentReceiptModal({
               <div className="font-bold text-[#0F172A] text-right">
                 {room.waterPrice === 0 ? 'Bao nước' : `${formatMoney(room.waterPrice)}/${waterUnit}`}
               </div>
-              <div className="text-[#64748B]">Wifi / Rác / Gửi xe:</div>
+              <div className="text-[#475569]">Wifi / Rác / Gửi xe:</div>
               <div className="font-semibold text-[#0F172A] text-right">
-                {formatMoney(room.wifiFee)} / {formatMoney(room.garbageFee)} /{' '}
-                {room.parkingFee === 0 ? 'Free' : formatMoney(room.parkingFee)}
+                {room.showDetailedFees !== false
+                  ? `${formatMoney(room.wifiFee)} / ${formatMoney(room.garbageFee)} / ${
+                      room.parkingFee === 0 ? 'Free' : formatMoney(room.parkingFee)
+                    }`
+                  : 'Thỏa thuận trực tiếp khi xem'}
               </div>
               <div className="text-[#64748B]">Tiền cọc tối đa:</div>
               <div className="font-extrabold text-[#0F172A] text-right">

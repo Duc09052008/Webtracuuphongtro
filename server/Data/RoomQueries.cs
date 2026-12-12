@@ -146,7 +146,7 @@ public static class RoomQueries
         var roomIds = rooms.Select(r => r.RoomId).ToArray();
 
         var images = (await db.QueryAsync<RoomImageDto>(
-            "SELECT ImageId, RoomId, ImageUrl, Caption, IsPrimary, SortOrder FROM dbo.RoomImages WHERE RoomId IN @Ids ORDER BY SortOrder, ImageId",
+            "SELECT ImageId, RoomId, ImageUrl, Caption, IsPrimary, SortOrder FROM dbo.RoomImages WHERE RoomId IN @Ids ORDER BY IsPrimary DESC, SortOrder, ImageId",
             new { Ids = roomIds })).ToList();
 
         var amenityRows = (await db.QueryAsync<(int RoomId, int AmenityId, string Code, string Label, string IconName, bool IsFilterable, int SortOrder)>(

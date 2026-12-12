@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   BadgeCheck,
+  CalendarCheck,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -15,7 +16,6 @@ import {
   MapPin,
   Maximize2,
   ShieldCheck,
-  Smartphone,
   ThumbsUp,
   X,
 } from 'lucide-react';
@@ -36,9 +36,6 @@ import {
   formatMoney,
   formatPriceVnd,
   formatRelativeTime,
-  getDemoZaloOverride,
-  getEffectiveZaloPhone,
-  setDemoZaloOverride,
 } from '../../utils/format';
 
 interface RoomDetailPageProps {
@@ -52,7 +49,7 @@ interface RoomDetailPageProps {
   onNavigateDirectory: () => void;
   onBrowseAvailableNearArea: () => void;
   onOpenDetail: (room: Room) => void;
-  onQuickZalo: (room: Room, estimatedMonthly?: number) => void;
+  onQuickZalo: (room: Room, estimatedMonthly?: number, initialTab?: 'qr' | 'schedule') => void;
   onToggleSave: (room: Room) => void;
 }
 
@@ -76,15 +73,14 @@ export function RoomDetailPage({
   const [estimatedTotal, setEstimatedTotal] = useState<number>(() =>
     computeDefaultMonthlyEstimate(room)
   );
-  const [editingTestPhone, setEditingTestPhone] = useState(false);
-  const [testPhoneInput, setTestPhoneInput] = useState(() => getDemoZaloOverride());
-  const [, setQrVersion] = useState(0);
 
   // Report listing & community verification
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('Giá thuê thực tế cao hơn tin đăng');
   const [reportDetails, setReportDetails] = useState('');
   const [reportSent, setReportSent] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
 
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [verifiedCount, setVerifiedCount] = useState(room.verifiedMatchCount ?? 0);
@@ -94,9 +90,13 @@ export function RoomDetailPage({
   const [verifiedJustNow, setVerifiedJustNow] = useState(false);
 
   const isAvailable = room.status === 'AVAILABLE';
+  const canReportOrVerify =
+    currentUser?.role !== 'ADMIN' && currentUser?.userId !== room.ownerUserId;
   const images =
     room.images.length > 0
-      ? room.images
+      ? [...room.images].sort(
+          (a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.sortOrder - b.sortOrder || a.imageId - b.imageId
+        )
       : [
           {
             imageId: 0,
@@ -111,9 +111,9 @@ export function RoomDetailPage({
   const mainImage = images[0];
   const sideImage1 = images[1] ?? images[0];
   const sideImage2 = images[2] ?? images[0];
-  const extraCount = Math.max(0, images.length - 2);
+  const extraCount = Math.max(0, images.length - 3);
 
-  const { phone: effectiveZaloPhone, isOverridden } = getEffectiveZaloPhone(room);
+  const effectiveZaloPhone = room.zaloPhone;
   const zaloUrl = buildZaloDeepLink(room);
   const prefilledMsg = buildZaloInquiryMessage(room, estimatedTotal);
   const shareUrl = buildRoomShareUrl(room);
@@ -143,6 +143,7 @@ export function RoomDetailPage({
 
   const handleSubmitReport = async (e: FormEvent) => {
     e.preventDefault();
+    setReportError(null);
     try {
       const res = await reportRoom(room.roomId, reportReason, reportDetails);
       if (res.openReportCount !== undefined) {
@@ -156,28 +157,29 @@ export function RoomDetailPage({
         setReportSent(false);
         setReportDetails('');
       }, 1600);
-    } catch {
-      // ignore
+    } catch (err) {
+      setReportError(err instanceof Error ? err.message : 'Không thể gửi báo cáo lúc này.');
     }
   };
 
   const handleConfirmAccurate = async () => {
     if (verifying || verifiedJustNow) return;
     setVerifying(true);
+    setVerifyError(null);
     try {
       const res = await verifyRoomAccuracy(room.roomId);
       setVerifiedCount(res.verifiedMatchCount);
       setOwnerTrustLocal(res.ownerTrustScore);
       setVerifiedJustNow(true);
-    } catch {
-      // ignore
+    } catch (err) {
+      setVerifyError(err instanceof Error ? err.message : 'Không thể ghi nhận xác thực lúc này.');
     } finally {
       setVerifying(false);
     }
   };
 
   return (
-    <div className="max-w-[1200px] mx-auto px-4 lg:px-6 py-6 pb-16">
+    <div className="max-w-[1200px] mx-auto px-4 lg:px-6 py-6 pb-24 lg:pb-16">
       {/* Breadcrumb */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs sm:text-sm text-[#64748B]">
@@ -215,14 +217,19 @@ export function RoomDetailPage({
             <span>{room.isSaved ? 'Đã lưu phòng' : 'Lưu tin'}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setReportOpen(true)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-xs font-semibold text-[#64748B] cursor-pointer"
-          >
-            <Flag className="w-3.5 h-3.5" />
-            <span>Báo tin sai</span>
-          </button>
+          {canReportOrVerify && (
+            <button
+              type="button"
+              onClick={() => {
+                setReportError(null);
+                setReportOpen(true);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-xs font-semibold text-[#475569] cursor-pointer"
+            >
+              <Flag className="w-3.5 h-3.5" />
+              <span>Báo tin sai</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -293,12 +300,20 @@ export function RoomDetailPage({
             </div>
           </div>
 
-          <a
-            href="#similar-rooms"
-            className="shrink-0 h-9 px-4 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-bold inline-flex items-center justify-center transition-colors"
+          <button
+            type="button"
+            onClick={() => {
+              const target = document.getElementById('similar-rooms');
+              if (target) {
+                target.scrollIntoView({ behavior: 'smooth' });
+              } else {
+                onBrowseAvailableNearArea();
+              }
+            }}
+            className="shrink-0 h-9 px-4 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-bold inline-flex items-center justify-center transition-colors cursor-pointer"
           >
             Xem phòng trống ngay
-          </a>
+          </button>
         </div>
       )}
 
@@ -631,9 +646,11 @@ export function RoomDetailPage({
                   <h2 className="text-base font-extrabold text-[#0F172A]">
                     Kết nối tư vấn trực tiếp qua Zalo
                   </h2>
-                  <span className="shrink-0 text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#F0FDFA] text-[#0F766E]">
-                    Pilot
-                  </span>
+                  {room.ownerVerified && (
+                    <span className="shrink-0 text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#F0FDFA] text-[#0F766E]">
+                      Chính chủ
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-[#475569] font-medium mt-1">
                   {room.contactName} • {room.inquiryCount} lượt quan tâm
@@ -662,7 +679,7 @@ export function RoomDetailPage({
                   </span>
                 </div>
 
-                {/* Scannable Zalo QR Code Section (flat, no nested bordered card) */}
+                {/* Scannable Zalo QR Code Section */}
                 <div className="rounded-xl bg-[#F8FAFC] p-4 flex flex-col items-center text-center">
                   <div className="bg-white p-2.5 rounded-lg">
                     <QRCodeSVG value={zaloUrl} size={138} level="M" includeMargin={false} />
@@ -671,60 +688,8 @@ export function RoomDetailPage({
                     Quét mã QR bằng Zalo để nhắn ngay ({effectiveZaloPhone})
                   </p>
                   <span className="mt-0.5 text-xs text-[#475569]">
-                    {isOverridden
-                      ? `Đang dùng SĐT test của bạn (mẫu gốc: ${room.zaloPhone})`
-                      : 'Kênh Zalo trực tiếp của chủ trọ'}
+                    Kênh Zalo trực tiếp của chủ trọ
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setEditingTestPhone((p) => !p)}
-                    className="mt-2.5 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-[#CBD5E1] hover:border-[#0068FF] text-xs font-semibold text-[#334155] cursor-pointer"
-                  >
-                    <Smartphone className="w-3.5 h-3.5 text-[#0068FF]" />
-                    <span>{isOverridden ? 'Đổi SĐT test QR khác' : 'Demo 1 mình? Đổi SĐT nhận Zalo test'}</span>
-                  </button>
-
-                  {editingTestPhone && (
-                    <div className="mt-2.5 w-full pt-2.5 border-t border-[#E2E8F0] text-left space-y-2">
-                      <label className="block text-xs font-bold text-[#334155]">
-                        SĐT Zalo của bạn để test quét QR:
-                      </label>
-                      <div className="flex gap-1.5">
-                        <input
-                          type="tel"
-                          value={testPhoneInput}
-                          onChange={(e) => setTestPhoneInput(e.target.value)}
-                          placeholder="090xxxxxxx"
-                          className="flex-1 h-9 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-xs outline-none focus:border-[#0068FF]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDemoZaloOverride(testPhoneInput);
-                            setQrVersion((v) => v + 1);
-                            setEditingTestPhone(false);
-                          }}
-                          className="h-9 px-3 rounded-lg bg-[#0068FF] text-white text-xs font-bold cursor-pointer"
-                        >
-                          Lưu
-                        </button>
-                        {isOverridden && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDemoZaloOverride('');
-                              setTestPhoneInput('');
-                              setQrVersion((v) => v + 1);
-                              setEditingTestPhone(false);
-                            }}
-                            className="h-9 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-xs font-semibold text-[#334155] cursor-pointer"
-                          >
-                            Gốc
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
                 </div>
 
                 <a
@@ -739,9 +704,26 @@ export function RoomDetailPage({
                   <ExternalLink className="w-4 h-4" />
                 </a>
 
+                {canReportOrVerify && (
+                  <button
+                    type="button"
+                    onClick={() => onQuickZalo(room, estimatedTotal, 'schedule')}
+                    className="w-full h-11 rounded-xl border border-[#0F766E] bg-[#F0FDFA] hover:bg-[#CCFBF1]/70 text-[#0F766E] font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <CalendarCheck className="w-4 h-4" />
+                    <span>Đặt lịch hẹn xem phòng</span>
+                  </button>
+                )}
+
                 {copiedMsg && (
                   <div className="py-2 text-xs font-semibold text-[#15803D] text-center leading-relaxed">
                     ✓ Đã tự động sao chép thông tin phòng &amp; dự toán. Nếu mở từ trình duyệt khác bị chặn tự điền, hãy chạm giữ ô chat → Dán.
+                  </div>
+                )}
+
+                {verifyError && (
+                  <div className="p-2.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-xs font-semibold text-[#B91C1C]">
+                    {verifyError}
                   </div>
                 )}
 
@@ -998,6 +980,12 @@ export function RoomDetailPage({
                   />
                 </div>
 
+                {reportError && (
+                  <div className="p-2.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-xs font-semibold text-[#B91C1C]">
+                    {reportError}
+                  </div>
+                )}
+
                 <div className="flex justify-end gap-2 pt-2">
                   <button
                     type="button"
@@ -1027,6 +1015,40 @@ export function RoomDetailPage({
           onClose={() => setReceiptOpen(false)}
           onOpenReport={() => setReportOpen(true)}
         />
+      )}
+
+      {/* Mobile Sticky Bottom CTA Bar (quick contact without scrolling 5 screens) */}
+      {isAvailable && (
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-sm border-t border-[#CBD5E1] px-4 py-2.5 shadow-lg">
+          <div className="max-w-[1200px] mx-auto flex items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <div className="text-sm font-extrabold text-[#0F766E] truncate">
+                {formatPriceVnd(room.monthlyPrice)}
+              </div>
+              <div className="text-[11px] font-medium text-[#475569] truncate">
+                Dự toán ~{formatMoney(estimatedTotal)}/th
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setReceiptOpen(true)}
+                className="h-10 px-3 rounded-xl border border-[#0F766E]/40 bg-[#F0FDFA] text-[#0F766E] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <FileCheck2 className="w-3.5 h-3.5" />
+                <span>Chốt giá</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onQuickZalo(room, estimatedTotal, 'schedule')}
+                className="h-10 px-3.5 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <ZaloBadgeIcon className="w-4 h-4" />
+                <span>Zalo / Hẹn xem</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
