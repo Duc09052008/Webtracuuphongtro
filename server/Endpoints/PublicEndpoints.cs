@@ -67,13 +67,15 @@ public static class PublicEndpoints
                 defaultContactName = GetSetting("DEFAULT_CONTACT_NAME", "Nexus Điều Phối Tư Vấn (Pilot)")
             };
 
+            // Cap homepage payload to spotlight + top 24 recently updated available rooms, primary image only
             var recentRooms = (await db.QueryAsync<RoomDto>(
-                RoomQueries.RoomSelectBase + " WHERE r.ApprovalStatus = N'APPROVED' AND u.IsActive = 1 AND r.Status = N'AVAILABLE' ORDER BY r.UpdatedAt DESC, r.RoomId ASC")).ToList();
-            var featured = recentRooms.FirstOrDefault(r => string.Equals(r.RoomCode, spotlightCode, StringComparison.OrdinalIgnoreCase));
-            var picked = featured is not null
-                ? new[] { featured }.Concat(recentRooms.Where(r => r.RoomId != featured.RoomId)).ToList()
-                : recentRooms;
-            await RoomQueries.HydrateRoomsAsync(db, picked, tokenUser?.UserId);
+                RoomQueries.RoomSelectBase + """
+                 WHERE r.ApprovalStatus = N'APPROVED' AND u.IsActive = 1 AND r.Status = N'AVAILABLE'
+                 ORDER BY CASE WHEN UPPER(r.RoomCode) = @SpotlightCode THEN 0 ELSE 1 END, r.UpdatedAt DESC, r.RoomId ASC
+                 OFFSET 0 ROWS FETCH NEXT 24 ROWS ONLY
+                """,
+                new { SpotlightCode = spotlightCode })).ToList();
+            await RoomQueries.HydrateRoomsAsync(db, recentRooms, tokenUser?.UserId, primaryImageOnly: true);
 
             return Results.Ok(new
             {
@@ -82,7 +84,7 @@ public static class PublicEndpoints
                 amenities,
                 summary,
                 siteConfig,
-                recentAvailableRooms = picked
+                recentAvailableRooms = recentRooms
             });
         });
 
@@ -95,6 +97,7 @@ public static class PublicEndpoints
             string? wardIds,
             int? landmarkId,
             int? maxDistance,
+            decimal? minArea,
             string? priceRanges,
             string? amenityCodes,
             string? categoryTag,
@@ -109,6 +112,12 @@ public static class PublicEndpoints
             if (onlyAvailable == true)
             {
                 sql.Append(" AND r.Status = N'AVAILABLE'");
+            }
+
+            if (minArea.HasValue && minArea.Value > 0)
+            {
+                sql.Append(" AND r.AreaSqm >= @MinArea");
+                p.Add("MinArea", minArea.Value);
             }
 
             if (!string.IsNullOrWhiteSpace(categoryTag))
@@ -226,7 +235,7 @@ public static class PublicEndpoints
             sql.Append(orderBy);
 
             var rooms = (await db.QueryAsync<RoomDto>(sql.ToString(), p)).ToList();
-            await RoomQueries.HydrateRoomsAsync(db, rooms, tokenUser?.UserId);
+            await RoomQueries.HydrateRoomsAsync(db, rooms, tokenUser?.UserId, primaryImageOnly: true);
             var summary = await RoomQueries.GetApprovedSummaryStatsAsync(db);
 
             return Results.Ok(new
@@ -291,7 +300,7 @@ public static class PublicEndpoints
                 """,
                 new { room.RoomId, LandmarkId = room.PrimaryLandmarkId, room.WardId })).ToList();
 
-            await RoomQueries.HydrateRoomsAsync(db, similar, tokenUser?.UserId);
+            await RoomQueries.HydrateRoomsAsync(db, similar, tokenUser?.UserId, primaryImageOnly: true);
 
             var areaStats = await db.QuerySingleAsync<(int AreaRoomCount, int AreaAvgPrice)>("""
                 SELECT
@@ -304,7 +313,7 @@ public static class PublicEndpoints
                 new { room.WardId, FallbackPrice = room.MonthlyPrice });
 
             var recentLogs = (await db.QueryAsync<RoomStatusLogRowDto>("""
-                SELECT TOP 4 OldStatus, NewStatus, ChangedAt, Note
+                SELECT TOP 5 OldStatus, NewStatus, ChangedAt, Note
                 FROM dbo.StatusChangeLogs
                 WHERE RoomId = @RoomId
                 ORDER BY ChangedAt DESC, LogId DESC
@@ -321,7 +330,7 @@ public static class PublicEndpoints
             });
         });
 
-        // Log Zalo inquiry click/QR scan (guest or logged-in customer)
+        // Log Zalo inquiry click/QR scan (guest or logged-in customer; blocked on BOOKED rooms)
         app.MapPost("/api/rooms/{roomId:int}/inquiries", async (
             HttpContext ctx,
             IDbConnection db,
@@ -330,12 +339,16 @@ public static class PublicEndpoints
             InquiryLogRequest req) =>
         {
             var tokenUser = await security.ResolveLiveUserAsync(ctx, db);
-            var targetRoom = await db.QuerySingleOrDefaultAsync<(int OwnerUserId, string ApprovalStatus, bool OwnerActive)?>(
-                "SELECT r.OwnerUserId, r.ApprovalStatus, u.IsActive FROM dbo.Rooms r INNER JOIN dbo.Users u ON u.UserId = r.OwnerUserId WHERE r.RoomId = @RoomId",
+            var targetRoom = await db.QuerySingleOrDefaultAsync<(int OwnerUserId, string Status, string ApprovalStatus, bool OwnerActive)?>(
+                "SELECT r.OwnerUserId, r.Status, r.ApprovalStatus, u.IsActive FROM dbo.Rooms r INNER JOIN dbo.Users u ON u.UserId = r.OwnerUserId WHERE r.RoomId = @RoomId",
                 new { RoomId = roomId });
             if (targetRoom is null || !targetRoom.Value.OwnerActive || targetRoom.Value.ApprovalStatus != "APPROVED")
             {
                 return Results.NotFound(new { message = "Phòng trọ không tồn tại hoặc chưa hiển thị công khai." });
+            }
+            if (targetRoom.Value.Status != "AVAILABLE")
+            {
+                return Results.Conflict(new { message = "Phòng này vừa nhận cọc / tạm hết phòng. Vui lòng chọn phòng trống khác." });
             }
             if (tokenUser is not null && tokenUser.UserId == targetRoom.Value.OwnerUserId)
             {
@@ -362,7 +375,12 @@ public static class PublicEndpoints
             }
             if (!string.IsNullOrWhiteSpace(req.CustomerPhone))
             {
-                custPhone = req.CustomerPhone.Trim();
+                var cleanPhone = req.CustomerPhone.Trim();
+                if (!RoomQueries.IsValidVnPhone(cleanPhone))
+                {
+                    return Results.BadRequest(new { message = "Số điện thoại liên hệ phải gồm đúng 10 chữ số bắt đầu bằng số 0." });
+                }
+                custPhone = cleanPhone;
             }
 
             // Customer-created inquiries always start as NEW until the landlord confirms the viewing schedule
@@ -390,7 +408,7 @@ public static class PublicEndpoints
             return Results.Ok(new { logged = true });
         });
 
-        // Report wrong info / already booked room
+        // Report wrong info / already booked room (requires authenticated account to prevent anonymous sabotage)
         app.MapPost("/api/rooms/{roomId:int}/reports", async (
             HttpContext ctx,
             IDbConnection db,
@@ -398,12 +416,14 @@ public static class PublicEndpoints
             int roomId,
             ReportRoomRequest req) =>
         {
+            var (err, tokenUser) = await security.RequireRoleAsync(ctx, db, "CUSTOMER", "LANDLORD");
+            if (err is not null) return err;
+
             if (string.IsNullOrWhiteSpace(req.Reason))
             {
                 return Results.BadRequest(new { message = "Vui lòng chọn lý do báo cáo." });
             }
 
-            var tokenUser = await security.ResolveLiveUserAsync(ctx, db);
             var targetRoom = await db.QuerySingleOrDefaultAsync<(int OwnerUserId, string ApprovalStatus, bool OwnerActive)?>(
                 "SELECT r.OwnerUserId, r.ApprovalStatus, u.IsActive FROM dbo.Rooms r INNER JOIN dbo.Users u ON u.UserId = r.OwnerUserId WHERE r.RoomId = @RoomId",
                 new { RoomId = roomId });
@@ -411,20 +431,17 @@ public static class PublicEndpoints
             {
                 return Results.NotFound(new { message = "Không tìm thấy phòng trọ." });
             }
-            if (tokenUser is not null && tokenUser.UserId == targetRoom.Value.OwnerUserId)
+            if (tokenUser!.UserId == targetRoom.Value.OwnerUserId)
             {
                 return Results.Json(new { message = "Chủ trọ không thể tự gửi báo cáo vi phạm cho phòng của chính mình." }, statusCode: 403);
             }
 
-            if (tokenUser is not null)
+            var dupOpen = await db.QuerySingleAsync<int>(
+                "SELECT COUNT(1) FROM dbo.RoomReports WHERE RoomId = @RoomId AND ReporterUserId = @UserId AND ReportStatus = N'OPEN'",
+                new { RoomId = roomId, UserId = tokenUser.UserId });
+            if (dupOpen > 0)
             {
-                var dupOpen = await db.QuerySingleAsync<int>(
-                    "SELECT COUNT(1) FROM dbo.RoomReports WHERE RoomId = @RoomId AND ReporterUserId = @UserId AND ReportStatus = N'OPEN'",
-                    new { RoomId = roomId, UserId = tokenUser.UserId });
-                if (dupOpen > 0)
-                {
-                    return Results.Conflict(new { message = "Bạn đã gửi báo cáo cho phòng này và đang chờ Quản trị viên xác minh." });
-                }
+                return Results.Conflict(new { message = "Bạn đã gửi báo cáo cho phòng này và đang chờ Quản trị viên xác minh." });
             }
 
             await db.ExecuteAsync("""
@@ -434,7 +451,7 @@ public static class PublicEndpoints
                 new
                 {
                     RoomId = roomId,
-                    ReporterUserId = tokenUser?.UserId,
+                    ReporterUserId = tokenUser.UserId,
                     Reason = req.Reason.Trim(),
                     Details = req.Details?.Trim()
                 });
@@ -452,7 +469,7 @@ public static class PublicEndpoints
                     new
                     {
                         RoomId = roomId,
-                        ActorId = tokenUser?.UserId,
+                        ActorId = tokenUser.UserId,
                         Note = $"Cảnh báo tự động: Phòng có {openCount} phản ánh sai thông tin cần Admin xác minh"
                     });
             }
@@ -465,7 +482,7 @@ public static class PublicEndpoints
             });
         });
 
-        // Customer community verification: confirm room info & prices match real life
+        // Customer community verification (requires authenticated account to prevent fake trust score inflation)
         app.MapPost("/api/rooms/{roomId:int}/verify", async (
             HttpContext ctx,
             IDbConnection db,
@@ -473,6 +490,9 @@ public static class PublicEndpoints
             int roomId,
             VerifyRoomRequest req) =>
         {
+            var (err, tokenUser) = await security.RequireRoleAsync(ctx, db, "CUSTOMER", "LANDLORD");
+            if (err is not null) return err;
+
             var room = await db.QuerySingleOrDefaultAsync<(int RoomId, int OwnerUserId, string Status, string ApprovalStatus, bool OwnerActive)?>(
                 "SELECT r.RoomId, r.OwnerUserId, r.Status, r.ApprovalStatus, u.IsActive FROM dbo.Rooms r INNER JOIN dbo.Users u ON u.UserId = r.OwnerUserId WHERE r.RoomId = @RoomId",
                 new { RoomId = roomId });
@@ -481,21 +501,17 @@ public static class PublicEndpoints
                 return Results.NotFound(new { message = "Không tìm thấy phòng trọ." });
             }
 
-            var tokenUser = await security.ResolveLiveUserAsync(ctx, db);
-            if (tokenUser is not null && (tokenUser.UserId == room.Value.OwnerUserId || tokenUser.Role == "ADMIN"))
+            if (tokenUser!.UserId == room.Value.OwnerUserId)
             {
-                return Results.Json(new { message = "Chủ trọ hoặc Quản trị viên không thể tự xác nhận độ chính xác cho tin đăng!" }, statusCode: 403);
+                return Results.Json(new { message = "Chủ trọ không thể tự xác nhận độ chính xác cho phòng của mình!" }, statusCode: 403);
             }
 
-            if (tokenUser is not null)
+            var alreadyVerified = await db.QuerySingleAsync<int>(
+                "SELECT COUNT(1) FROM dbo.RoomVerifications WHERE RoomId = @RoomId AND VerifierUserId = @UserId",
+                new { RoomId = roomId, UserId = tokenUser.UserId });
+            if (alreadyVerified > 0)
             {
-                var alreadyVerified = await db.QuerySingleAsync<int>(
-                    "SELECT COUNT(1) FROM dbo.RoomVerifications WHERE RoomId = @RoomId AND VerifierUserId = @UserId",
-                    new { RoomId = roomId, UserId = tokenUser.UserId });
-                if (alreadyVerified > 0)
-                {
-                    return Results.Conflict(new { message = "Bạn đã xác nhận độ chính xác cho phòng này rồi." });
-                }
+                return Results.Conflict(new { message = "Bạn đã xác nhận độ chính xác cho phòng này rồi." });
             }
 
             await db.ExecuteAsync("""
@@ -505,7 +521,7 @@ public static class PublicEndpoints
                 new
                 {
                     RoomId = roomId,
-                    VerifierUserId = tokenUser?.UserId,
+                    VerifierUserId = tokenUser.UserId,
                     req.IsAccurate,
                     Note = string.IsNullOrWhiteSpace(req.Note)
                         ? "Người xem xác nhận giá phòng & điện nước đúng tin đăng"
@@ -755,4 +771,3 @@ public static class PublicEndpoints
         return (deviceType, osName, browserName, rawIp, ua);
     }
 }
-

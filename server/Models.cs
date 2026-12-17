@@ -9,7 +9,10 @@ public sealed record AuthUserDto(
     string? ZaloPhone,
     bool IsVerified,
     bool IsActive,
-    bool HasQuickPin
+    bool HasQuickPin,
+    string? BankBin = null,
+    string? BankAccountNo = null,
+    string? BankAccountName = null
 );
 
 public sealed record LoginRequest(string Identifier, string Password);
@@ -22,6 +25,16 @@ public sealed record RegisterRequest(
     string Role,
     string? ZaloPhone,
     string? QuickPin
+);
+
+public sealed record ChangePasswordRequest(
+    string CurrentPassword,
+    string NewPassword
+);
+
+public sealed record ForgotPasswordRequest(
+    string Identifier,
+    string? Note
 );
 
 public sealed record PinVerifyRequest(string Pin);
@@ -105,6 +118,7 @@ public sealed class RoomDto
     public decimal AreaSqm { get; set; }
     public string Status { get; set; } = "AVAILABLE";
     public string ApprovalStatus { get; set; } = "APPROVED";
+    public string? RejectionReason { get; set; }
     public string Description { get; set; } = string.Empty;
     public string ZaloPhone { get; set; } = string.Empty;
     public string ContactName { get; set; } = string.Empty;
@@ -115,6 +129,7 @@ public sealed class RoomDto
     public int OwnerPenaltyCount { get; set; }
     public int OwnerTrustScore { get; set; } = 95;
     public bool IsSaved { get; set; }
+    public bool HasVerified { get; set; }
     public DateTime UpdatedAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public string PrimaryImageUrl { get; set; } = string.Empty;
@@ -222,7 +237,10 @@ public sealed record ReportStatusUpdateRequest(
 public sealed record ProfileUpdateRequest(
     string? FullName,
     string? ZaloPhone,
-    string? QuickPin
+    string? QuickPin,
+    string? BankBin = null,
+    string? BankAccountNo = null,
+    string? BankAccountName = null
 );
 
 public sealed record LandlordCreateInquiryRequest(
@@ -249,6 +267,13 @@ public sealed record AdminCreateLandmarkRequest(
     int WardId
 );
 
+public sealed record AdminUpsertAmenityRequest(
+    string Code,
+    string Label,
+    string IconName,
+    bool IsFilterable
+);
+
 public sealed record AdminUpdateSettingsRequest(
     string? HeroNotice,
     string? SpotlightRoomCode,
@@ -263,9 +288,12 @@ public sealed record RoomTenantDto(
     string TenantName,
     string TenantPhone,
     string MoveInDate,
+    string? LeaseEndDate,
     int DepositPaid,
     int LastElecIndex,
     int LastWaterIndex,
+    bool IsActive,
+    DateTime? CheckedOutAt,
     DateTime UpdatedAt
 );
 
@@ -292,13 +320,22 @@ public sealed record MonthlyBillDto(
     DateTime CreatedAt
 );
 
+public sealed record BillingTotalsDto(
+    int TotalCollected,
+    int TotalPending,
+    int PaidCount,
+    int UnpaidCount,
+    int TotalBillsCount
+);
+
 public sealed record UpsertTenantRequest(
     string TenantName,
     string TenantPhone,
     string? MoveInDate,
     int DepositPaid,
     int LastElecIndex,
-    int LastWaterIndex
+    int LastWaterIndex,
+    string? LeaseEndDate = null
 );
 
 public sealed record CreateMonthlyBillRequest(
@@ -363,7 +400,7 @@ public sealed record AdminUserRowDto(
     string Phone,
     string Role,
     string? ZaloPhone,
-    string? QuickPin,
+    bool HasQuickPin,
     bool IsVerified,
     bool IsActive,
     int PenaltyCount,
@@ -390,6 +427,34 @@ public sealed record AdminReportRowDto(
     string? OwnerPhone = null,
     string? ReporterPhone = null,
     string RoomApprovalStatus = "APPROVED"
+);
+
+public sealed record AdminInquiryRowDto(
+    int InquiryId,
+    int RoomId,
+    string RoomCode,
+    string RoomTitle,
+    string OwnerName,
+    string? CustomerName,
+    string? CustomerPhone,
+    int? EstimatedMonthlyTotal,
+    string Channel,
+    string LeadStatus,
+    string? AppointmentNote,
+    DateTime CreatedAt
+);
+
+public sealed record PasswordResetRequestDto(
+    int RequestId,
+    int? UserId,
+    string Identifier,
+    string? UserFullName,
+    string? UserEmail,
+    string? UserRole,
+    string? Note,
+    string Status,
+    DateTime CreatedAt,
+    DateTime? ResolvedAt
 );
 
 public sealed record AdminLogRowDto(
@@ -441,6 +506,29 @@ public sealed record CustomerReportRowDto(
     string RoomApprovalStatus = "APPROVED"
 );
 
+public sealed record CustomerTenancyLeaseDto(
+    int TenantLeaseId,
+    int RoomId,
+    string RoomCode,
+    string RoomTitle,
+    string Address,
+    string WardName,
+    int MonthlyPrice,
+    int ElectricityPrice,
+    int WaterPrice,
+    string WaterBillingType,
+    string MoveInDate,
+    string? LeaseEndDate,
+    int DepositPaid,
+    int LastElecIndex,
+    int LastWaterIndex,
+    string LandlordName,
+    string LandlordZalo,
+    string? BankBin,
+    string? BankAccountNo,
+    string? BankAccountName
+);
+
 public sealed record LandlordOpenReportDto(
     int ReportId,
     int RoomId,
@@ -477,4 +565,3 @@ public sealed record RoomStatusLogRowDto(
     DateTime ChangedAt,
     string? Note
 );
-

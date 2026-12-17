@@ -50,6 +50,7 @@ const DEFAULT_FILTERS: DirectoryFilters = {
   wardIds: [],
   landmarkId: null,
   maxDistance: null,
+  minArea: null,
   priceRanges: [],
   amenityCodes: [],
   categoryTag: '',
@@ -369,15 +370,22 @@ export function App() {
     navigate({ name: 'detail', code: cleanCode }, `/phong/${cleanCode}`);
   };
 
+  const canSaveRooms = !currentUser || currentUser.role === 'CUSTOMER';
+
+  const handleNavigateLoginWithReturn = useCallback(() => {
+    const currentMeta = resolveRouteMeta(route);
+    if (route.name !== 'auth') {
+      returnAfterAuthRef.current = { route, path: currentMeta.pagePath };
+    }
+    navigate({ name: 'auth', mode: 'login' }, '/dang-nhap');
+  }, [navigate, route]);
+
   const handleToggleSave = async (room: Room) => {
     if (!currentUser) {
-      const currentMeta = resolveRouteMeta(route);
-      if (route.name !== 'auth') {
-        returnAfterAuthRef.current = { route, path: currentMeta.pagePath };
-      }
-      navigate({ name: 'auth', mode: 'login' }, '/dang-nhap');
+      handleNavigateLoginWithReturn();
       return;
     }
+    if (currentUser.role !== 'CUSTOMER') return;
     const nextSaved = !room.isSaved;
     try {
       if (nextSaved) await saveRoom(room.roomId);
@@ -709,7 +717,7 @@ export function App() {
             }}
             onOpenDetail={handleOpenDetail}
             onQuickZalo={(room) => setQuickZaloRoom({ room })}
-            onToggleSave={handleToggleSave}
+            onToggleSave={canSaveRooms ? handleToggleSave : undefined}
             compareIds={compareRooms.map((r) => r.roomId)}
             onToggleCompare={handleToggleCompare}
           />
@@ -729,7 +737,7 @@ export function App() {
             onNavigateHome={() => navigate({ name: 'landing' }, '/')}
             onOpenDetail={handleOpenDetail}
             onQuickZalo={(room) => setQuickZaloRoom({ room })}
-            onToggleSave={handleToggleSave}
+            onToggleSave={canSaveRooms ? handleToggleSave : undefined}
             compareIds={compareRooms.map((r) => r.roomId)}
             onToggleCompare={handleToggleCompare}
           />
@@ -832,7 +840,8 @@ export function App() {
                 }}
                 onOpenDetail={handleOpenDetail}
                 onQuickZalo={(room, est, initialTab) => setQuickZaloRoom({ room, est, initialTab })}
-                onToggleSave={handleToggleSave}
+                onToggleSave={canSaveRooms ? handleToggleSave : undefined}
+                onNavigateLogin={handleNavigateLoginWithReturn}
               />
             )}
           </>

@@ -1,15 +1,47 @@
-import { ArrowLeft, Bookmark, Check, Flag, History, Home, Settings, X, XCircle } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bell,
+  Bookmark,
+  Check,
+  Copy,
+  Flag,
+  History,
+  Home,
+  KeyRound,
+  QrCode,
+  Receipt,
+  Settings,
+  X,
+  XCircle,
+} from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   cancelCustomerInquiry,
   fetchCustomerInquiries,
   fetchCustomerReports,
+  fetchCustomerTenancy,
   fetchSavedRooms,
   updateProfile,
 } from '../../api';
+import { ChangePasswordModal } from '../../components/ChangePasswordModal';
 import { RoomCard } from '../../components/RoomCard';
-import type { AuthUser, CustomerInquiryItem, CustomerReportItem, Room } from '../../types';
-import { formatMoney, formatPriceVnd, formatRelativeTime, isValidVnPhone } from '../../utils/format';
+import type {
+  AuthUser,
+  CustomerInquiryItem,
+  CustomerReportItem,
+  CustomerTenancyLease,
+  MonthlyBill,
+  Room,
+} from '../../types';
+import {
+  buildVietQrUrl,
+  daysUntilDate,
+  formatMoney,
+  formatPriceVnd,
+  formatRelativeTime,
+  isValidVnPhone,
+  VIET_BANKS,
+} from '../../utils/format';
 
 interface SavedRoomsPageProps {
   currentUser?: AuthUser | null;
@@ -33,10 +65,14 @@ export function SavedRoomsPage({
   const [savedRooms, setSavedRooms] = useState<Room[]>([]);
   const [inquiries, setInquiries] = useState<CustomerInquiryItem[]>([]);
   const [reports, setReports] = useState<CustomerReportItem[]>([]);
+  const [leases, setLeases] = useState<CustomerTenancyLease[]>([]);
+  const [bills, setBills] = useState<MonthlyBill[]>([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
 
   const [profileOpen, setProfileOpen] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [qrBillModal, setQrBillModal] = useState<{ bill: MonthlyBill; lease: CustomerTenancyLease } | null>(null);
   const [profileName, setProfileName] = useState(currentUser?.fullName ?? '');
   const [profileZalo, setProfileZalo] = useState(currentUser?.zaloPhone || currentUser?.phone || '');
   const [savingProfile, setSavingProfile] = useState(false);
@@ -49,14 +85,17 @@ export function SavedRoomsPage({
   const loadData = async () => {
     setLoading(true);
     try {
-      const [sRes, iRes, rRes] = await Promise.all([
+      const [sRes, iRes, rRes, tRes] = await Promise.all([
         fetchSavedRooms(),
         fetchCustomerInquiries(),
         fetchCustomerReports(),
+        fetchCustomerTenancy().catch(() => ({ leases: [], bills: [] })),
       ]);
       setSavedRooms(sRes.items);
       setInquiries(iRes.items);
       setReports(rRes.items);
+      setLeases(tRes.leases ?? []);
+      setBills(tRes.bills ?? []);
     } finally {
       setLoading(false);
     }
@@ -137,20 +176,30 @@ export function SavedRoomsPage({
           <span className="text-[#0F172A] font-bold">Không gian Khách thuê</span>
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {currentUser && (
-            <button
-              type="button"
-              onClick={() => {
-                setProfileName(currentUser.fullName);
-                setProfileZalo(currentUser.zaloPhone || currentUser.phone);
-                setProfileOpen(true);
-              }}
-              className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white hover:border-[#0F766E] text-xs font-bold text-[#334155] inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Settings className="w-3.5 h-3.5 text-[#0F766E]" />
-              <span>Hồ sơ &amp; SĐT ({currentUser.zaloPhone || currentUser.phone})</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileName(currentUser.fullName);
+                  setProfileZalo(currentUser.zaloPhone || currentUser.phone);
+                  setProfileOpen(true);
+                }}
+                className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white hover:border-[#0F766E] text-xs font-bold text-[#334155] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Settings className="w-3.5 h-3.5 text-[#0F766E]" />
+                <span>Hồ sơ &amp; SĐT ({currentUser.zaloPhone || currentUser.phone})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPasswordModalOpen(true)}
+                className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white hover:border-[#0F766E] text-xs font-bold text-[#334155] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-[#0F766E]" />
+                <span>Đổi mật khẩu</span>
+              </button>
+            </>
           )}
           <button
             type="button"
@@ -162,6 +211,161 @@ export function SavedRoomsPage({
           </button>
         </div>
       </div>
+
+      {/* Compact Notification Summary Strip */}
+      {(() => {
+        const unpaidCount = bills.filter((b) => !b.isPaid).length;
+        const scheduledCount = inquiries.filter((i) => i.leadStatus === 'SCHEDULED').length;
+        const resolvedReportCount = reports.filter((r) => r.reportStatus === 'RESOLVED').length;
+        if (unpaidCount === 0 && scheduledCount === 0 && resolvedReportCount === 0) return null;
+        return (
+          <div className="rounded-2xl bg-[#F0FDFA] border border-[#99F6E4] px-4 py-3 flex flex-wrap items-center gap-3 text-xs font-semibold text-[#115E59]">
+            <Bell className="w-4 h-4 text-[#0F766E] shrink-0" />
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {unpaidCount > 0 && (
+                <span>
+                  • Bạn có <strong className="text-[#DC2626]">{unpaidCount} hóa đơn tiền trọ</strong> chờ thanh toán
+                </span>
+              )}
+              {scheduledCount > 0 && (
+                <span>
+                  • Chủ trọ đã xác nhận <strong className="text-[#004EC4]">{scheduledCount} lịch hẹn xem phòng</strong>
+                </span>
+              )}
+              {resolvedReportCount > 0 && (
+                <span>
+                  • Admin đã phản hồi <strong>{resolvedReportCount} báo cáo</strong> của bạn
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Active Tenancy & Monthly Bills (Two-Way Sync with Landlord) */}
+      {(leases.length > 0 || bills.length > 0) && (
+        <section className="bg-white rounded-2xl border border-[#CBD5E1] p-6 space-y-5 shadow-2xs">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-lg bg-[#F0FDFA] text-[#0F766E] flex items-center justify-center">
+              <Receipt className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-extrabold text-[#0F172A]">
+                Phòng đang thuê &amp; Hóa đơn hàng tháng · {leases.length} phòng
+              </h2>
+              <p className="text-xs text-[#64748B]">
+                Tự động đồng bộ từ Chủ trọ theo SĐT đăng ký của bạn ({currentUser?.phone}) — hỗ trợ quét VietQR thanh toán
+              </p>
+            </div>
+          </div>
+
+          {leases.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {leases.map((lease) => {
+                const daysLeft = daysUntilDate(lease.leaseEndDate);
+                return (
+                  <div key={lease.tenantLeaseId} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#DCFCE7] text-[#15803D]">
+                          {lease.roomCode} · Đang ở
+                        </span>
+                        <h3 className="mt-1 text-sm font-extrabold text-[#0F172A]">{lease.roomTitle}</h3>
+                        <p className="text-xs text-[#64748B]">{lease.address}</p>
+                      </div>
+                      <span className="text-sm font-extrabold text-[#0F766E] whitespace-nowrap">
+                        {formatPriceVnd(lease.monthlyPrice)}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-xs text-[#334155] pt-2 border-t border-[#E2E8F0]">
+                      <div>Ngày vào: <strong>{lease.moveInDate}</strong></div>
+                      <div>
+                        Hết hạn HĐ:{' '}
+                        <strong className={daysLeft !== null && daysLeft <= 30 ? 'text-[#DC2626]' : ''}>
+                          {lease.leaseEndDate || 'Chưa đặt'}
+                          {daysLeft !== null && daysLeft <= 30 && daysLeft >= 0 ? ` (còn ${daysLeft} ngày)` : ''}
+                        </strong>
+                      </div>
+                      <div>Tiền cọc giữ: <strong>{formatMoney(lease.depositPaid)}</strong></div>
+                      <div>Điện/Nước chốt: <strong>{lease.lastElecIndex} kWh · {lease.lastWaterIndex}</strong></div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E2E8F0] text-xs">
+                      <span className="text-[#475569]">Chủ trọ: <strong>{lease.landlordName}</strong></span>
+                      {lease.landlordZalo && (
+                        <a
+                          href={`https://zalo.me/${lease.landlordZalo}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-3 py-1 rounded-lg bg-[#0068FF] hover:bg-[#0055D4] text-white font-bold"
+                        >
+                          Nhắn Zalo chủ ({lease.landlordZalo})
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {bills.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="text-xs font-extrabold text-[#334155] uppercase tracking-wide">
+                Phiếu thu tiền trọ điện nước ({bills.length})
+              </div>
+              <div className="divide-y divide-[#F1F5F9] border border-[#E2E8F0] rounded-xl overflow-hidden">
+                {bills.map((bill) => {
+                  const matchedLease = leases.find((l) => l.roomId === bill.roomId);
+                  const canVietQr = Boolean(matchedLease?.bankBin && matchedLease?.bankAccountNo);
+                  return (
+                    <div key={bill.billId} className="p-4 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-extrabold text-[#0F172A]">
+                            {bill.roomCode} · Tháng {bill.billingMonth}
+                          </span>
+                          <span
+                            className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                              bill.isPaid ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {bill.isPaid ? 'Đã thanh toán' : 'Chờ thanh toán'}
+                          </span>
+                        </div>
+                        <div className="text-xs text-[#475569]">
+                          Tiền phòng {formatMoney(bill.baseRent)} + Điện ({bill.oldElec}→{bill.newElec}) {formatMoney(bill.elecAmount)} + Nước {formatMoney(bill.waterAmount)}
+                          {bill.fixedFees > 0 ? ` + Dịch vụ ${formatMoney(bill.fixedFees)}` : ''}
+                          {bill.extraFee > 0 ? ` + Phát sinh ${formatMoney(bill.extraFee)}` : ''}
+                        </div>
+                        {bill.note && <div className="text-xs text-[#64748B]">Ghi chú: {bill.note}</div>}
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="text-right">
+                          <div className="text-[11px] text-[#64748B]">Tổng cộng</div>
+                          <div className="text-base font-extrabold text-[#0F766E]">{formatMoney(bill.totalAmount)}</div>
+                        </div>
+                        {!bill.isPaid && canVietQr && matchedLease && (
+                          <button
+                            type="button"
+                            onClick={() => setQrBillModal({ bill, lease: matchedLease })}
+                            className="h-9 px-3 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <QrCode className="w-4 h-4" />
+                            <span>Quét VietQR</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Saved Rooms */}
       <section>
@@ -423,6 +627,76 @@ export function SavedRoomsPage({
           </div>
         </div>
       )}
+      {passwordModalOpen && (
+        <ChangePasswordModal
+          onClose={() => setPasswordModalOpen(false)}
+          onSuccess={(msg) => showToast(msg)}
+        />
+      )}
+
+      {qrBillModal && (() => {
+        const { bill, lease } = qrBillModal;
+        const addInfo = `TIEN TRO ${bill.roomCode.replace('#', '')} T${bill.billingMonth}`;
+        const qrUrl = buildVietQrUrl(
+          lease.bankBin,
+          lease.bankAccountNo,
+          lease.bankAccountName || lease.landlordName,
+          bill.totalAmount,
+          addInfo
+        );
+        const bankLabel = VIET_BANKS.find((b) => b.bin === lease.bankBin)?.label ?? lease.bankBin;
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-xl w-full max-w-md overflow-hidden">
+              <div className="px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <QrCode className="w-5 h-5 text-[#0F766E]" />
+                  <h3 className="text-base font-extrabold text-[#0F172A]">
+                    Thanh toán VietQR · {bill.roomCode} ({bill.billingMonth})
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setQrBillModal(null)}
+                  className="p-1.5 rounded-lg hover:bg-slate-200 text-[#64748B] cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="p-5 text-center space-y-3">
+                {qrUrl && (
+                  <img
+                    src={qrUrl}
+                    alt="Mã VietQR thanh toán tiền trọ"
+                    className="w-64 max-w-full mx-auto rounded-xl border border-[#E2E8F0]"
+                  />
+                )}
+                <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 text-left text-xs space-y-1 text-[#334155]">
+                  <div>Ngân hàng: <strong>{bankLabel}</strong></div>
+                  <div>Số TK: <strong>{lease.bankAccountNo}</strong> ({lease.bankAccountName || lease.landlordName})</div>
+                  <div>Số tiền: <strong className="text-[#0F766E]">{formatMoney(bill.totalAmount)}</strong></div>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span>Nội dung: <strong>{addInfo}</strong></span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(addInfo).catch(() => {});
+                        showToast('Đã sao chép nội dung chuyển khoản');
+                      }}
+                      className="px-2 py-1 rounded-md border border-[#CBD5E1] bg-white hover:border-[#0F766E] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" /> Chép
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[11px] text-[#64748B]">
+                  Sau khi chuyển khoản, hãy chụp biên lai gửi Zalo cho chủ trọ để xác nhận đã đóng tiền.
+                </p>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

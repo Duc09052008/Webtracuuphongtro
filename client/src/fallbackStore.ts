@@ -1,19 +1,23 @@
-import { isValidVnPhone, validateRoomPayload } from './utils/format';
+import { isValidEmail, isValidVnPhone, validateRoomPayload } from './utils/format';
 import type {
   AdminOverviewResponse,
   ApprovalStatus,
   AuthResponse,
   AuthUser,
+  BillingTotals,
   BootstrapData,
   CreateMonthlyBillPayload,
   CustomerInquiryItem,
   CustomerReportItem,
+  CustomerTenancyLease,
+  CustomerTenancyResponse,
   DirectoryFilters,
   LandlordInquiry,
   LandlordOpenReportItem,
   LandlordTrustStats,
   LeadStatus,
   MonthlyBill,
+  PasswordResetRequestItem,
   Room,
   RoomDetailResponse,
   RoomImageInput,
@@ -31,7 +35,7 @@ import type {
   Amenity,
 } from './types';
 
-const STORAGE_KEY = 'nexus_static_db_v9';
+const STORAGE_KEY = 'nexus_static_db_v10';
 const TOKEN_PREFIX = 'nexus-static-token:';
 
 interface StoredUser extends AuthUser {
@@ -118,6 +122,7 @@ interface StaticDbState {
   logs: StoredLog[];
   tenants?: RoomTenant[];
   bills?: MonthlyBill[];
+  passwordResetRequests?: PasswordResetRequestItem[];
   visitorLogs?: StoredVisitorLog[];
   visitorSessions?: Record<
     string,
@@ -201,11 +206,16 @@ function createInitialDb(): StaticDbState {
     { amenityId: 6, code: 'HIGH_SPEED_WIFI', label: 'Wi-Fi tốc độ cao', iconName: 'Wifi', isFilterable: false, sortOrder: 6 },
     { amenityId: 7, code: 'SECURITY_CAM_247', label: 'Camera an ninh 24/7', iconName: 'Cctv', isFilterable: false, sortOrder: 7 },
     { amenityId: 8, code: 'MEZZANINE', label: 'Có gác lửng', iconName: 'Layers', isFilterable: false, sortOrder: 8 },
+    { amenityId: 9, code: 'AIR_CONDITIONER', label: 'Máy lạnh', iconName: 'Snowflake', isFilterable: true, sortOrder: 9 },
+    { amenityId: 10, code: 'BALCONY', label: 'Ban công thoáng', iconName: 'Sun', isFilterable: true, sortOrder: 10 },
+    { amenityId: 11, code: 'COOKING_ALLOWED', label: 'Cho nấu ăn', iconName: 'Utensils', isFilterable: true, sortOrder: 11 },
+    { amenityId: 12, code: 'WASHING_MACHINE', label: 'Máy giặt chung/riêng', iconName: 'Sparkles', isFilterable: false, sortOrder: 12 },
+    { amenityId: 13, code: 'PET_FRIENDLY', label: 'Cho nuôi thú cưng', iconName: 'Heart', isFilterable: true, sortOrder: 13 },
   ];
 
   const users: StoredUser[] = [
     { userId: 1, fullName: 'Nguyễn Văn An', email: 'khach@nexus.vn', phone: '0911223344', password: 'Nexus@123', role: 'CUSTOMER', zaloPhone: '0911223344', isVerified: true, isActive: true, hasQuickPin: false },
-    { userId: 2, fullName: 'Trần Thị Lan Anh (Điều phối Pilot)', email: 'chutro.amata@nexus.vn', phone: '0963159660', password: 'Nexus@123', role: 'LANDLORD', zaloPhone: '0963159660', quickPin: '2026', isVerified: true, isActive: true, hasQuickPin: true },
+    { userId: 2, fullName: 'Trần Thị Lan Anh (Điều phối Pilot)', email: 'chutro.amata@nexus.vn', phone: '0963159660', password: 'Nexus@123', role: 'LANDLORD', zaloPhone: '0963159660', quickPin: '2026', isVerified: true, isActive: true, hasQuickPin: true, bankBin: 'VCB', bankAccountNo: '0121000889922', bankAccountName: 'TRAN THI LAN ANH' },
     { userId: 3, fullName: 'Cô Lan - Nhà trọ Bửu Long', email: 'chutro.buulong@nexus.vn', phone: '0909445566', password: 'Nexus@123', role: 'LANDLORD', zaloPhone: '0909445566', quickPin: '1234', isVerified: true, isActive: true, hasQuickPin: true },
     { userId: 4, fullName: 'Trần Nguyễn Thanh Đức', email: 'admin@nexus.vn', phone: '0901002026', password: 'Admin@2026', role: 'ADMIN', zaloPhone: '0901002026', quickPin: '2026', isVerified: true, isActive: true, hasQuickPin: true },
     { userId: 5, fullName: 'Anh Minh - Điều phối Cụm KCN', email: 'chutro.dongnai@nexus.vn', phone: '0905667788', password: 'Nexus@123', role: 'LANDLORD', zaloPhone: '0905667788', quickPin: '2026', isVerified: true, isActive: true, hasQuickPin: true },
@@ -385,12 +395,15 @@ function createInitialDb(): StaticDbState {
         tenantLeaseId: 1,
         roomId: 3,
         roomCode: '#P103',
-        tenantName: 'Lê Hoàng Nam (Công nhân Amata)',
-        tenantPhone: '0933445511',
+        tenantName: 'Nguyễn Văn An',
+        tenantPhone: '0911223344',
         moveInDate: '2026-10-01',
+        leaseEndDate: '2027-04-01',
         depositPaid: 2100000,
         lastElecIndex: 1240,
         lastWaterIndex: 86,
+        isActive: true,
+        checkedOutAt: null,
         updatedAt: ago(120),
       },
       {
@@ -400,9 +413,12 @@ function createInitialDb(): StaticDbState {
         tenantName: 'Phạm Thị Thu Hà (Sinh viên Lạc Hồng)',
         tenantPhone: '0977889922',
         moveInDate: '2026-10-01',
+        leaseEndDate: '2027-04-01',
         depositPaid: 1900000,
         lastElecIndex: 1240,
         lastWaterIndex: 86,
+        isActive: true,
+        checkedOutAt: null,
         updatedAt: ago(120),
       },
       {
@@ -412,9 +428,12 @@ function createInitialDb(): StaticDbState {
         tenantName: 'Nguyễn Minh Tuấn (Nhân viên văn phòng)',
         tenantPhone: '0912334455',
         moveInDate: '2026-10-01',
+        leaseEndDate: '2027-04-01',
         depositPaid: 2500000,
         lastElecIndex: 1240,
         lastWaterIndex: 86,
+        isActive: true,
+        checkedOutAt: null,
         updatedAt: ago(120),
       },
     ],
@@ -424,8 +443,8 @@ function createInitialDb(): StaticDbState {
         roomId: 3,
         roomCode: '#P103',
         billingMonth: '2026-11',
-        tenantName: 'Lê Hoàng Nam (Công nhân Amata)',
-        tenantPhone: '0933445511',
+        tenantName: 'Nguyễn Văn An',
+        tenantPhone: '0911223344',
         baseRent: 2100000,
         oldElec: 1180,
         newElec: 1240,
@@ -436,9 +455,9 @@ function createInitialDb(): StaticDbState {
         fixedFees: 140000,
         extraFee: 0,
         totalAmount: 2568000,
-        isPaid: true,
-        paidAt: ago(90),
-        note: 'Đã chuyển khoản đủ qua ZaloPay',
+        isPaid: false,
+        paidAt: null,
+        note: 'Tiền phòng tháng 11/2026 — hạn đóng mùng 5',
         createdAt: ago(200),
       },
       {
@@ -530,6 +549,7 @@ function decorateRooms(db: StaticDbState, rooms: Room[], userId?: number | null)
       ownerPenaltyCount: ownerTrust.penaltyCount,
       ownerTrustScore: ownerTrust.trustScore,
       isSaved: savedSet.has(r.roomId),
+      hasVerified: Boolean(userId && verifications.some((v) => v.roomId === r.roomId && v.verifierUserId === userId)),
     };
   });
 }
@@ -590,6 +610,9 @@ export const staticApi = {
     if (!fullName || !email || payload.password.length < 6) {
       throw new Error('Vui lòng nhập đầy đủ họ tên, email và mật khẩu từ 6 ký tự.');
     }
+    if (!isValidEmail(email)) {
+      throw new Error('Địa chỉ Email không đúng định dạng.');
+    }
     if (!isValidVnPhone(phone)) {
       throw new Error('Số điện thoại phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
     }
@@ -597,11 +620,15 @@ export const staticApi = {
     if (!isValidVnPhone(zalo)) {
       throw new Error('Số Zalo phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
     }
+    const role: UserRole = payload.role === 'LANDLORD' ? 'LANDLORD' : 'CUSTOMER';
+    const rawPin = payload.quickPin?.trim() || '';
+    if (role === 'LANDLORD' && rawPin && !/^\d{4}$/.test(rawPin)) {
+      throw new Error('Mã PIN nhanh phải gồm đúng 4 chữ số.');
+    }
     if (db.users.some((u) => u.email.toLowerCase() === email || u.phone === phone)) {
       throw new Error('Email hoặc số điện thoại này đã được đăng ký.');
     }
     const nextId = Math.max(0, ...db.users.map((u) => u.userId)) + 1;
-    const role: UserRole = payload.role === 'LANDLORD' ? 'LANDLORD' : 'CUSTOMER';
     const created: StoredUser = {
       userId: nextId,
       fullName,
@@ -610,7 +637,7 @@ export const staticApi = {
       password: payload.password,
       role,
       zaloPhone: zalo,
-      quickPin: role === 'LANDLORD' ? (payload.quickPin || '2026') : null,
+      quickPin: role === 'LANDLORD' ? (rawPin || '2026') : null,
       isVerified: role === 'CUSTOMER',
       isActive: true,
       hasQuickPin: role === 'LANDLORD',
@@ -639,6 +666,57 @@ export const staticApi = {
       throw new Error('Mã PIN không chính xác.');
     }
     return { valid: true, message: 'Đã mở khóa thao tác nhanh.' };
+  },
+
+  changePassword(currentPassword: string, newPassword: string, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user) throw new Error('Phiên đăng nhập hết hạn.');
+    if (!currentPassword || !newPassword || newPassword.length < 6) {
+      throw new Error('Mật khẩu mới phải từ 6 ký tự trở lên.');
+    }
+    if (user.password !== currentPassword) {
+      throw new Error('Mật khẩu hiện tại không chính xác.');
+    }
+    if (currentPassword === newPassword) {
+      throw new Error('Mật khẩu mới phải khác mật khẩu hiện tại.');
+    }
+    user.password = newPassword;
+    saveDb(db);
+    return { updated: true, message: 'Đã đổi mật khẩu thành công!' };
+  },
+
+  requestPasswordReset(identifier: string, note?: string) {
+    const clean = identifier.trim();
+    if (!clean) throw new Error('Vui lòng nhập Email hoặc Số điện thoại đã đăng ký.');
+    const db = loadDb();
+    db.passwordResetRequests = db.passwordResetRequests ?? [];
+    const lower = clean.toLowerCase();
+    const digits = clean.replace(/\D/g, '');
+    const matched = db.users.find(
+      (u) =>
+        u.email.toLowerCase() === lower ||
+        u.phone === clean ||
+        (digits.length >= 9 && (u.phone === digits || u.phone === `0${digits}`))
+    );
+    const nextId = Math.max(0, ...db.passwordResetRequests.map((r) => r.requestId)) + 1;
+    db.passwordResetRequests.unshift({
+      requestId: nextId,
+      userId: matched?.userId ?? null,
+      identifier: clean,
+      userFullName: matched?.fullName ?? null,
+      userEmail: matched?.email ?? null,
+      userRole: matched?.role ?? null,
+      note: note?.trim() || null,
+      status: 'OPEN',
+      createdAt: new Date().toISOString(),
+      resolvedAt: null,
+    });
+    saveDb(db);
+    return {
+      submitted: true,
+      message: 'Đã gửi yêu cầu hỗ trợ cấp lại mật khẩu tới Quản trị viên Nexus. Vui lòng chờ liên hệ xác minh qua SĐT/Zalo.',
+    };
   },
 
   bootstrap(token: string | null): BootstrapData {
@@ -670,9 +748,11 @@ export const staticApi = {
     const spotlightMatch = availableApproved.find(
       (r) => r.roomCode.toUpperCase() === cfg.spotlightRoomCode.toUpperCase()
     );
-    const picked = spotlightMatch
-      ? [spotlightMatch, ...availableApproved.filter((r) => r.roomId !== spotlightMatch.roomId)]
-      : availableApproved;
+    const picked = (
+      spotlightMatch
+        ? [spotlightMatch, ...availableApproved.filter((r) => r.roomId !== spotlightMatch.roomId)]
+        : availableApproved
+    ).slice(0, 24);
 
     const recent = decorateRooms(db, picked, user?.userId);
 
@@ -728,6 +808,9 @@ export const staticApi = {
     }
     if (filters.maxDistance) {
       list = list.filter((r) => r.distanceMeters <= filters.maxDistance!);
+    }
+    if (filters.minArea) {
+      list = list.filter((r) => r.areaSqm >= filters.minArea!);
     }
     if (filters.priceRanges && filters.priceRanges.length > 0) {
       list = list.filter((r) =>
@@ -833,12 +916,19 @@ export const staticApi = {
     if (!room || room.approvalStatus !== 'APPROVED' || !isOwnerActive(db, room.ownerUserId)) {
       throw new Error('Phòng trọ không tồn tại hoặc chưa hiển thị công khai.');
     }
+    if (room.status !== 'AVAILABLE') {
+      throw new Error('Phòng này đã nhận cọc / hết trống. Vui lòng chọn phòng còn trống khác.');
+    }
     if (user && user.userId === room.ownerUserId) {
       throw new Error('Chủ trọ không thể tự tạo yêu cầu hỏi phòng của chính mình.');
     }
+    const typedPhone = appointment?.customerPhone?.trim();
+    if (typedPhone && !isValidVnPhone(typedPhone)) {
+      throw new Error('Số điện thoại liên hệ phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
+    }
     const nextId = Math.max(0, ...db.inquiries.map((i) => i.inquiryId)) + 1;
     const custName = appointment?.customerName?.trim() || user?.fullName || 'Khách vãng lai';
-    const custPhone = appointment?.customerPhone?.trim() || user?.zaloPhone || user?.phone || null;
+    const custPhone = typedPhone || user?.zaloPhone || user?.phone || null;
     const leadStatus: LeadStatus = 'NEW';
     const note = appointment?.appointmentNote?.trim() || 'Khách bấm liên hệ qua web';
     db.inquiries.unshift({
@@ -863,14 +953,20 @@ export const staticApi = {
     }
     const db = loadDb();
     const user = currentStaticUser(db, token);
+    if (!user) {
+      throw new Error('Vui lòng đăng nhập để gửi phản ánh tin đăng.');
+    }
+    if (user.role === 'ADMIN') {
+      throw new Error('Quản trị viên vui lòng xử lý trực tiếp tại Cổng kiểm duyệt Admin.');
+    }
     const room = db.rooms.find((r) => r.roomId === roomId);
     if (!room || room.approvalStatus !== 'APPROVED' || !isOwnerActive(db, room.ownerUserId)) {
       throw new Error('Không tìm thấy phòng trọ.');
     }
-    if (user && user.userId === room.ownerUserId) {
+    if (user.userId === room.ownerUserId) {
       throw new Error('Chủ trọ không thể tự gửi báo cáo vi phạm cho phòng của chính mình.');
     }
-    if (user && db.reports.some((rep) => rep.roomId === roomId && rep.reporterUserId === user.userId && rep.reportStatus === 'OPEN')) {
+    if (db.reports.some((rep) => rep.roomId === roomId && rep.reporterUserId === user.userId && rep.reportStatus === 'OPEN')) {
       throw new Error('Bạn đã gửi báo cáo cho phòng này và đang chờ Quản trị viên xác minh.');
     }
     const nextId = Math.max(0, ...db.reports.map((r) => r.reportId)) + 1;
@@ -915,15 +1011,18 @@ export const staticApi = {
   verifyRoomAccuracy(roomId: number, note: string | undefined, token: string | null) {
     const db = loadDb();
     const user = currentStaticUser(db, token);
+    if (!user) {
+      throw new Error('Vui lòng đăng nhập để xác nhận độ chính xác cho phòng trọ.');
+    }
     const room = db.rooms.find((r) => r.roomId === roomId);
     if (!room || room.approvalStatus !== 'APPROVED' || !isOwnerActive(db, room.ownerUserId)) {
       throw new Error('Không tìm thấy phòng trọ.');
     }
-    if (user && (user.userId === room.ownerUserId || user.role === 'ADMIN')) {
+    if (user.userId === room.ownerUserId || user.role === 'ADMIN') {
       throw new Error('Chủ trọ hoặc Quản trị viên không thể tự xác nhận độ chính xác cho tin đăng!');
     }
     if (!db.verifications) db.verifications = [];
-    if (user && db.verifications.some((v) => v.roomId === roomId && v.verifierUserId === user.userId)) {
+    if (db.verifications.some((v) => v.roomId === roomId && v.verifierUserId === user.userId)) {
       throw new Error('Bạn đã xác nhận độ chính xác cho phòng này rồi.');
     }
     const nextId = Math.max(0, ...db.verifications.map((v) => v.verificationId)) + 1;
@@ -1030,12 +1129,59 @@ export const staticApi = {
     return { items };
   },
 
+  customerTenancy(token: string | null): CustomerTenancyResponse {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user) throw new Error('Vui lòng đăng nhập.');
+    const phones = new Set(
+      [user.phone, user.zaloPhone].filter((p): p is string => Boolean(p && p.trim())).map((p) => p.trim())
+    );
+    const activeTenants = (db.tenants ?? []).filter(
+      (t) => t.isActive !== false && phones.has(t.tenantPhone.trim())
+    );
+    const leases: CustomerTenancyLease[] = activeTenants.map((t) => {
+      const room = db.rooms.find((r) => r.roomId === t.roomId);
+      const owner = room ? db.users.find((u) => u.userId === room.ownerUserId) : undefined;
+      return {
+        tenantLeaseId: t.tenantLeaseId,
+        roomId: t.roomId,
+        roomCode: room?.roomCode ?? t.roomCode,
+        roomTitle: room?.title ?? t.roomCode,
+        address: room?.address ?? '',
+        wardName: room?.wardName ?? '',
+        monthlyPrice: room?.monthlyPrice ?? 0,
+        electricityPrice: room?.electricityPrice ?? 0,
+        waterPrice: room?.waterPrice ?? 0,
+        waterBillingType: room?.waterBillingType ?? 'PER_CUBIC',
+        tenantName: t.tenantName,
+        tenantPhone: t.tenantPhone,
+        moveInDate: t.moveInDate,
+        leaseEndDate: t.leaseEndDate ?? null,
+        depositPaid: t.depositPaid,
+        lastElecIndex: t.lastElecIndex,
+        lastWaterIndex: t.lastWaterIndex,
+        landlordName: owner?.fullName ?? room?.ownerName ?? 'Chủ trọ',
+        landlordZalo: owner?.zaloPhone ?? room?.zaloPhone ?? '',
+        bankBin: owner?.bankBin ?? null,
+        bankAccountNo: owner?.bankAccountNo ?? null,
+        bankAccountName: owner?.bankAccountName ?? null,
+      };
+    });
+    const leaseRoomIds = new Set(leases.map((l) => l.roomId));
+    const bills = (db.bills ?? []).filter(
+      (b) => (b.tenantPhone && phones.has(b.tenantPhone.trim())) || leaseRoomIds.has(b.roomId)
+    );
+    return { leases, bills };
+  },
+
   landlordRooms(token: string | null): {
     items: Room[];
     summary: RoomSummaryStats;
     recentInquiries: LandlordInquiry[];
     tenants: RoomTenant[];
+    pastTenants: RoomTenant[];
     recentBills: MonthlyBill[];
+    billingTotals: BillingTotals;
     openReports: LandlordOpenReportItem[];
     rejectionNotes: Record<number, string>;
     nextSuggestedRoomCode: string;
@@ -1067,8 +1213,18 @@ export const staticApi = {
           createdAt: i.createdAt,
         };
       });
-    const tenants = (db.tenants ?? []).filter((t) => myIds.has(t.roomId));
-    const recentBills = (db.bills ?? []).filter((b) => myIds.has(b.roomId));
+    const allOwnerTenants = (db.tenants ?? []).filter((t) => myIds.has(t.roomId));
+    const tenants = allOwnerTenants.filter((t) => t.isActive !== false);
+    const pastTenants = allOwnerTenants.filter((t) => t.isActive === false);
+    const allOwnerBills = (db.bills ?? []).filter((b) => myIds.has(b.roomId));
+    const recentBills = allOwnerBills.slice(0, 120);
+    const billingTotals: BillingTotals = {
+      totalCollected: allOwnerBills.filter((b) => b.isPaid).reduce((s, b) => s + b.totalAmount, 0),
+      totalPending: allOwnerBills.filter((b) => !b.isPaid).reduce((s, b) => s + b.totalAmount, 0),
+      paidCount: allOwnerBills.filter((b) => b.isPaid).length,
+      unpaidCount: allOwnerBills.filter((b) => !b.isPaid).length,
+      totalBillsCount: allOwnerBills.length,
+    };
     const openReports = db.reports
       .filter((rep) => myIds.has(rep.roomId) && rep.reportStatus === 'OPEN')
       .map((rep) => ({
@@ -1084,7 +1240,13 @@ export const staticApi = {
     mine
       .filter((r) => r.approvalStatus === 'REJECTED')
       .forEach((r) => {
-        const rejLog = db.logs.find((l) => l.roomId === r.roomId && (l.note ?? '').includes('REJECTED'));
+        if (r.rejectionReason) {
+          rejectionNotes[r.roomId] = r.rejectionReason;
+          return;
+        }
+        const rejLog = db.logs.find(
+          (l) => l.roomId === r.roomId && ((l.note ?? '').includes('REJECTED') || (l.note ?? '').includes('ẩn tin'))
+        );
         if (rejLog?.note) rejectionNotes[r.roomId] = rejLog.note;
       });
     let maxCodeNum = 137;
@@ -1105,7 +1267,9 @@ export const staticApi = {
       },
       recentInquiries,
       tenants,
+      pastTenants,
       recentBills,
+      billingTotals,
       openReports,
       rejectionNotes,
       nextSuggestedRoomCode,
@@ -1126,15 +1290,19 @@ export const staticApi = {
     if (!room) throw new Error('Không tìm thấy phòng.');
     if (room.ownerUserId !== user.userId) throw new Error('Không sở hữu phòng này.');
     db.tenants = db.tenants ?? [];
-    let tenant = db.tenants.find((t) => t.roomId === roomId);
+    let tenant = db.tenants.find((t) => t.roomId === roomId && t.isActive !== false);
     const now = new Date().toISOString();
+    const cleanEnd = payload.leaseEndDate?.trim() || null;
     if (tenant) {
       tenant.tenantName = payload.tenantName.trim();
       tenant.tenantPhone = payload.tenantPhone.trim();
       tenant.moveInDate = payload.moveInDate || tenant.moveInDate;
+      tenant.leaseEndDate = cleanEnd;
       tenant.depositPaid = Math.max(0, payload.depositPaid);
       tenant.lastElecIndex = Math.max(0, payload.lastElecIndex);
       tenant.lastWaterIndex = Math.max(0, payload.lastWaterIndex);
+      tenant.isActive = true;
+      tenant.checkedOutAt = null;
       tenant.updatedAt = now;
     } else {
       tenant = {
@@ -1144,9 +1312,12 @@ export const staticApi = {
         tenantName: payload.tenantName.trim(),
         tenantPhone: payload.tenantPhone.trim(),
         moveInDate: payload.moveInDate || now.slice(0, 10),
+        leaseEndDate: cleanEnd,
         depositPaid: Math.max(0, payload.depositPaid),
         lastElecIndex: Math.max(0, payload.lastElecIndex),
         lastWaterIndex: Math.max(0, payload.lastWaterIndex),
+        isActive: true,
+        checkedOutAt: null,
         updatedAt: now,
       };
       db.tenants.push(tenant);
@@ -1160,18 +1331,31 @@ export const staticApi = {
     return { tenant, autoBooked: !wasBooked };
   },
 
-  checkoutRoomTenant(roomId: number, token: string | null) {
+  checkoutRoomTenant(roomId: number, token: string | null, force = false) {
     const db = loadDb();
     const user = currentStaticUser(db, token);
     if (!user || user.role !== 'LANDLORD') throw new Error('Chức năng này chỉ dành cho tài khoản Chủ trọ.');
     const room = db.rooms.find((r) => r.roomId === roomId);
     if (!room) throw new Error('Không tìm thấy phòng.');
     if (room.ownerUserId !== user.userId) throw new Error('Không sở hữu phòng này.');
-    db.tenants = (db.tenants ?? []).filter((t) => t.roomId !== roomId);
+    const unpaidCount = (db.bills ?? []).filter((b) => b.roomId === roomId && !b.isPaid).length;
+    if (unpaidCount > 0 && !force) {
+      throw new Error(
+        `Phòng ${room.roomCode} còn ${unpaidCount} phiếu thu chưa thanh toán. Vui lòng thu tiền hoặc xác nhận trả phòng ép buộc.`
+      );
+    }
+    const now = new Date().toISOString();
+    (db.tenants ?? []).forEach((t) => {
+      if (t.roomId === roomId && t.isActive !== false) {
+        t.isActive = false;
+        t.checkedOutAt = now;
+        t.updatedAt = now;
+      }
+    });
     room.status = 'AVAILABLE';
-    room.updatedAt = new Date().toISOString();
+    room.updatedAt = now;
     saveDb(db);
-    return { checkedOut: true, roomCode: room.roomCode };
+    return { checkedOut: true, roomCode: room.roomCode, unpaidBillCount: unpaidCount };
   },
 
   createRoomBill(roomId: number, payload: CreateMonthlyBillPayload, token: string | null) {
@@ -1187,7 +1371,12 @@ export const staticApi = {
     }
     db.tenants = db.tenants ?? [];
     db.bills = db.bills ?? [];
-    const tenant = db.tenants.find((t) => t.roomId === roomId);
+    const now = new Date().toISOString();
+    const targetMonth = (payload.billingMonth || now.slice(0, 7)).trim();
+    if (db.bills.some((b) => b.roomId === roomId && b.billingMonth === targetMonth)) {
+      throw new Error(`Phòng ${room.roomCode} đã có phiếu thu tháng ${targetMonth}.`);
+    }
+    const tenant = db.tenants.find((t) => t.roomId === roomId && t.isActive !== false);
     const elecAmount = Math.max(0, payload.newElec - payload.oldElec) * room.electricityPrice;
     const waterAmount =
       room.waterBillingType === 'PER_PERSON'
@@ -1196,12 +1385,11 @@ export const staticApi = {
     const fixedFees = room.showDetailedFees !== false ? room.wifiFee + room.garbageFee + room.parkingFee : 0;
     const extraFee = Math.max(0, payload.extraFee);
     const totalAmount = room.monthlyPrice + elecAmount + waterAmount + fixedFees + extraFee;
-    const now = new Date().toISOString();
     const bill: MonthlyBill = {
       billId: Math.max(0, ...db.bills.map((b) => b.billId)) + 1,
       roomId,
       roomCode: room.roomCode,
-      billingMonth: payload.billingMonth || now.slice(0, 7),
+      billingMonth: targetMonth,
       tenantName: tenant?.tenantName || 'Khách đang thuê',
       tenantPhone: tenant?.tenantPhone ?? null,
       baseRent: room.monthlyPrice,
@@ -1303,11 +1491,16 @@ export const staticApi = {
       if (user.role !== 'ADMIN' && room.ownerUserId !== user.userId) throw new Error('Không có quyền.');
       if (user.role !== 'ADMIN' && room.approvalStatus === 'REJECTED') {
         room.approvalStatus = 'PENDING';
+        room.rejectionReason = null;
       }
       if (db.rooms.some((r) => r.roomCode.toUpperCase() === cleanCode && r.roomId !== editingRoomId)) {
         throw new Error(`Mã phòng ${cleanCode} đã được sử dụng cho phòng khác.`);
       }
       const oldStatus = room.status;
+      const oldMonthly = room.monthlyPrice;
+      const oldElec = room.electricityPrice;
+      const oldWater = room.waterPrice;
+      const oldDeposit = room.depositAmount;
       const targetOwner =
         user.role === 'ADMIN' && payload.ownerUserId
           ? db.users.find((u) => u.userId === payload.ownerUserId) ?? user
@@ -1375,6 +1568,23 @@ export const staticApi = {
           newStatus: payload.status,
           changedAt: room.updatedAt,
           note: 'Cập nhật từ form chủ trọ',
+          actorName: user.fullName,
+        });
+      }
+      const priceDiffs: string[] = [];
+      if (oldMonthly !== payload.monthlyPrice) priceDiffs.push(`Giá thuê ${oldMonthly.toLocaleString()} → ${payload.monthlyPrice.toLocaleString()}đ`);
+      if (oldElec !== payload.electricityPrice) priceDiffs.push(`Điện ${oldElec.toLocaleString()} → ${payload.electricityPrice.toLocaleString()}đ`);
+      if (oldWater !== payload.waterPrice) priceDiffs.push(`Nước ${oldWater.toLocaleString()} → ${payload.waterPrice.toLocaleString()}đ`);
+      if (oldDeposit !== payload.depositAmount) priceDiffs.push(`Cọc ${oldDeposit.toLocaleString()} → ${payload.depositAmount.toLocaleString()}đ`);
+      if (priceDiffs.length > 0) {
+        db.logs.unshift({
+          logId: Math.max(0, ...db.logs.map((l) => l.logId)) + 1,
+          roomId: room.roomId,
+          roomCode: room.roomCode,
+          oldStatus: payload.status,
+          newStatus: payload.status,
+          changedAt: room.updatedAt,
+          note: `Cập nhật giá: ${priceDiffs.join('; ')}`,
           actorName: user.fullName,
         });
       }
@@ -1485,10 +1695,12 @@ export const staticApi = {
     if (!room) throw new Error('Không tìm thấy phòng.');
     if (room.ownerUserId !== user.userId) throw new Error('Không có quyền.');
 
+    const oldLeadStatus = inq.leadStatus;
     inq.leadStatus = leadStatus;
     if (appointmentNote?.trim()) inq.appointmentNote = appointmentNote.trim();
 
     let autoBooked = false;
+    let autoReopened = false;
     if (leadStatus === 'DEPOSITED' && room.status !== 'BOOKED') {
       const oldStatus = room.status;
       room.status = 'BOOKED';
@@ -1504,9 +1716,29 @@ export const staticApi = {
         actorName: user.fullName,
       });
       autoBooked = true;
+    } else if (oldLeadStatus === 'DEPOSITED' && leadStatus !== 'DEPOSITED' && room.status === 'BOOKED') {
+      const hasOtherDeposit = db.inquiries.some(
+        (other) => other.inquiryId !== inquiryId && other.roomId === room.roomId && other.leadStatus === 'DEPOSITED'
+      );
+      const hasActiveTenant = (db.tenants ?? []).some((t) => t.roomId === room.roomId && t.isActive !== false);
+      if (!hasOtherDeposit && !hasActiveTenant) {
+        room.status = 'AVAILABLE';
+        room.updatedAt = new Date().toISOString();
+        db.logs.unshift({
+          logId: Math.max(0, ...db.logs.map((l) => l.logId)) + 1,
+          roomId: room.roomId,
+          roomCode: room.roomCode,
+          oldStatus: 'BOOKED',
+          newStatus: 'AVAILABLE',
+          changedAt: room.updatedAt,
+          note: 'Tự mở lại Còn trống sau khi hủy trạng thái Đã cọc trên lịch hẹn',
+          actorName: user.fullName,
+        });
+        autoReopened = true;
+      }
     }
     saveDb(db);
-    return { inquiryId, leadStatus, autoBooked, roomCode: room.roomCode };
+    return { inquiryId, leadStatus, autoBooked, autoReopened, roomCode: room.roomCode };
   },
 
   adminOverview(token: string | null): AdminOverviewResponse {
@@ -1543,7 +1775,7 @@ export const staticApi = {
           phone: u.phone,
           role: u.role,
           zaloPhone: u.zaloPhone,
-          quickPin: u.quickPin ?? null,
+          hasQuickPin: Boolean(u.quickPin),
           isVerified: u.isVerified,
           isActive: u.isActive,
           createdAt: ago(14400),
@@ -1568,6 +1800,30 @@ export const staticApi = {
         };
       }),
       logs: db.logs,
+      inquiries: db.inquiries.slice(0, 100).map((i) => {
+        const rm = db.rooms.find((r) => r.roomId === i.roomId);
+        const ow = rm ? db.users.find((u) => u.userId === rm.ownerUserId) : undefined;
+        return {
+          inquiryId: i.inquiryId,
+          roomId: i.roomId,
+          roomCode: rm?.roomCode ?? '',
+          roomTitle: rm?.title ?? '',
+          ownerName: ow?.fullName ?? rm?.ownerName ?? '',
+          customerName: i.customerName,
+          customerPhone: i.customerPhone,
+          estimatedMonthlyTotal: i.estimatedMonthlyTotal,
+          channel: i.channel,
+          leadStatus: i.leadStatus ?? 'NEW',
+          appointmentNote: i.appointmentNote,
+          createdAt: i.createdAt,
+        };
+      }),
+      passwordResetRequests: [...(db.passwordResetRequests ?? [])].sort((a, b) => {
+        const pa = a.status === 'OPEN' ? 0 : 1;
+        const pb = b.status === 'OPEN' ? 0 : 1;
+        if (pa !== pb) return pa - pb;
+        return b.createdAt.localeCompare(a.createdAt);
+      }),
       landmarkStats: db.landmarks.map((lm) => {
         const lmRooms = db.rooms.filter((r) => r.primaryLandmarkId === lm.landmarkId);
         const lmRoomIds = new Set(lmRooms.map((r) => r.roomId));
@@ -1598,6 +1854,7 @@ export const staticApi = {
     const reasonText = reason?.trim() || null;
     if (room) {
       room.approvalStatus = approvalStatus;
+      room.rejectionReason = approvalStatus === 'REJECTED' ? (reasonText || 'Cần cập nhật lại thông tin theo yêu cầu Admin') : null;
       room.updatedAt = new Date().toISOString();
       db.logs.unshift({
         logId: Math.max(0, ...db.logs.map((l) => l.logId)) + 1,
@@ -1650,6 +1907,7 @@ export const staticApi = {
     if (!actor || actor.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
     const email = payload.email.trim().toLowerCase();
     const phone = payload.phone.trim();
+    if (!isValidEmail(email)) throw new Error('Địa chỉ Email không đúng định dạng.');
     if (!isValidVnPhone(phone)) throw new Error('Số điện thoại phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
     const zalo = payload.zaloPhone?.trim() || phone;
     if (!isValidVnPhone(zalo)) throw new Error('Số Zalo phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
@@ -1702,6 +1960,7 @@ export const staticApi = {
     const fullName = payload.fullName.trim();
     const email = payload.email.trim().toLowerCase();
     if (!fullName || !email) throw new Error('Họ tên và Email không được để trống.');
+    if (!isValidEmail(email)) throw new Error('Địa chỉ Email không đúng định dạng.');
     const phone = payload.phone.trim();
     if (!isValidVnPhone(phone)) throw new Error('Số điện thoại phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
     const zalo = payload.zaloPhone?.trim() || phone;
@@ -1715,21 +1974,32 @@ export const staticApi = {
     if (db.users.some((u) => (u.email.toLowerCase() === email || u.phone === phone) && u.userId !== userId)) {
       throw new Error('Email hoặc SĐT đã thuộc về tài khoản khác.');
     }
+    const nextPin =
+      payload.role === 'CUSTOMER'
+        ? null
+        : payload.quickPin?.trim().length === 4
+        ? payload.quickPin.trim()
+        : target.quickPin;
     Object.assign(target, {
       fullName,
       email,
       phone,
       role: payload.role,
       zaloPhone: zalo,
-      quickPin:
-        payload.role === 'CUSTOMER'
-          ? null
-          : payload.quickPin?.trim().length === 4
-          ? payload.quickPin.trim()
-          : target.quickPin,
+      quickPin: nextPin,
+      hasQuickPin: Boolean(nextPin),
       isVerified: payload.isVerified,
       isActive: payload.isActive,
     });
+    if (payload.role === 'LANDLORD') {
+      db.rooms.forEach((r) => {
+        if (r.ownerUserId === userId) {
+          r.zaloPhone = zalo;
+          r.ownerName = fullName;
+          r.ownerVerified = payload.isVerified;
+        }
+      });
+    }
     saveDb(db);
     return { updated: true };
   },
@@ -1744,10 +2014,28 @@ export const staticApi = {
     if (!actor || actor.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
     const target = db.users.find((u) => u.userId === userId);
     if (!target) throw new Error('Không tìm thấy tài khoản.');
-    target.password = payload.newPassword;
-    if (payload.newQuickPin && payload.newQuickPin.trim().length === 4) {
-      target.quickPin = payload.newQuickPin.trim();
+    if (!payload.newPassword || payload.newPassword.length < 6) {
+      throw new Error('Mật khẩu mới phải từ 6 ký tự trở lên.');
     }
+    target.password = payload.newPassword;
+    if (payload.newQuickPin && payload.newQuickPin.trim().length > 0) {
+      const cleanPin = payload.newQuickPin.trim();
+      if (target.role === 'CUSTOMER') {
+        throw new Error('Tài khoản Khách thuê không sử dụng Mã PIN nhanh.');
+      }
+      if (!/^\d{4}$/.test(cleanPin)) {
+        throw new Error('Mã PIN nhanh phải gồm đúng 4 chữ số.');
+      }
+      target.quickPin = cleanPin;
+      target.hasQuickPin = true;
+    }
+    const nowIso = new Date().toISOString();
+    (db.passwordResetRequests ?? []).forEach((req) => {
+      if (req.userId === userId && req.status === 'OPEN') {
+        req.status = 'RESOLVED';
+        req.resolvedAt = nowIso;
+      }
+    });
     saveDb(db);
     return { updated: true, message: 'Đã cập nhật mật khẩu mới thành công.' };
   },
@@ -1793,6 +2081,7 @@ export const staticApi = {
           if (owner) owner.penaltyCount = (owner.penaltyCount ?? 0) + 1;
           if (options.hideRoom) {
             room.approvalStatus = 'REJECTED';
+            room.rejectionReason = `Admin xác nhận phản ánh vi phạm (${rep.reason}) và tạm ẩn tin để cập nhật lại`;
             room.updatedAt = new Date().toISOString();
           }
           db.logs.unshift({
@@ -1815,7 +2104,14 @@ export const staticApi = {
   },
 
   updateProfile(
-    payload: { fullName?: string; zaloPhone?: string; quickPin?: string },
+    payload: {
+      fullName?: string;
+      zaloPhone?: string;
+      quickPin?: string;
+      bankBin?: string;
+      bankAccountNo?: string;
+      bankAccountName?: string;
+    },
     token: string | null
   ): { user: AuthUser } {
     const db = loadDb();
@@ -1824,7 +2120,10 @@ export const staticApi = {
     if (payload.quickPin?.trim()) {
       const p = payload.quickPin.trim();
       if (!/^\d{4}$/.test(p)) throw new Error('Mã PIN nhanh phải gồm đúng 4 chữ số.');
-      if (user.role === 'LANDLORD' || user.role === 'ADMIN') user.quickPin = p;
+      if (user.role === 'LANDLORD' || user.role === 'ADMIN') {
+        user.quickPin = p;
+        user.hasQuickPin = true;
+      }
     }
     if (payload.fullName?.trim()) user.fullName = payload.fullName.trim();
     if (payload.zaloPhone?.trim()) {
@@ -1840,6 +2139,11 @@ export const staticApi = {
           }
         });
       }
+    }
+    if (user.role === 'LANDLORD') {
+      if (payload.bankBin !== undefined) user.bankBin = payload.bankBin.trim() || null;
+      if (payload.bankAccountNo !== undefined) user.bankAccountNo = payload.bankAccountNo.trim() || null;
+      if (payload.bankAccountName !== undefined) user.bankAccountName = payload.bankAccountName.trim().toUpperCase() || null;
     }
     saveDb(db);
     const { password: _pw, quickPin: _pin, ...dto } = user;
@@ -1864,12 +2168,16 @@ export const staticApi = {
     if (!room) throw new Error('Không tìm thấy phòng.');
     if (room.ownerUserId !== user.userId) throw new Error('Không có quyền.');
     const nextId = Math.max(0, ...db.inquiries.map((i) => i.inquiryId)) + 1;
+    const cleanPhone = payload.customerPhone?.trim() || null;
+    const matchedCust = cleanPhone
+      ? db.users.find((u) => u.phone === cleanPhone || u.zaloPhone === cleanPhone)
+      : undefined;
     db.inquiries.unshift({
       inquiryId: nextId,
       roomId: room.roomId,
-      customerUserId: null,
+      customerUserId: matchedCust?.userId ?? null,
       customerName: payload.customerName.trim(),
-      customerPhone: payload.customerPhone?.trim() || null,
+      customerPhone: cleanPhone,
       estimatedMonthlyTotal: payload.estimatedMonthlyTotal ?? room.monthlyPrice + 350000,
       channel: 'DIRECT_LANDLORD',
       leadStatus: payload.leadStatus,
@@ -2032,6 +2340,83 @@ export const staticApi = {
     db.landmarks = db.landmarks.filter((l) => l.landmarkId !== landmarkId);
     saveDb(db);
     return { deleted: true };
+  },
+
+  adminCreateAmenity(
+    payload: { code: string; label: string; iconName: string; isFilterable: boolean },
+    token: string | null
+  ) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    const code = payload.code.trim().toUpperCase().replace(/\s+/g, '_');
+    const label = payload.label.trim();
+    if (!code || !label) throw new Error('Vui lòng nhập mã và tên tiện ích.');
+    if (db.amenities.some((a) => a.code.toUpperCase() === code)) {
+      throw new Error(`Mã tiện ích '${code}' đã tồn tại.`);
+    }
+    const nextId = Math.max(0, ...db.amenities.map((a) => a.amenityId)) + 1;
+    db.amenities.push({
+      amenityId: nextId,
+      code,
+      label,
+      iconName: payload.iconName.trim() || 'Sparkles',
+      isFilterable: payload.isFilterable,
+      sortOrder: nextId,
+    });
+    saveDb(db);
+    return { amenityId: nextId };
+  },
+
+  adminUpdateAmenity(
+    amenityId: number,
+    payload: { code: string; label: string; iconName: string; isFilterable: boolean },
+    token: string | null
+  ) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    const am = db.amenities.find((a) => a.amenityId === amenityId);
+    if (!am) throw new Error('Không tìm thấy tiện ích.');
+    const code = payload.code.trim().toUpperCase().replace(/\s+/g, '_');
+    const label = payload.label.trim();
+    if (!code || !label) throw new Error('Vui lòng nhập mã và tên tiện ích.');
+    if (db.amenities.some((a) => a.amenityId !== amenityId && a.code.toUpperCase() === code)) {
+      throw new Error(`Mã tiện ích '${code}' đã tồn tại.`);
+    }
+    am.code = code;
+    am.label = label;
+    am.iconName = payload.iconName.trim() || 'Sparkles';
+    am.isFilterable = payload.isFilterable;
+    db.rooms.forEach((r) => {
+      r.amenities = r.amenities.map((ra) => (ra.amenityId === amenityId ? { ...am } : ra));
+    });
+    saveDb(db);
+    return { updated: true };
+  },
+
+  adminDeleteAmenity(amenityId: number, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    const used = db.rooms.filter((r) => r.amenities.some((a) => a.amenityId === amenityId)).length;
+    if (used > 0) throw new Error(`Không thể xóa vì đang có ${used} phòng gắn tiện ích này.`);
+    db.amenities = db.amenities.filter((a) => a.amenityId !== amenityId);
+    saveDb(db);
+    return { deleted: true };
+  },
+
+  resolvePasswordResetRequest(requestId: number, token: string | null) {
+    const db = loadDb();
+    const user = currentStaticUser(db, token);
+    if (!user || user.role !== 'ADMIN') throw new Error('Yêu cầu quyền Admin.');
+    const req = (db.passwordResetRequests ?? []).find((r) => r.requestId === requestId);
+    if (req) {
+      req.status = 'RESOLVED';
+      req.resolvedAt = new Date().toISOString();
+      saveDb(db);
+    }
+    return { resolved: true };
   },
 
   adminUpdateSettings(payload: Partial<SiteConfig>, token: string | null) {

@@ -13,6 +13,9 @@ export interface AuthUser {
   isVerified: boolean;
   isActive: boolean;
   hasQuickPin: boolean;
+  bankBin?: string | null;
+  bankAccountNo?: string | null;
+  bankAccountName?: string | null;
 }
 
 export interface AuthResponse {
@@ -62,6 +65,12 @@ export interface RoomImage {
   sortOrder: number;
 }
 
+export interface RoomSummaryStats {
+  totalRooms: number;
+  availableRooms: number;
+  bookedRooms: number;
+}
+
 export interface Room {
   roomId: number;
   roomCode: string;
@@ -92,6 +101,7 @@ export interface Room {
   areaSqm: number;
   status: RoomStatus;
   approvalStatus: ApprovalStatus;
+  rejectionReason?: string | null;
   description: string;
   zaloPhone: string;
   contactName: string;
@@ -102,17 +112,12 @@ export interface Room {
   ownerPenaltyCount?: number;
   ownerTrustScore?: number;
   isSaved: boolean;
+  hasVerified?: boolean;
   updatedAt: string;
   createdAt: string;
   primaryImageUrl: string;
   images: RoomImage[];
   amenities: Amenity[];
-}
-
-export interface RoomSummaryStats {
-  totalRooms: number;
-  availableRooms: number;
-  bookedRooms: number;
 }
 
 export interface SiteConfig {
@@ -139,6 +144,34 @@ export interface CustomerReportItem {
   resolutionType?: string | null;
   createdAt: string;
   roomApprovalStatus?: ApprovalStatus;
+}
+
+export interface CustomerTenancyLease {
+  tenantLeaseId: number;
+  roomId: number;
+  roomCode: string;
+  roomTitle: string;
+  address: string;
+  wardName: string;
+  monthlyPrice: number;
+  electricityPrice: number;
+  waterPrice: number;
+  waterBillingType: WaterBillingType;
+  moveInDate: string;
+  leaseEndDate?: string | null;
+  depositPaid: number;
+  lastElecIndex: number;
+  lastWaterIndex: number;
+  landlordName: string;
+  landlordZalo: string;
+  bankBin?: string | null;
+  bankAccountNo?: string | null;
+  bankAccountName?: string | null;
+}
+
+export interface CustomerTenancyResponse {
+  leases: CustomerTenancyLease[];
+  bills: MonthlyBill[];
 }
 
 export interface LandlordOpenReportItem {
@@ -190,6 +223,7 @@ export interface DirectoryFilters {
   wardIds: number[];
   landmarkId: number | null;
   maxDistance: number | null;
+  minArea: number | null;
   priceRanges: PriceRangeKey[];
   amenityCodes: string[];
   categoryTag: CategoryTagKey;
@@ -269,9 +303,12 @@ export interface RoomTenant {
   tenantName: string;
   tenantPhone: string;
   moveInDate: string;
+  leaseEndDate?: string | null;
   depositPaid: number;
   lastElecIndex: number;
   lastWaterIndex: number;
+  isActive?: boolean;
+  checkedOutAt?: string | null;
   updatedAt: string;
 }
 
@@ -298,10 +335,19 @@ export interface MonthlyBill {
   createdAt: string;
 }
 
+export interface BillingTotals {
+  totalCollected: number;
+  totalPending: number;
+  paidCount: number;
+  unpaidCount: number;
+  totalBillsCount: number;
+}
+
 export interface UpsertTenantPayload {
   tenantName: string;
   tenantPhone: string;
   moveInDate?: string;
+  leaseEndDate?: string;
   depositPaid: number;
   lastElecIndex: number;
   lastWaterIndex: number;
@@ -316,6 +362,34 @@ export interface CreateMonthlyBillPayload {
   extraFee: number;
   isPaid: boolean;
   note?: string;
+}
+
+export interface AdminInquiryItem {
+  inquiryId: number;
+  roomId: number;
+  roomCode: string;
+  roomTitle: string;
+  ownerName: string;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  estimatedMonthlyTotal?: number | null;
+  channel: string;
+  leadStatus: LeadStatus;
+  appointmentNote?: string | null;
+  createdAt: string;
+}
+
+export interface PasswordResetRequestItem {
+  requestId: number;
+  userId?: number | null;
+  identifier: string;
+  userFullName?: string | null;
+  userEmail?: string | null;
+  userRole?: UserRole | null;
+  note?: string | null;
+  status: 'OPEN' | 'RESOLVED';
+  createdAt: string;
+  resolvedAt?: string | null;
 }
 
 export interface AdminOverviewResponse {
@@ -336,7 +410,7 @@ export interface AdminOverviewResponse {
     phone: string;
     role: UserRole;
     zaloPhone?: string | null;
-    quickPin?: string | null;
+    hasQuickPin: boolean;
     isVerified: boolean;
     isActive: boolean;
     createdAt: string;
@@ -363,6 +437,8 @@ export interface AdminOverviewResponse {
     reporterPhone?: string | null;
     roomApprovalStatus?: ApprovalStatus;
   }[];
+  inquiries?: AdminInquiryItem[];
+  passwordResetRequests?: PasswordResetRequestItem[];
   logs: {
     logId: number;
     roomId: number;

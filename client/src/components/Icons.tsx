@@ -8,9 +8,15 @@ import {
   DoorOpen,
   Factory,
   Fingerprint,
+  Flame,
   GraduationCap,
   Layers,
   MapPin,
+  PawPrint,
+  Snowflake,
+  Sparkles,
+  Sun,
+  WashingMachine,
   Wifi,
 } from 'lucide-react';
 
@@ -84,6 +90,18 @@ export function DynamicIcon({ name, className = 'w-5 h-5' }: { name: string; cla
       return <Cctv className={className} />;
     case 'Layers':
       return <Layers className={className} />;
+    case 'Snowflake':
+      return <Snowflake className={className} />;
+    case 'Sun':
+      return <Sun className={className} />;
+    case 'Flame':
+      return <Flame className={className} />;
+    case 'Sparkles':
+      return <Sparkles className={className} />;
+    case 'PawPrint':
+      return <PawPrint className={className} />;
+    case 'WashingMachine':
+      return <WashingMachine className={className} />;
     default:
       return <MapPin className={className} />;
   }

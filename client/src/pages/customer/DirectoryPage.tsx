@@ -7,16 +7,20 @@ import {
   Clock,
   DoorOpen,
   Filter,
+  Flame,
   Home,
   Layers,
   LayoutGrid,
   List,
+  PawPrint,
   Plus,
   RotateCcw,
   Search,
   ShieldCheck,
   SlidersHorizontal,
   Snowflake,
+  Sparkles,
+  Sun,
   Wifi,
   X,
 } from 'lucide-react';
@@ -45,7 +49,7 @@ interface DirectoryPageProps {
   onNavigateHome: () => void;
   onOpenDetail: (room: Room) => void;
   onQuickZalo: (room: Room) => void;
-  onToggleSave: (room: Room) => void;
+  onToggleSave?: (room: Room) => void;
   compareIds?: number[];
   onToggleCompare?: (room: Room) => void;
 }
@@ -64,16 +68,27 @@ const CATEGORY_TABS: { key: CategoryTagKey; label: string }[] = [
   { key: 'today', label: 'Mới cập nhật 24h' },
 ];
 
+const AREA_OPTIONS: { value: number | null; label: string }[] = [
+  { value: null, label: 'Tất cả' },
+  { value: 18, label: '≥ 18m²' },
+  { value: 22, label: '≥ 22m²' },
+  { value: 25, label: '≥ 25m²' },
+];
+
 const PAGE_SIZE = 6;
 
 function getAmenityIcon(code: string) {
   const upper = code.toUpperCase();
   if (upper.includes('TIME') || upper.includes('24')) return Clock;
   if (upper.includes('WC') || upper.includes('BATH')) return Bath;
-  if (upper.includes('LOFT') || upper.includes('GAC')) return Layers;
+  if (upper.includes('LOFT') || upper.includes('GAC') || upper.includes('MEZZ')) return Layers;
   if (upper.includes('AC') || upper.includes('AIR') || upper.includes('LANH')) return Snowflake;
   if (upper.includes('PARK') || upper.includes('XE') || upper.includes('BIKE')) return Bike;
   if (upper.includes('WIFI')) return Wifi;
+  if (upper.includes('BALC') || upper.includes('WINDOW')) return Sun;
+  if (upper.includes('COOK')) return Flame;
+  if (upper.includes('PET')) return PawPrint;
+  if (upper.includes('WASH')) return Sparkles;
   if (upper.includes('SEC') || upper.includes('CAM') || upper.includes('FINGER') || upper.includes('VAN')) {
     return ShieldCheck;
   }
@@ -220,6 +235,13 @@ export function DirectoryPage({
       id: 'dist',
       label: filters.maxDistance <= 1000 ? '< 1km' : '< 2km',
       onRemove: () => updateFilters({ maxDistance: null }),
+    });
+  }
+  if (filters.minArea) {
+    activeChips.push({
+      id: 'minArea',
+      label: `Diện tích ≥ ${filters.minArea}m²`,
+      onRemove: () => updateFilters({ minArea: null }),
     });
   }
   filters.priceRanges.forEach((key) => {
@@ -544,6 +566,33 @@ export function DirectoryPage({
               >
                 Tất cả mức giá
               </button>
+            </div>
+          </div>
+
+          {/* Diện tích tối thiểu */}
+          <div className="mt-5 pt-4 border-t border-[#F1F5F9]">
+            <div className="flex items-center justify-between mb-2.5">
+              <h3 className="text-xs font-bold text-[#0F172A]">Diện tích tối thiểu</h3>
+              <span className="text-xs font-medium text-[#475569]">m²</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {AREA_OPTIONS.map((opt) => {
+                const active = (filters.minArea ?? null) === opt.value;
+                return (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => updateFilters({ minArea: opt.value })}
+                    className={`h-8 px-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#0F766E] border-[#0F766E] text-white shadow-2xs'
+                        : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#334155] hover:border-[#0F766E]/50'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 

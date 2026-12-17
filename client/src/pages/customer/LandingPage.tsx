@@ -32,7 +32,7 @@ interface LandingPageProps {
   onBrowseAll: () => void;
   onOpenDetail: (room: Room) => void;
   onQuickZalo: (room: Room) => void;
-  onToggleSave: (room: Room) => void;
+  onToggleSave?: (room: Room) => void;
   compareIds?: number[];
   onToggleCompare?: (room: Room) => void;
 }

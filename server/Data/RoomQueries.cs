@@ -1,4 +1,5 @@
 using System.Data;
+using System.Net.Mail;
 using Dapper;
 
 namespace NexusServer.Data;
@@ -15,7 +16,7 @@ public static class RoomQueries
             r.DistanceMeters, r.SecondaryDistanceText,
             r.MonthlyPrice, r.ElectricityPrice, r.WaterPrice, r.WaterBillingType,
             r.WifiFee, r.GarbageFee, r.ParkingFee, r.ShowDetailedFees, r.DepositAmount, r.NoticeDays,
-            r.AreaSqm, r.Status, r.ApprovalStatus,
+            r.AreaSqm, r.Status, r.ApprovalStatus, r.RejectionReason,
             r.Description, r.ZaloPhone, r.ContactName, r.ViewCount,
             (SELECT COUNT(*) FROM dbo.ZaloInquiries zi WHERE zi.RoomId = r.RoomId) AS InquiryCount,
             (SELECT COUNT(*) FROM dbo.RoomVerifications rv WHERE rv.RoomId = r.RoomId AND rv.IsAccurate = 1) AS VerifiedMatchCount,
@@ -41,6 +42,9 @@ public static class RoomQueries
         INNER JOIN dbo.Landmarks l ON l.LandmarkId = r.PrimaryLandmarkId
         """;
 
+    public static int ComputeTrustScore(int verifiedMatchCount, int penaltyCount, int openReportCount)
+        => Math.Clamp(92 + verifiedMatchCount * 2 - penaltyCount * 15 - openReportCount * 6, 20, 100);
+
     public static string NormalizeRoomCode(string raw)
     {
         var trimmed = (raw ?? string.Empty).Trim().ToUpperInvariant();
@@ -53,6 +57,22 @@ public static class RoomQueries
         if (string.IsNullOrWhiteSpace(phone)) return false;
         var p = phone.Trim();
         return p.Length == 10 && p.StartsWith('0') && p.All(char.IsDigit);
+    }
+
+    public static bool IsValidEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email)) return false;
+        var trimmed = email.Trim();
+        if (!trimmed.Contains('@') || !trimmed.Contains('.')) return false;
+        return MailAddress.TryCreate(trimmed, out var parsed)
+            && string.Equals(parsed.Address, trimmed, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool IsValidQuickPin(string? pin)
+    {
+        if (string.IsNullOrWhiteSpace(pin)) return false;
+        var p = pin.Trim();
+        return p.Length == 4 && p.All(char.IsDigit);
     }
 
     public static string? ValidateRoomPayload(UpsertRoomRequest req)
@@ -139,15 +159,30 @@ public static class RoomQueries
         return await db.QuerySingleAsync<RoomSummaryStats>(sql, new { OwnerUserId = ownerUserId });
     }
 
-    public static async Task<List<RoomDto>> HydrateRoomsAsync(IDbConnection db, List<RoomDto> rooms, int? currentUserId = null)
+    public static async Task<List<RoomDto>> HydrateRoomsAsync(
+        IDbConnection db,
+        List<RoomDto> rooms,
+        int? currentUserId = null,
+        bool primaryImageOnly = false)
     {
         if (rooms.Count == 0) return rooms;
 
         var roomIds = rooms.Select(r => r.RoomId).ToArray();
 
-        var images = (await db.QueryAsync<RoomImageDto>(
-            "SELECT ImageId, RoomId, ImageUrl, Caption, IsPrimary, SortOrder FROM dbo.RoomImages WHERE RoomId IN @Ids ORDER BY IsPrimary DESC, SortOrder, ImageId",
-            new { Ids = roomIds })).ToList();
+        var imageSql = primaryImageOnly
+            ? """
+              SELECT ImageId, RoomId, ImageUrl, Caption, IsPrimary, SortOrder
+              FROM (
+                  SELECT ImageId, RoomId, ImageUrl, Caption, IsPrimary, SortOrder,
+                         ROW_NUMBER() OVER (PARTITION BY RoomId ORDER BY IsPrimary DESC, SortOrder, ImageId) AS rn
+                  FROM dbo.RoomImages
+                  WHERE RoomId IN @Ids
+              ) t
+              WHERE rn = 1
+              """
+            : "SELECT ImageId, RoomId, ImageUrl, Caption, IsPrimary, SortOrder FROM dbo.RoomImages WHERE RoomId IN @Ids ORDER BY IsPrimary DESC, SortOrder, ImageId";
+
+        var images = (await db.QueryAsync<RoomImageDto>(imageSql, new { Ids = roomIds })).ToList();
 
         var amenityRows = (await db.QueryAsync<(int RoomId, int AmenityId, string Code, string Label, string IconName, bool IsFilterable, int SortOrder)>(
             """
@@ -160,12 +195,18 @@ public static class RoomQueries
             new { Ids = roomIds })).ToList();
 
         HashSet<int> savedSet = new();
+        HashSet<int> verifiedSet = new();
         if (currentUserId.HasValue)
         {
             var savedIds = await db.QueryAsync<int>(
                 "SELECT RoomId FROM dbo.SavedRooms WHERE CustomerUserId = @UserId AND RoomId IN @Ids",
                 new { UserId = currentUserId.Value, Ids = roomIds });
             savedSet = savedIds.ToHashSet();
+
+            var verifiedIds = await db.QueryAsync<int>(
+                "SELECT RoomId FROM dbo.RoomVerifications WHERE VerifierUserId = @UserId AND RoomId IN @Ids",
+                new { UserId = currentUserId.Value, Ids = roomIds });
+            verifiedSet = verifiedIds.ToHashSet();
         }
 
         var imagesByRoom = images.GroupBy(i => i.RoomId).ToDictionary(g => g.Key, g => g.ToList());
@@ -196,9 +237,9 @@ public static class RoomQueries
             }
 
             room.IsSaved = savedSet.Contains(room.RoomId);
+            room.HasVerified = verifiedSet.Contains(room.RoomId);
         }
 
         return rooms;
     }
 }
-

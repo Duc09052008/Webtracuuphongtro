@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   BadgeCheck,
   BarChart3,
+  CalendarDays,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -23,6 +24,7 @@ import {
   ShieldAlert,
   SlidersHorizontal,
   Smartphone,
+  Sparkles,
   Tablet,
   Trash2,
   UserPlus,
@@ -31,16 +33,19 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  adminCreateAmenity,
   adminCreateLandmark,
   adminCreateRoom,
   adminCreateUser,
   adminCreateWard,
+  adminDeleteAmenity,
   adminDeleteLandmark,
   adminDeleteRoom,
   adminDeleteUser,
   adminDeleteWard,
   adminResetPassword,
   adminToggleRoomStatus,
+  adminUpdateAmenity,
   adminUpdateLandmark,
   adminUpdateRoom,
   adminUpdateSettings,
@@ -49,11 +54,13 @@ import {
   fetchAdminAnalytics,
   fetchAdminOverview,
   getApiConnectionInfo,
+  resolvePasswordResetRequest,
   resolveReport,
   setCustomApiBase,
   updateRoomApproval,
   updateUserStatus,
 } from '../../api';
+import { ChangePasswordModal } from '../../components/ChangePasswordModal';
 import { NexusLogo } from '../../components/Icons';
 import type {
   AdminOverviewResponse,
@@ -61,13 +68,14 @@ import type {
   ApprovalStatus,
   AuthUser,
   Landmark,
+  LeadStatus,
   Room,
   UpsertRoomPayload,
   UserRole,
   VisitorAnalyticsResponse,
   Ward,
 } from '../../types';
-import { formatPriceVnd, formatRelativeTime, isValidVnPhone } from '../../utils/format';
+import { formatMoney, formatPriceVnd, formatRelativeTime, isValidVnPhone } from '../../utils/format';
 import { LandlordRoomModal } from '../landlord/LandlordRoomModal';
 
 interface AdminSystemPageProps {
@@ -80,7 +88,7 @@ interface AdminSystemPageProps {
   onViewRoom: (room: Room) => void;
 }
 
-type AdminTab = 'rooms' | 'users' | 'reports' | 'traffic' | 'logs';
+type AdminTab = 'rooms' | 'users' | 'inquiries' | 'reports' | 'traffic' | 'logs';
 const ADMIN_ROOM_PAGE_SIZE = 10;
 
 function pageDisplayName(pageName: string, roomCode?: string | null): string {
@@ -130,7 +138,10 @@ export function AdminSystemPage({
   const [userActiveFilter, setUserActiveFilter] = useState<'ALL' | 'ACTIVE' | 'LOCKED'>('ALL');
   const [reportFilter, setReportFilter] = useState<'ALL' | 'OPEN' | 'RESOLVED'>('ALL');
   const [reportSearch, setReportSearch] = useState('');
+  const [inquiryFilter, setInquiryFilter] = useState<'ALL' | LeadStatus>('ALL');
+  const [inquirySearch, setInquirySearch] = useState('');
   const [logSearch, setLogSearch] = useState('');
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [showRoomMoreFilters, setShowRoomMoreFilters] = useState(false);
   const [showUserMoreFilters, setShowUserMoreFilters] = useState(false);
   const [roomPage, setRoomPage] = useState(1);
@@ -180,6 +191,13 @@ export function AdminSystemPage({
   const [lmSubtitle, setLmSubtitle] = useState('');
   const [lmCategory, setLmCategory] = useState<'UNIVERSITY' | 'INDUSTRIAL_ZONE' | 'AREA'>('INDUSTRIAL_ZONE');
   const [lmWardId, setLmWardId] = useState<number>(wards[0]?.wardId ?? 1);
+
+  const [amenityModalOpen, setAmenityModalOpen] = useState(false);
+  const [editingAmenityId, setEditingAmenityId] = useState<number | null>(null);
+  const [amCode, setAmCode] = useState('');
+  const [amLabel, setAmLabel] = useState('');
+  const [amIcon, setAmIcon] = useState('Sparkles');
+  const [amFilterable, setAmFilterable] = useState(true);
 
   const [siteHeroNotice, setSiteHeroNotice] = useState('');
   const [siteSpotlightCode, setSiteSpotlightCode] = useState('#P102');
@@ -339,6 +357,29 @@ export function AdminSystemPage({
       );
     });
   }, [data, logSearch]);
+
+  const visibleInquiries = useMemo(() => {
+    const all = data?.inquiries ?? [];
+    return all.filter((inq) => {
+      if (inquiryFilter !== 'ALL' && inq.leadStatus !== inquiryFilter) return false;
+      if (inquirySearch.trim()) {
+        const q = inquirySearch.trim().toLowerCase();
+        return (
+          inq.roomCode.toLowerCase().includes(q) ||
+          inq.roomTitle.toLowerCase().includes(q) ||
+          inq.ownerName.toLowerCase().includes(q) ||
+          (inq.customerName || '').toLowerCase().includes(q) ||
+          (inq.customerPhone || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [data, inquiryFilter, inquirySearch]);
+
+  const openPasswordRequests = useMemo(
+    () => (data?.passwordResetRequests ?? []).filter((r) => r.status === 'OPEN'),
+    [data]
+  );
 
   const totalRoomPages = Math.max(1, Math.ceil(visibleRooms.length / ADMIN_ROOM_PAGE_SIZE));
   const safeRoomPage = Math.min(roomPage, totalRoomPages);
@@ -566,6 +607,53 @@ export function AdminSystemPage({
     }
   };
 
+  const handleSaveAmenitySubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        code: amCode.trim().toUpperCase().replace(/\s+/g, '_'),
+        label: amLabel.trim(),
+        iconName: amIcon.trim() || 'Sparkles',
+        isFilterable: amFilterable,
+      };
+      if (editingAmenityId) {
+        await adminUpdateAmenity(editingAmenityId, payload);
+        showToast('Đã cập nhật tiện ích');
+      } else {
+        await adminCreateAmenity(payload);
+        showToast('Đã thêm tiện ích mới');
+      }
+      setAmenityModalOpen(false);
+      setEditingAmenityId(null);
+      setAmCode('');
+      setAmLabel('');
+      await Promise.all([loadOverview(), onDataChanged()]);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể lưu tiện ích');
+    }
+  };
+
+  const handleDeleteAmenity = async (am: Amenity) => {
+    if (!window.confirm(`Xác nhận xóa tiện ích "${am.label}"?`)) return;
+    try {
+      await adminDeleteAmenity(am.amenityId);
+      await Promise.all([loadOverview(), onDataChanged()]);
+      showToast(`Đã xóa tiện ích ${am.label}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể xóa tiện ích');
+    }
+  };
+
+  const handleResolvePwRequest = async (requestId: number) => {
+    try {
+      await resolvePasswordResetRequest(requestId);
+      await loadOverview();
+      showToast('Đã đánh dấu xử lý yêu cầu cấp lại mật khẩu');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể cập nhật yêu cầu');
+    }
+  };
+
   const handleSaveSiteConfig = async (e: FormEvent) => {
     e.preventDefault();
     setSavingSettings(true);
@@ -612,7 +700,7 @@ export function AdminSystemPage({
       password: '',
       role: u.role,
       zaloPhone: u.zaloPhone || u.phone,
-      quickPin: u.role === 'CUSTOMER' ? '' : u.quickPin || '',
+      quickPin: '',
       isVerified: u.isVerified,
       isActive: u.isActive,
     });
@@ -674,7 +762,7 @@ export function AdminSystemPage({
   const openResetPwModal = (u: AdminOverviewResponse['users'][number]) => {
     setPwModalUser(u);
     setNewPassword('');
-    setNewQuickPin(u.quickPin || '');
+    setNewQuickPin('');
     setShowPw(false);
     setPwError(null);
   };
@@ -768,14 +856,24 @@ export function AdminSystemPage({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onNavigateHome}
-            className="py-2 px-4 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Xem trang khách</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPasswordModalOpen(true)}
+              className="py-2 px-3.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <KeyRound className="w-4 h-4 text-[#5EEAD4]" />
+              <span>Đổi mật khẩu</span>
+            </button>
+            <button
+              type="button"
+              onClick={onNavigateHome}
+              className="py-2 px-4 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Xem trang khách</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -834,7 +932,7 @@ export function AdminSystemPage({
               },
             },
             { label: 'Tài khoản Chủ trọ', val: data.stats.totalLandlords, color: 'text-[#0F766E]', onClick: () => { setTab('users'); setUserRoleFilter('LANDLORD'); } },
-            { label: 'Lượt kết nối Zalo', val: data.stats.totalInquiries, color: 'text-[#0068FF]', onClick: () => setTab('logs') },
+            { label: 'Lượt kết nối Zalo', val: data.stats.totalInquiries, color: 'text-[#0068FF]', onClick: () => setTab('inquiries') },
             { label: 'Báo cáo chờ xử lý', val: data.stats.openReports, color: 'text-[#DC2626]', onClick: () => setTab('reports') },
           ].map((kpi) => (
             <button
@@ -855,10 +953,18 @@ export function AdminSystemPage({
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 bg-white p-2 rounded-xl border border-[#E2E8F0] overflow-x-auto">
           {[
             { id: 'rooms', label: `Kiểm duyệt · ${data.rooms.length}`, icon: ShieldAlert },
-            { id: 'users', label: `Tài khoản · ${data.users.length}`, icon: Users },
+            {
+              id: 'users',
+              label:
+                openPasswordRequests.length > 0
+                  ? `Tài khoản · ${data.users.length} (${openPasswordRequests.length} quên MK)`
+                  : `Tài khoản · ${data.users.length}`,
+              icon: Users,
+            },
+            { id: 'inquiries', label: `Lịch hẹn Zalo · ${data.stats.totalInquiries}`, icon: CalendarDays },
             { id: 'reports', label: `Báo cáo (${data.stats.openReports})`, icon: Flag },
             { id: 'traffic', label: 'Lưu lượng · ' + (analytics ? `${analytics.summary.onlineDevices ?? analytics.summary.onlineNow} máy` : '0 máy'), icon: Activity },
-            { id: 'logs', label: 'Trang chủ & Nhật ký', icon: BarChart3 },
+            { id: 'logs', label: 'Trang chủ & Danh mục', icon: BarChart3 },
           ].map((item) => {
             const Icon = item.icon;
             return (
@@ -1277,6 +1383,63 @@ export function AdminSystemPage({
         {/* TAB 2: USERS, ACCOUNTS & PASSWORDS */}
         {tab === 'users' && (
           <div className="space-y-4">
+            {/* Password Reset Requests Queue from AuthPage */}
+            {openPasswordRequests.length > 0 && (
+              <section className="rounded-xl border border-amber-300 bg-[#FFFBEB] p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs sm:text-sm font-extrabold text-amber-950 flex items-center gap-2">
+                    <KeyRound className="w-4 h-4 text-amber-700" />
+                    <span>Yêu cầu hỗ trợ Quên mật khẩu đang chờ ({openPasswordRequests.length})</span>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  {openPasswordRequests.map((req) => {
+                    const matchedUser = req.userId
+                      ? data.users.find((u) => u.userId === req.userId)
+                      : undefined;
+                    return (
+                      <div
+                        key={req.requestId}
+                        className="rounded-lg bg-white border border-amber-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <div className="font-bold text-[#0F172A]">
+                            Định danh: <span className="text-[#0F766E]">{req.identifier}</span>
+                            {req.userFullName && (
+                              <span className="ml-2 text-[#334155]">
+                                → Khớp: <strong>{req.userFullName}</strong> ({req.userRole})
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[#64748B] mt-0.5">
+                            {req.note || 'Không có ghi chú'} • {formatRelativeTime(req.createdAt)}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {matchedUser && (
+                            <button
+                              type="button"
+                              onClick={() => openResetPwModal(matchedUser)}
+                              className="h-8 px-3 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white font-bold cursor-pointer"
+                            >
+                              Đặt lại MK ngay
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleResolvePwRequest(req.requestId)}
+                            className="h-8 px-3 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-[#334155] font-bold cursor-pointer"
+                          >
+                            Đánh dấu xong
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
             {/* Quick Landlord Operational Health Strip */}
             <div className="space-y-2.5">
               <h2 className="text-lg sm:text-[19px] font-extrabold text-[#0F172A]">
@@ -1544,6 +1707,15 @@ export function AdminSystemPage({
                         <span className="ml-2 text-xs font-semibold text-[#475569]">
                           {u.roomCount} phòng
                         </span>
+                        {u.role !== 'CUSTOMER' && (
+                          <span
+                            className={`ml-2 text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                              u.hasQuickPin ? 'bg-slate-100 text-[#334155]' : 'bg-amber-50 text-amber-800'
+                            }`}
+                          >
+                            {u.hasQuickPin ? 'PIN: Đã mã hóa' : 'Chưa đặt PIN'}
+                          </span>
+                        )}
                         {u.role === 'LANDLORD' && (
                           <span
                             className={`ml-2 text-xs font-bold px-2 py-0.5 rounded-full ${
@@ -1627,6 +1799,129 @@ export function AdminSystemPage({
             </section>
           </div>
         )}
+
+        {/* TAB 2.5: PLATFORM-WIDE ZALO INQUIRIES & APPOINTMENTS */}
+        {tab === 'inquiries' && (() => {
+          const allInq = data.inquiries ?? [];
+          const countNew = allInq.filter((i) => i.leadStatus === 'NEW').length;
+          const countScheduled = allInq.filter((i) => i.leadStatus === 'SCHEDULED').length;
+          const countDeposited = allInq.filter((i) => i.leadStatus === 'DEPOSITED').length;
+          const countCancelled = allInq.filter((i) => i.leadStatus === 'CANCELLED').length;
+          return (
+            <section className="bg-white rounded-xl border border-[#E2E8F0] p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg sm:text-[19px] font-extrabold text-[#0F172A]">
+                    Giám sát Lịch hẹn &amp; Kết nối Zalo toàn sàn ({allInq.length})
+                  </h2>
+                  <p className="text-xs text-[#64748B]">
+                    Theo dõi tỷ lệ chuyển đổi từ lượt hỏi Zalo → Hẹn xem phòng → Nhận cọc trên toàn hệ thống
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800">Mới: {countNew}</span>
+                  <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-[#004EC4]">Đã hẹn: {countScheduled}</span>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#DCFCE7] text-[#15803D]">Đã cọc: {countDeposited}</span>
+                  <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-[#475569]">Hủy: {countCancelled}</span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { k: 'ALL', l: `Tất cả · ${allInq.length}` },
+                      { k: 'NEW', l: 'Mới nhắn' },
+                      { k: 'SCHEDULED', l: 'Đã hẹn' },
+                      { k: 'DEPOSITED', l: 'Đã cọc' },
+                      { k: 'CANCELLED', l: 'Đã hủy' },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.k}
+                      type="button"
+                      onClick={() => setInquiryFilter(f.k)}
+                      className={`py-2 px-3 rounded-lg text-xs font-bold cursor-pointer ${
+                        inquiryFilter === f.k
+                          ? 'bg-[#0F172A] text-white'
+                          : 'bg-[#F8FAFC] border border-[#E2E8F0] text-[#475569]'
+                      }`}
+                    >
+                      {f.l}
+                    </button>
+                  ))}
+                </div>
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={inquirySearch}
+                    onChange={(e) => setInquirySearch(e.target.value)}
+                    placeholder="Tìm mã phòng, chủ trọ, khách..."
+                    className="w-full h-9 pl-9 pr-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs text-[#0F172A] outline-none focus:border-[#0F766E]"
+                  />
+                </div>
+              </div>
+              <div className="h-px bg-[#E2E8F0]" />
+
+              {visibleInquiries.length === 0 ? (
+                <p className="text-sm text-[#475569]">Không có lượt kết nối Zalo nào phù hợp.</p>
+              ) : (
+                <div className="divide-y divide-[#F1F5F9]">
+                  {visibleInquiries.map((inq) => {
+                    const targetRoom = data.rooms.find((r) => r.roomId === inq.roomId);
+                    return (
+                      <div key={inq.inquiryId} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="px-2 py-0.5 rounded bg-[#0F172A] text-white font-extrabold">{inq.roomCode}</span>
+                            <strong className="text-sm text-[#0F172A]">{inq.customerName || 'Khách vãng lai'}</strong>
+                            {inq.customerPhone && <span className="font-semibold text-[#0068FF]">{inq.customerPhone}</span>}
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full font-bold ${
+                                inq.leadStatus === 'DEPOSITED'
+                                  ? 'bg-[#DCFCE7] text-[#15803D]'
+                                  : inq.leadStatus === 'SCHEDULED'
+                                  ? 'bg-blue-50 text-[#004EC4]'
+                                  : inq.leadStatus === 'CANCELLED'
+                                  ? 'bg-slate-100 text-[#475569]'
+                                  : 'bg-amber-50 text-amber-800'
+                              }`}
+                            >
+                              {inq.leadStatus === 'DEPOSITED'
+                                ? 'Đã nhận cọc'
+                                : inq.leadStatus === 'SCHEDULED'
+                                ? 'Đã hẹn xem'
+                                : inq.leadStatus === 'CANCELLED'
+                                ? 'Đã hủy'
+                                : 'Mới nhắn'}
+                            </span>
+                          </div>
+                          <div className="text-[#475569]">
+                            Chủ trọ: <strong className="text-[#0F172A]">{inq.ownerName}</strong> • {inq.appointmentNote || 'Liên hệ qua web'}
+                            {inq.estimatedMonthlyTotal ? ` • Dự toán ~${formatMoney(inq.estimatedMonthlyTotal)}` : ''}
+                            {' • '}
+                            {formatRelativeTime(inq.createdAt)}
+                          </div>
+                        </div>
+                        {targetRoom && (
+                          <button
+                            type="button"
+                            onClick={() => onViewRoom(targetRoom)}
+                            className="h-8 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0068FF] text-[#0068FF] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Xem phòng</span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          );
+        })()}
 
         {/* TAB 3: REPORTS */}
         {tab === 'reports' && (
@@ -2266,6 +2561,71 @@ export function AdminSystemPage({
                     ))}
                   </div>
                 </div>
+
+                {/* Amenities CRUD list */}
+                <div className="h-px bg-[#E2E8F0] my-5" />
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <div className="text-xs font-extrabold text-[#334155]">
+                      Danh mục Tiện ích phòng trọ ({amenities.length})
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingAmenityId(null);
+                        setAmCode('');
+                        setAmLabel('');
+                        setAmIcon('Sparkles');
+                        setAmFilterable(true);
+                        setAmenityModalOpen(true);
+                      }}
+                      className="h-8 px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] text-xs font-bold text-[#334155] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-[#0F766E]" />
+                      <span>Thêm Tiện ích</span>
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {amenities.map((am) => (
+                      <div
+                        key={am.amenityId}
+                        className="p-3 rounded-xl bg-[#F8FAFC] flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-bold text-[#0F172A] truncate">{am.label}</div>
+                          <div className="text-xs text-[#475569] truncate">
+                            {am.code} • {am.isFilterable ? 'Hiện trên bộ lọc' : 'Chỉ hiện chi tiết'}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingAmenityId(am.amenityId);
+                              setAmCode(am.code);
+                              setAmLabel(am.label);
+                              setAmIcon(am.iconName);
+                              setAmFilterable(am.isFilterable);
+                              setAmenityModalOpen(true);
+                            }}
+                            title="Sửa tiện ích"
+                            className="w-8 h-8 rounded-lg border border-[#CBD5E1] bg-white hover:border-[#0F766E] text-[#334155] inline-flex items-center justify-center cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAmenity(am)}
+                            title="Xóa tiện ích"
+                            className="w-8 h-8 rounded-lg border border-[#CBD5E1] bg-white hover:border-[#DC2626] text-[#334155] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
             </section>
 
             <section className="bg-white rounded-xl border border-[#E2E8F0] p-5 divide-y divide-[#F1F5F9]">
@@ -2325,7 +2685,12 @@ export function AdminSystemPage({
             amenities={amenities}
             defaultZaloPhone={defaultOwner?.zaloPhone ?? defaultOwner?.phone ?? currentUser.phone}
             defaultContactName={defaultOwner?.fullName ?? currentUser.fullName}
-            suggestedRoomCode={`#P${Math.max(138, ...data.rooms.map((r) => Number(r.roomCode.replace(/\D/g, '')) || 0)) + 1}`}
+            suggestedRoomCode={`#P${Math.max(
+              138,
+              ...data.rooms
+                .map((r) => Number(r.roomCode.replace(/\D/g, '')) || 0)
+                .filter((n) => n < 900)
+            ) + 1}`}
             ownerOptions={sortedOwners}
             onClose={() => setRoomModalOpen(false)}
             onSave={handleSaveRoom}
@@ -2751,6 +3116,92 @@ export function AdminSystemPage({
             </form>
           </div>
         </div>
+      )}
+
+      {/* Modal: Thêm / Sửa Tiện ích */}
+      {amenityModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 bg-white flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-[#0F172A]">
+                {editingAmenityId ? 'Cập nhật Tiện ích phòng trọ' : 'Thêm Tiện ích mới'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setAmenityModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-[#475569] cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="mx-5 h-px bg-[#E2E8F0]" />
+            <form onSubmit={handleSaveAmenitySubmit} className="p-5 space-y-3.5">
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Mã tiện ích (IN HOA) *</label>
+                <input
+                  type="text"
+                  required
+                  value={amCode}
+                  onChange={(e) => setAmCode(e.target.value.toUpperCase())}
+                  placeholder="VD: AIR_CONDITIONER"
+                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-bold uppercase"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Tên hiển thị *</label>
+                <input
+                  type="text"
+                  required
+                  value={amLabel}
+                  onChange={(e) => setAmLabel(e.target.value)}
+                  placeholder="VD: Có máy lạnh"
+                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Tên icon Lucide</label>
+                <input
+                  type="text"
+                  value={amIcon}
+                  onChange={(e) => setAmIcon(e.target.value)}
+                  placeholder="VD: Snowflake, Sun, Flame, Sparkles..."
+                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
+                />
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#334155] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={amFilterable}
+                  onChange={(e) => setAmFilterable(e.target.checked)}
+                  className="accent-[#0F766E]"
+                />
+                <span>Hiển thị ở bộ lọc trang Tìm phòng</span>
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setAmenityModalOpen(false)}
+                  className="h-10 px-4 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-[#475569] cursor-pointer"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="h-10 px-5 rounded-xl bg-[#0F766E] text-white text-sm font-bold cursor-pointer"
+                >
+                  {editingAmenityId ? 'Lưu cập nhật' : 'Thêm tiện ích'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {passwordModalOpen && (
+        <ChangePasswordModal
+          onClose={() => setPasswordModalOpen(false)}
+          onSuccess={(msg) => showToast(msg)}
+        />
       )}
     </div>
   );

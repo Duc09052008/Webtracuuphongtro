@@ -26,7 +26,7 @@ public static class CustomerEndpoints
                 """,
                 new { user!.UserId })).ToList();
 
-            await RoomQueries.HydrateRoomsAsync(db, rooms, user.UserId);
+            await RoomQueries.HydrateRoomsAsync(db, rooms, user.UserId, primaryImageOnly: true);
             return Results.Ok(new { items = rooms });
         });
 
@@ -141,6 +141,61 @@ public static class CustomerEndpoints
 
             return Results.Ok(new { items = reports });
         });
+
+        // Two-way Landlord <-> Customer billing & lease sync matched by registered phone / ZaloPhone
+        group.MapGet("/tenancy", async (HttpContext ctx, IDbConnection db, SecurityService security) =>
+        {
+            var (err, user) = await security.RequireRoleAsync(ctx, db, "CUSTOMER", "LANDLORD", "ADMIN");
+            if (err is not null) return err;
+
+            var phones = await db.QuerySingleOrDefaultAsync<(string Phone, string? ZaloPhone)?>(
+                "SELECT Phone, ZaloPhone FROM dbo.Users WHERE UserId = @UserId",
+                new { user!.UserId });
+
+            if (phones is null)
+            {
+                return Results.Ok(new { leases = Array.Empty<CustomerTenancyLeaseDto>(), bills = Array.Empty<MonthlyBillDto>() });
+            }
+
+            var phoneList = new[] { phones.Value.Phone, phones.Value.ZaloPhone }
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s!.Trim())
+                .Distinct()
+                .ToArray();
+
+            var leases = (await db.QueryAsync<CustomerTenancyLeaseDto>("""
+                SELECT
+                    rt.TenantLeaseId, rt.RoomId, r.RoomCode, r.Title AS RoomTitle, r.Address, w.Name AS WardName,
+                    r.MonthlyPrice, r.ElectricityPrice, r.WaterPrice, r.WaterBillingType,
+                    rt.MoveInDate, rt.LeaseEndDate, rt.DepositPaid, rt.LastElecIndex, rt.LastWaterIndex,
+                    owner.FullName AS LandlordName,
+                    COALESCE(NULLIF(r.ZaloPhone, N''), owner.ZaloPhone, owner.Phone) AS LandlordZalo,
+                    owner.BankBin, owner.BankAccountNo, owner.BankAccountName
+                FROM dbo.RoomTenants rt
+                INNER JOIN dbo.Rooms r ON r.RoomId = rt.RoomId
+                INNER JOIN dbo.Wards w ON w.WardId = r.WardId
+                INNER JOIN dbo.Users owner ON owner.UserId = r.OwnerUserId
+                WHERE rt.IsActive = 1 AND rt.TenantPhone IN @Phones
+                ORDER BY rt.UpdatedAt DESC
+                """,
+                new { Phones = phoneList })).ToList();
+
+            var bills = (await db.QueryAsync<MonthlyBillDto>("""
+                SELECT TOP 36
+                    mb.BillId, mb.RoomId, r.RoomCode, mb.BillingMonth,
+                    mb.TenantName, mb.TenantPhone, mb.BaseRent,
+                    mb.OldElec, mb.NewElec, mb.ElecAmount,
+                    mb.OldWater, mb.NewWater, mb.WaterAmount,
+                    mb.FixedFees, mb.ExtraFee, mb.TotalAmount,
+                    mb.IsPaid, mb.PaidAt, mb.Note, mb.CreatedAt
+                FROM dbo.MonthlyBills mb
+                INNER JOIN dbo.Rooms r ON r.RoomId = mb.RoomId
+                WHERE mb.TenantPhone IN @Phones
+                ORDER BY mb.BillingMonth DESC, mb.BillId DESC
+                """,
+                new { Phones = phoneList })).ToList();
+
+            return Results.Ok(new { leases, bills });
+        });
     }
 }
-

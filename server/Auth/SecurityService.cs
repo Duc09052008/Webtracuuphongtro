@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Data;
 using System.Security.Cryptography;
 using System.Text;
@@ -11,12 +12,57 @@ public sealed record TokenPayload(int UserId, string Role, string Email, string 
 public sealed class SecurityService
 {
     private readonly byte[] _secretKey;
+    // shortcut: in-memory PIN failure tracker; resets on server restart, upgrade to Redis/SQL if multi-instance
+    private readonly ConcurrentDictionary<int, (int Failures, DateTimeOffset LockedUntil)> _pinAttempts = new();
+    private const int MaxPinFailures = 5;
+    private static readonly TimeSpan PinLockoutDuration = TimeSpan.FromMinutes(15);
 
-    public SecurityService(IConfiguration config)
+    public SecurityService(IConfiguration config, IHostEnvironment? env = null)
     {
-        var secret = config["Security:TokenSecret"]
-            ?? "NexusBienHoaVinhCuu-DefaultDevSecret-ChangeInProd-2026!";
-        _secretKey = Encoding.UTF8.GetBytes(secret);
+        var secret = Environment.GetEnvironmentVariable("NEXUS_TOKEN_SECRET")
+            ?? config["Security:TokenSecret"];
+
+        if (string.IsNullOrWhiteSpace(secret) || secret.Trim().Length < 32)
+        {
+            var requireExplicit = string.Equals(
+                Environment.GetEnvironmentVariable("NEXUS_REQUIRE_SECRET") ?? config["Security:RequireExplicitSecret"],
+                "true",
+                StringComparison.OrdinalIgnoreCase);
+
+            if (requireExplicit && env is not null && !env.IsDevelopment())
+            {
+                throw new InvalidOperationException(
+                    "NEXUS_TOKEN_SECRET (hoặc Security:TokenSecret >= 32 ký tự) bắt buộc phải cấu hình khi bật chế độ Production nghiêm ngặt.");
+            }
+            // Generate and persist a machine-local CSPRNG key outside git (%LOCALAPPDATA%\NexusPhongTro\jwt-secret.key)
+            secret = LoadOrCreateLocalMachineSecret();
+        }
+
+        _secretKey = Encoding.UTF8.GetBytes(secret.Trim());
+    }
+
+    private static string LoadOrCreateLocalMachineSecret()
+    {
+        try
+        {
+            var dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "NexusPhongTro");
+            Directory.CreateDirectory(dir);
+            var keyPath = Path.Combine(dir, "jwt-secret.key");
+            if (File.Exists(keyPath))
+            {
+                var existing = File.ReadAllText(keyPath).Trim();
+                if (existing.Length >= 32) return existing;
+            }
+            var generated = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
+            File.WriteAllText(keyPath, generated);
+            return generated;
+        }
+        catch
+        {
+            return Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
+        }
     }
 
     public static string HashPassword(string password)
@@ -57,6 +103,50 @@ public sealed class SecurityService
         }
     }
 
+    public static bool VerifyQuickPinSecret(string pin, string? storedPin)
+    {
+        if (string.IsNullOrWhiteSpace(pin) || string.IsNullOrWhiteSpace(storedPin))
+            return false;
+
+        if (storedPin.Contains(':'))
+            return VerifyPassword(pin, storedPin);
+
+        // Backward compatibility for legacy unhashed 4-digit PINs in existing DB rows
+        var a = Encoding.UTF8.GetBytes(pin.Trim());
+        var b = Encoding.UTF8.GetBytes(storedPin.Trim());
+        return a.Length == b.Length && CryptographicOperations.FixedTimeEquals(a, b);
+    }
+
+    public bool IsPinLockedOut(int userId, out TimeSpan remaining)
+    {
+        remaining = TimeSpan.Zero;
+        if (_pinAttempts.TryGetValue(userId, out var state) && state.LockedUntil > DateTimeOffset.UtcNow)
+        {
+            remaining = state.LockedUntil - DateTimeOffset.UtcNow;
+            return true;
+        }
+        return false;
+    }
+
+    public int RecordPinFailure(int userId)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var updated = _pinAttempts.AddOrUpdate(
+            userId,
+            _ => (1, DateTimeOffset.MinValue),
+            (_, cur) =>
+            {
+                if (cur.LockedUntil > now) return cur;
+                var nextFails = cur.Failures + 1;
+                return nextFails >= MaxPinFailures
+                    ? (nextFails, now.Add(PinLockoutDuration))
+                    : (nextFails, DateTimeOffset.MinValue);
+            });
+        return Math.Max(0, MaxPinFailures - updated.Failures);
+    }
+
+    public void ClearPinFailures(int userId) => _pinAttempts.TryRemove(userId, out _);
+
     public string CreateToken(AuthUserDto user)
     {
         var headerJson = JsonSerializer.Serialize(new { alg = "HS256", typ = "JWT" });
@@ -77,14 +167,10 @@ public sealed class SecurityService
         return $"{signingInput}.{Base64UrlEncode(signature)}";
     }
 
-    public TokenPayload? ValidateToken(HttpContext ctx)
+    public TokenPayload? ValidateTokenString(string? token)
     {
-        var authHeader = ctx.Request.Headers.Authorization.FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(authHeader) || !authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
-            return null;
-
-        var token = authHeader["Bearer ".Length..].Trim();
-        var parts = token.Split('.');
+        if (string.IsNullOrWhiteSpace(token)) return null;
+        var parts = token.Trim().Split('.');
         if (parts.Length != 3) return null;
 
         try
@@ -112,20 +198,13 @@ public sealed class SecurityService
         }
     }
 
-    public IResult? RequireRole(HttpContext ctx, out TokenPayload? user, params string[] allowedRoles)
+    public TokenPayload? ValidateToken(HttpContext ctx)
     {
-        user = ValidateToken(ctx);
-        if (user is null)
-        {
-            return Results.Json(new { message = "Vui lòng đăng nhập để sử dụng chức năng này." }, statusCode: 401);
-        }
+        var authHeader = ctx.Request.Headers.Authorization.FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(authHeader) || !authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            return null;
 
-        if (allowedRoles.Length > 0 && !allowedRoles.Contains(user.Role, StringComparer.OrdinalIgnoreCase))
-        {
-            return Results.Json(new { message = "Bạn không có quyền truy cập chức năng này." }, statusCode: 403);
-        }
-
-        return null;
+        return ValidateTokenString(authHeader["Bearer ".Length..]);
     }
 
     public async Task<TokenPayload?> ResolveLiveUserAsync(HttpContext ctx, IDbConnection db)
@@ -188,4 +267,3 @@ public sealed class SecurityService
         return Convert.FromBase64String(padded);
     }
 }
-

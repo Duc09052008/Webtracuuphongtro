@@ -6,6 +6,8 @@ client/dist/
 server/bin/
 server/obj/
 server/.vs/
+server.tests/bin/
+server.tests/obj/
 
 # OS / IDE
 .DS_Store

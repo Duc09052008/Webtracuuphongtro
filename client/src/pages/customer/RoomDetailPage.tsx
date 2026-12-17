@@ -50,7 +50,8 @@ interface RoomDetailPageProps {
   onBrowseAvailableNearArea: () => void;
   onOpenDetail: (room: Room) => void;
   onQuickZalo: (room: Room, estimatedMonthly?: number, initialTab?: 'qr' | 'schedule') => void;
-  onToggleSave: (room: Room) => void;
+  onToggleSave?: (room: Room) => void;
+  onNavigateLogin?: () => void;
 }
 
 export function RoomDetailPage({
@@ -66,6 +67,7 @@ export function RoomDetailPage({
   onOpenDetail,
   onQuickZalo,
   onToggleSave,
+  onNavigateLogin,
 }: RoomDetailPageProps) {
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedMsg, setCopiedMsg] = useState(false);
@@ -87,7 +89,7 @@ export function RoomDetailPage({
   const [openReportsLocal, setOpenReportsLocal] = useState(room.openReportCount ?? 0);
   const [ownerTrustLocal, setOwnerTrustLocal] = useState(room.ownerTrustScore ?? 95);
   const [verifying, setVerifying] = useState(false);
-  const [verifiedJustNow, setVerifiedJustNow] = useState(false);
+  const [verifiedJustNow, setVerifiedJustNow] = useState(Boolean(room.hasVerified));
 
   const isAvailable = room.status === 'AVAILABLE';
   const canReportOrVerify =
@@ -162,7 +164,28 @@ export function RoomDetailPage({
     }
   };
 
+  const handleOpenReportModal = () => {
+    if (!currentUser) {
+      if (onNavigateLogin) {
+        onNavigateLogin();
+        return;
+      }
+      setVerifyError('Vui lòng đăng nhập tài khoản để gửi phản ánh sai lệch.');
+      return;
+    }
+    setReportError(null);
+    setReportOpen(true);
+  };
+
   const handleConfirmAccurate = async () => {
+    if (!currentUser) {
+      if (onNavigateLogin) {
+        onNavigateLogin();
+        return;
+      }
+      setVerifyError('Vui lòng đăng nhập tài khoản để xác nhận độ chính xác của tin phòng.');
+      return;
+    }
     if (verifying || verifiedJustNow) return;
     setVerifying(true);
     setVerifyError(null);
@@ -204,26 +227,25 @@ export function RoomDetailPage({
         </nav>
 
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => onToggleSave(room)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
-              room.isSaved
-                ? 'bg-[#FEF2F2] border-[#FECACA] text-[#DC2626]'
-                : 'bg-white border-[#E2E8F0] text-[#475569] hover:border-[#DC2626] hover:text-[#DC2626]'
-            }`}
-          >
-            <Heart className={`w-3.5 h-3.5 ${room.isSaved ? 'fill-current' : ''}`} />
-            <span>{room.isSaved ? 'Đã lưu phòng' : 'Lưu tin'}</span>
-          </button>
+          {onToggleSave && (
+            <button
+              type="button"
+              onClick={() => onToggleSave(room)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                room.isSaved
+                  ? 'bg-[#FEF2F2] border-[#FECACA] text-[#DC2626]'
+                  : 'bg-white border-[#E2E8F0] text-[#475569] hover:border-[#DC2626] hover:text-[#DC2626]'
+              }`}
+            >
+              <Heart className={`w-3.5 h-3.5 ${room.isSaved ? 'fill-current' : ''}`} />
+              <span>{room.isSaved ? 'Đã lưu phòng' : 'Lưu tin'}</span>
+            </button>
+          )}
 
           {canReportOrVerify && (
             <button
               type="button"
-              onClick={() => {
-                setReportError(null);
-                setReportOpen(true);
-              }}
+              onClick={handleOpenReportModal}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-xs font-semibold text-[#475569] cursor-pointer"
             >
               <Flag className="w-3.5 h-3.5" />
@@ -253,6 +275,9 @@ export function RoomDetailPage({
             Tin phòng <strong>{room.roomCode}</strong> đang ở trạng thái{' '}
             <strong>{room.approvalStatus === 'PENDING' ? 'Chờ Admin kiểm duyệt' : 'Từ chối hiển thị'}</strong>{' '}
             (chưa xuất hiện công khai trong danh sách tìm kiếm).
+            {room.approvalStatus === 'REJECTED' && room.rejectionReason && (
+              <> Lý do từ Admin: <strong>{room.rejectionReason}</strong></>
+            )}
           </span>
         </div>
       )}
@@ -561,11 +586,11 @@ export function RoomDetailPage({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setReportOpen(true)}
+                  onClick={handleOpenReportModal}
                   className="flex-1 h-10 px-4 rounded-xl border border-[#FECACA] bg-[#FEF2F2] hover:bg-red-100 text-[#DC2626] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <AlertTriangle className="w-4 h-4" />
-                  <span>Chủ báo khác thực tế? Tố cáo ngay</span>
+                  <span>{currentUser ? 'Chủ báo khác thực tế? Tố cáo ngay' : 'Đăng nhập để báo tin sai'}</span>
                 </button>
               </div>
             )}

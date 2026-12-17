@@ -10,6 +10,7 @@ public static class AdminEndpoints
     public static void MapAdminEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/admin");
+        var webRoot = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
 
         group.MapGet("/overview", async (HttpContext ctx, IDbConnection db, SecurityService security) =>
         {
@@ -29,11 +30,12 @@ public static class AdminEndpoints
 
             var allRooms = (await db.QueryAsync<RoomDto>(
                 RoomQueries.RoomSelectBase + " ORDER BY CASE WHEN r.ApprovalStatus = N'PENDING' THEN 0 ELSE 1 END, r.UpdatedAt DESC")).ToList();
-            await RoomQueries.HydrateRoomsAsync(db, allRooms, user!.UserId);
+            await RoomQueries.HydrateRoomsAsync(db, allRooms, user!.UserId, primaryImageOnly: true);
 
             var users = (await db.QueryAsync<AdminUserRowDto>("""
                 SELECT
-                    u.UserId, u.FullName, u.Email, u.Phone, u.Role, u.ZaloPhone, u.QuickPin,
+                    u.UserId, u.FullName, u.Email, u.Phone, u.Role, u.ZaloPhone,
+                    CASE WHEN u.QuickPin IS NOT NULL AND u.QuickPin <> N'' THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS HasQuickPin,
                     u.IsVerified, u.IsActive, u.PenaltyCount, u.CreatedAt,
                     (SELECT COUNT(*) FROM dbo.Rooms r WHERE r.OwnerUserId = u.UserId) AS RoomCount,
                     (SELECT COUNT(*) FROM dbo.RoomVerifications rv INNER JOIN dbo.Rooms r2 ON r2.RoomId = rv.RoomId WHERE r2.OwnerUserId = u.UserId AND rv.IsAccurate = 1) AS VerifiedMatchCount,
@@ -58,8 +60,30 @@ public static class AdminEndpoints
                 ORDER BY CASE rep.ReportStatus WHEN N'OPEN' THEN 0 ELSE 1 END, rep.CreatedAt DESC
                 """)).ToList();
 
+            var inquiries = (await db.QueryAsync<AdminInquiryRowDto>("""
+                SELECT TOP 100
+                    zi.InquiryId, zi.RoomId, r.RoomCode, r.Title AS RoomTitle,
+                    owner.FullName AS OwnerName,
+                    zi.CustomerName, zi.CustomerPhone,
+                    zi.EstimatedMonthlyTotal, zi.Channel, zi.LeadStatus, zi.AppointmentNote, zi.CreatedAt
+                FROM dbo.ZaloInquiries zi
+                INNER JOIN dbo.Rooms r ON r.RoomId = zi.RoomId
+                INNER JOIN dbo.Users owner ON owner.UserId = r.OwnerUserId
+                ORDER BY zi.CreatedAt DESC
+                """)).ToList();
+
+            var passwordResetRequests = (await db.QueryAsync<PasswordResetRequestDto>("""
+                SELECT TOP 30
+                    pr.RequestId, pr.UserId, pr.Identifier,
+                    u.FullName AS UserFullName, u.Email AS UserEmail, u.Role AS UserRole,
+                    pr.Note, pr.Status, pr.CreatedAt, pr.ResolvedAt
+                FROM dbo.PasswordResetRequests pr
+                LEFT JOIN dbo.Users u ON u.UserId = pr.UserId
+                ORDER BY CASE pr.Status WHEN N'OPEN' THEN 0 ELSE 1 END, pr.CreatedAt DESC
+                """)).ToList();
+
             var logs = (await db.QueryAsync<AdminLogRowDto>("""
-                SELECT TOP 25
+                SELECT TOP 50
                     l.LogId, l.RoomId, r.RoomCode, l.OldStatus, l.NewStatus, l.ChangedAt, l.Note,
                     ISNULL(u.FullName, N'Hệ thống') AS ActorName
                 FROM dbo.StatusChangeLogs l
@@ -94,7 +118,7 @@ public static class AdminEndpoints
                 defaultContactName = GetSetting("DEFAULT_CONTACT_NAME", "Nexus Điều Phối Tư Vấn (Pilot)")
             };
 
-            return Results.Ok(new { stats, rooms = allRooms, users, reports, logs, landmarkStats, siteConfig });
+            return Results.Ok(new { stats, rooms = allRooms, users, reports, inquiries, passwordResetRequests, logs, landmarkStats, siteConfig });
         });
 
         group.MapPatch("/rooms/{roomId:int}/approval", async (
@@ -113,13 +137,17 @@ public static class AdminEndpoints
                 return Results.BadRequest(new { message = "Trạng thái duyệt phải là APPROVED, PENDING hoặc REJECTED." });
             }
 
+            var reasonText = string.IsNullOrWhiteSpace(req.Reason) ? null : req.Reason.Trim();
+            var storedReason = status == "REJECTED"
+                ? (reasonText ?? "Admin tạm ẩn tin — vui lòng rà soát giá thuê và hình ảnh thực tế")
+                : null;
+
             var rows = await db.ExecuteAsync(
-                "UPDATE dbo.Rooms SET ApprovalStatus = @Status, UpdatedAt = SYSDATETIME() WHERE RoomId = @RoomId",
-                new { Status = status, RoomId = roomId });
+                "UPDATE dbo.Rooms SET ApprovalStatus = @Status, RejectionReason = @RejectionReason, UpdatedAt = SYSDATETIME() WHERE RoomId = @RoomId",
+                new { Status = status, RejectionReason = storedReason, RoomId = roomId });
 
             if (rows == 0) return Results.NotFound(new { message = "Không tìm thấy phòng." });
 
-            var reasonText = string.IsNullOrWhiteSpace(req.Reason) ? null : req.Reason.Trim();
             var logNote = reasonText is not null
                 ? $"Admin cập nhật kiểm duyệt: {status} — Lý do: {reasonText}"
                 : $"Admin cập nhật kiểm duyệt: {status}";
@@ -128,7 +156,7 @@ public static class AdminEndpoints
                 "INSERT INTO dbo.StatusChangeLogs (RoomId, ActorUserId, OldStatus, NewStatus, Note) SELECT RoomId, @ActorId, Status, Status, @Note FROM dbo.Rooms WHERE RoomId = @RoomId",
                 new { RoomId = roomId, ActorId = user!.UserId, Note = logNote });
 
-            return Results.Ok(new { roomId, approvalStatus = status, reason = reasonText });
+            return Results.Ok(new { roomId, approvalStatus = status, reason = storedReason });
         });
 
         // Dedicated ADMIN room management endpoints (separate from Landlord self-portal)
@@ -140,7 +168,7 @@ public static class AdminEndpoints
         {
             var (err, admin) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
-            return await RoomMutations.CreateRoomAsync(db, admin!.UserId, "ADMIN", req);
+            return await RoomMutations.CreateRoomAsync(db, admin!.UserId, "ADMIN", req, webRoot);
         });
 
         group.MapPut("/rooms/{roomId:int}", async (
@@ -152,7 +180,7 @@ public static class AdminEndpoints
         {
             var (err, admin) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
-            return await RoomMutations.UpdateRoomAsync(db, admin!.UserId, "ADMIN", roomId, req);
+            return await RoomMutations.UpdateRoomAsync(db, admin!.UserId, "ADMIN", roomId, req, webRoot);
         });
 
         group.MapPatch("/rooms/{roomId:int}/status", async (
@@ -217,14 +245,10 @@ public static class AdminEndpoints
             var fullName = (req.FullName ?? string.Empty).Trim();
             var email = (req.Email ?? string.Empty).Trim().ToLowerInvariant();
             var phone = (req.Phone ?? string.Empty).Trim();
-            if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(email))
-            {
-                return Results.BadRequest(new { message = "Họ tên và Email không được để trống." });
-            }
             var role = (req.Role ?? "CUSTOMER").Trim().ToUpperInvariant();
             if (role != "CUSTOMER" && role != "LANDLORD" && role != "ADMIN") role = "CUSTOMER";
 
-            if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(email) || !RoomQueries.IsValidVnPhone(phone) || (req.Password?.Length ?? 0) < 6)
+            if (string.IsNullOrWhiteSpace(fullName) || !RoomQueries.IsValidEmail(email) || !RoomQueries.IsValidVnPhone(phone) || (req.Password?.Length ?? 0) < 6)
             {
                 return Results.BadRequest(new { message = "Vui lòng nhập họ tên, email hợp lệ, SĐT đúng 10 số bắt đầu bằng 0 và mật khẩu ≥ 6 ký tự." });
             }
@@ -235,11 +259,13 @@ public static class AdminEndpoints
                 return Results.BadRequest(new { message = "Số Zalo phải gồm đúng 10 chữ số bắt đầu bằng 0." });
             }
 
-            if ((role == "LANDLORD" || role == "ADMIN") && !string.IsNullOrWhiteSpace(req.QuickPin))
+            string? hashedPin = null;
+            if (role == "LANDLORD" || role == "ADMIN")
             {
-                var p = req.QuickPin.Trim();
-                if (p.Length != 4 || !p.All(char.IsDigit))
+                var rawPin = string.IsNullOrWhiteSpace(req.QuickPin) ? "2026" : req.QuickPin.Trim();
+                if (!RoomQueries.IsValidQuickPin(rawPin))
                     return Results.BadRequest(new { message = "Mã PIN nhanh phải gồm đúng 4 chữ số." });
+                hashedPin = SecurityService.HashPassword(rawPin);
             }
 
             var dup = await db.QuerySingleAsync<int>(
@@ -251,9 +277,6 @@ public static class AdminEndpoints
             }
 
             var hash = SecurityService.HashPassword(req.Password!);
-            var pin = (role == "LANDLORD" || role == "ADMIN")
-                ? (!string.IsNullOrWhiteSpace(req.QuickPin) && req.QuickPin.Trim().Length == 4 ? req.QuickPin.Trim() : "2026")
-                : null;
 
             var newId = await db.QuerySingleAsync<int>("""
                 INSERT INTO dbo.Users (FullName, Email, Phone, PasswordHash, Role, ZaloPhone, QuickPin, IsVerified, IsActive)
@@ -267,8 +290,8 @@ public static class AdminEndpoints
                     Phone = phone,
                     PasswordHash = hash,
                     Role = role,
-                    ZaloPhone = string.IsNullOrWhiteSpace(req.ZaloPhone) ? phone : req.ZaloPhone.Trim(),
-                    QuickPin = pin,
+                    ZaloPhone = zaloPhoneVal,
+                    QuickPin = hashedPin,
                     req.IsVerified
                 });
 
@@ -288,9 +311,9 @@ public static class AdminEndpoints
             var fullName = (req.FullName ?? string.Empty).Trim();
             var email = (req.Email ?? string.Empty).Trim().ToLowerInvariant();
             var phone = (req.Phone ?? string.Empty).Trim();
-            if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(email))
+            if (string.IsNullOrWhiteSpace(fullName) || !RoomQueries.IsValidEmail(email))
             {
-                return Results.BadRequest(new { message = "Họ tên và Email không được để trống." });
+                return Results.BadRequest(new { message = "Họ tên và Email hợp lệ không được để trống." });
             }
             var role = (req.Role ?? "CUSTOMER").Trim().ToUpperInvariant();
             if (role != "CUSTOMER" && role != "LANDLORD" && role != "ADMIN") role = "CUSTOMER";
@@ -320,9 +343,18 @@ public static class AdminEndpoints
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(req.QuickPin) && (req.QuickPin.Trim().Length != 4 || !req.QuickPin.Trim().All(char.IsDigit)))
+            string? hashedPin = null;
+            if (!string.IsNullOrWhiteSpace(req.QuickPin))
             {
-                return Results.BadRequest(new { message = "Mã PIN nhanh phải gồm đúng 4 chữ số." });
+                var trimmed = req.QuickPin.Trim();
+                if (!RoomQueries.IsValidQuickPin(trimmed))
+                {
+                    return Results.BadRequest(new { message = "Mã PIN nhanh phải gồm đúng 4 chữ số." });
+                }
+                if (role == "LANDLORD" || role == "ADMIN")
+                {
+                    hashedPin = SecurityService.HashPassword(trimmed);
+                }
             }
 
             var dup = await db.QuerySingleAsync<int>(
@@ -332,10 +364,6 @@ public static class AdminEndpoints
             {
                 return Results.Conflict(new { message = "Email hoặc SĐT đã thuộc về tài khoản khác." });
             }
-
-            var pin = (role == "LANDLORD" || role == "ADMIN") && !string.IsNullOrWhiteSpace(req.QuickPin) && req.QuickPin.Trim().Length == 4
-                ? req.QuickPin.Trim()
-                : null;
 
             var updatedRows = await db.ExecuteAsync("""
                 UPDATE dbo.Users
@@ -356,13 +384,21 @@ public static class AdminEndpoints
                     Email = email,
                     Phone = phone,
                     Role = role,
-                    ZaloPhone = string.IsNullOrWhiteSpace(req.ZaloPhone) ? phone : req.ZaloPhone.Trim(),
-                    QuickPin = pin,
+                    ZaloPhone = zaloPhoneVal,
+                    QuickPin = hashedPin,
                     req.IsVerified,
                     req.IsActive
                 });
 
             if (updatedRows == 0) return Results.NotFound(new { message = "Không tìm thấy tài khoản." });
+
+            if (role == "LANDLORD")
+            {
+                await db.ExecuteAsync(
+                    "UPDATE dbo.Rooms SET ZaloPhone = @ZaloPhone, UpdatedAt = SYSDATETIME() WHERE OwnerUserId = @UserId",
+                    new { ZaloPhone = zaloPhoneVal, UserId = userId });
+            }
+
             return Results.Ok(new { updated = true });
         });
 
@@ -381,28 +417,64 @@ public static class AdminEndpoints
                 return Results.BadRequest(new { message = "Mật khẩu mới phải có ít nhất 6 ký tự." });
             }
 
+            var targetRole = await db.QuerySingleOrDefaultAsync<string>(
+                "SELECT Role FROM dbo.Users WHERE UserId = @UserId",
+                new { UserId = userId });
+            if (targetRole is null) return Results.NotFound(new { message = "Không tìm thấy tài khoản." });
+
             var hash = SecurityService.HashPassword(req.NewPassword);
-            string? pin = null;
+            string? hashedPin = null;
             if (!string.IsNullOrWhiteSpace(req.NewQuickPin))
             {
                 var trimmedPin = req.NewQuickPin.Trim();
-                if (trimmedPin.Length != 4 || !trimmedPin.All(char.IsDigit))
+                if (!RoomQueries.IsValidQuickPin(trimmedPin))
                 {
                     return Results.BadRequest(new { message = "Mã PIN nhanh phải gồm đúng 4 chữ số." });
                 }
-                pin = trimmedPin;
+                if (targetRole == "LANDLORD" || targetRole == "ADMIN")
+                {
+                    hashedPin = SecurityService.HashPassword(trimmedPin);
+                }
             }
 
-            var rows = await db.ExecuteAsync("""
+            await db.ExecuteAsync("""
                 UPDATE dbo.Users
                 SET PasswordHash = @Hash,
                     QuickPin = COALESCE(@QuickPin, QuickPin)
                 WHERE UserId = @UserId
                 """,
-                new { Hash = hash, QuickPin = pin, UserId = userId });
+                new { Hash = hash, QuickPin = hashedPin, UserId = userId });
 
-            if (rows == 0) return Results.NotFound(new { message = "Không tìm thấy tài khoản." });
+            security.ClearPinFailures(userId);
+
+            await db.ExecuteAsync("""
+                UPDATE dbo.PasswordResetRequests
+                SET Status = N'RESOLVED', ResolvedAt = SYSDATETIME()
+                WHERE UserId = @UserId AND Status = N'OPEN'
+                """,
+                new { UserId = userId });
+
             return Results.Ok(new { updated = true, message = "Đã cập nhật mật khẩu mới thành công." });
+        });
+
+        group.MapPatch("/password-requests/{requestId:int}/resolve", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int requestId) =>
+        {
+            var (err, _) = await security.RequireRoleAsync(ctx, db, "ADMIN");
+            if (err is not null) return err;
+
+            var rows = await db.ExecuteAsync("""
+                UPDATE dbo.PasswordResetRequests
+                SET Status = N'RESOLVED', ResolvedAt = SYSDATETIME()
+                WHERE RequestId = @RequestId
+                """,
+                new { RequestId = requestId });
+
+            if (rows == 0) return Results.NotFound(new { message = "Không tìm thấy yêu cầu đặt lại mật khẩu." });
+            return Results.Ok(new { resolved = true });
         });
 
         group.MapDelete("/users/{userId:int}", async (
@@ -445,9 +517,9 @@ public static class AdminEndpoints
             var (err, admin) = await security.RequireRoleAsync(ctx, db, "ADMIN");
             if (err is not null) return err;
 
-            var reportInfo = await db.QuerySingleOrDefaultAsync<(int ReportId, int RoomId, int OwnerUserId, string ReportStatus, string? ResolutionType, string RoomCode)?>(
+            var reportInfo = await db.QuerySingleOrDefaultAsync<(int ReportId, int RoomId, int OwnerUserId, string ReportStatus, string? ResolutionType, string RoomCode, string Reason)?>(
                 """
-                SELECT rep.ReportId, rep.RoomId, r.OwnerUserId, rep.ReportStatus, rep.ResolutionType, r.RoomCode
+                SELECT rep.ReportId, rep.RoomId, r.OwnerUserId, rep.ReportStatus, rep.ResolutionType, r.RoomCode, rep.Reason
                 FROM dbo.RoomReports rep
                 INNER JOIN dbo.Rooms r ON r.RoomId = rep.RoomId
                 WHERE rep.ReportId = @ReportId
@@ -473,9 +545,10 @@ public static class AdminEndpoints
 
                 if (req.HideRoom == true)
                 {
+                    var rejectMsg = $"Vi phạm phản ánh ({reportInfo.Value.Reason}) — Admin trừ 15đ uy tín & ẩn tin, vui lòng sửa đúng thực tế";
                     await db.ExecuteAsync(
-                        "UPDATE dbo.Rooms SET ApprovalStatus = N'REJECTED', UpdatedAt = SYSDATETIME() WHERE RoomId = @RoomId",
-                        new { RoomId = reportInfo.Value.RoomId });
+                        "UPDATE dbo.Rooms SET ApprovalStatus = N'REJECTED', RejectionReason = @Reason, UpdatedAt = SYSDATETIME() WHERE RoomId = @RoomId",
+                        new { RoomId = reportInfo.Value.RoomId, Reason = rejectMsg });
                 }
 
                 await db.ExecuteAsync(
@@ -485,7 +558,7 @@ public static class AdminEndpoints
                         RoomId = reportInfo.Value.RoomId,
                         ActorId = admin!.UserId,
                         Note = req.HideRoom == true
-                            ? $"Admin xác nhận chủ báo sai tin ({reportInfo.Value.RoomCode}) → Trừ 15đ uy tín & ẩn tin"
+                            ? $"Admin xác nhận chủ báo sai tin ({reportInfo.Value.RoomCode}) → Trừ 15đ uy tín & ẩn tin (REJECTED)"
                             : $"Admin xác nhận phản ánh sai tin ({reportInfo.Value.RoomCode}) → Trừ 15đ uy tín chủ trọ"
                     });
             }
@@ -665,6 +738,83 @@ public static class AdminEndpoints
             return Results.Ok(new { deleted = true });
         });
 
+        // CRUD for Amenities
+        group.MapPost("/amenities", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            AdminUpsertAmenityRequest req) =>
+        {
+            var (err, _) = await security.RequireRoleAsync(ctx, db, "ADMIN");
+            if (err is not null) return err;
+
+            var label = (req.Label ?? string.Empty).Trim();
+            var rawCode = (req.Code ?? string.Empty).Trim().ToUpperInvariant();
+            var code = new string(rawCode.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray()).Trim('_');
+            if (string.IsNullOrWhiteSpace(label) || code.Length < 2)
+                return Results.BadRequest(new { message = "Vui lòng nhập tên tiện ích và mã tiện ích hợp lệ (VD: AIR_CONDITIONER)." });
+
+            var dup = await db.QuerySingleAsync<int>("SELECT COUNT(1) FROM dbo.Amenities WHERE UPPER(Code) = @Code", new { Code = code });
+            if (dup > 0) return Results.Conflict(new { message = $"Mã tiện ích '{code}' đã tồn tại." });
+
+            var icon = string.IsNullOrWhiteSpace(req.IconName) ? "Check" : req.IconName.Trim();
+            var nextOrder = await db.QuerySingleAsync<int>("SELECT ISNULL(MAX(SortOrder), 0) + 1 FROM dbo.Amenities");
+            var newId = await db.QuerySingleAsync<int>("""
+                INSERT INTO dbo.Amenities (Code, Label, IconName, IsFilterable, SortOrder)
+                OUTPUT INSERTED.AmenityId
+                VALUES (@Code, @Label, @IconName, @IsFilterable, @SortOrder)
+                """,
+                new { Code = code, Label = label, IconName = icon, req.IsFilterable, SortOrder = nextOrder });
+
+            return Results.Created($"/api/admin/amenities/{newId}", new { amenityId = newId });
+        });
+
+        group.MapPut("/amenities/{amenityId:int}", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int amenityId,
+            AdminUpsertAmenityRequest req) =>
+        {
+            var (err, _) = await security.RequireRoleAsync(ctx, db, "ADMIN");
+            if (err is not null) return err;
+
+            var label = (req.Label ?? string.Empty).Trim();
+            var rawCode = (req.Code ?? string.Empty).Trim().ToUpperInvariant();
+            var code = new string(rawCode.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray()).Trim('_');
+            if (string.IsNullOrWhiteSpace(label) || code.Length < 2)
+                return Results.BadRequest(new { message = "Vui lòng nhập tên tiện ích và mã tiện ích hợp lệ." });
+
+            var dup = await db.QuerySingleAsync<int>(
+                "SELECT COUNT(1) FROM dbo.Amenities WHERE UPPER(Code) = @Code AND AmenityId <> @Id",
+                new { Code = code, Id = amenityId });
+            if (dup > 0) return Results.Conflict(new { message = $"Mã tiện ích '{code}' đã tồn tại." });
+
+            var icon = string.IsNullOrWhiteSpace(req.IconName) ? "Check" : req.IconName.Trim();
+            var rows = await db.ExecuteAsync("""
+                UPDATE dbo.Amenities
+                SET Code = @Code, Label = @Label, IconName = @IconName, IsFilterable = @IsFilterable
+                WHERE AmenityId = @Id
+                """,
+                new { Id = amenityId, Code = code, Label = label, IconName = icon, req.IsFilterable });
+            if (rows == 0) return Results.NotFound(new { message = "Không tìm thấy tiện ích." });
+            return Results.Ok(new { updated = true });
+        });
+
+        group.MapDelete("/amenities/{amenityId:int}", async (
+            HttpContext ctx,
+            IDbConnection db,
+            SecurityService security,
+            int amenityId) =>
+        {
+            var (err, _) = await security.RequireRoleAsync(ctx, db, "ADMIN");
+            if (err is not null) return err;
+
+            var rows = await db.ExecuteAsync("DELETE FROM dbo.Amenities WHERE AmenityId = @Id", new { Id = amenityId });
+            if (rows == 0) return Results.NotFound(new { message = "Không tìm thấy tiện ích." });
+            return Results.Ok(new { deleted = true });
+        });
+
         group.MapPut("/settings", async (
             HttpContext ctx,
             IDbConnection db,
@@ -821,4 +971,3 @@ public static class AdminEndpoints
         });
     }
 }
-

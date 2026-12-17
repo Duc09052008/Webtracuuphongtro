@@ -12,10 +12,26 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.DictionaryKeyPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
 });
 
+var configuredOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
-        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
+        policy
+            .SetIsOriginAllowed(origin =>
+            {
+                if (string.IsNullOrWhiteSpace(origin)) return false;
+                if (configuredOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase)) return true;
+                if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)) return false;
+                var host = uri.Host.ToLowerInvariant();
+                return host == "localhost"
+                    || host == "127.0.0.1"
+                    || host.EndsWith(".github.io")
+                    || host.EndsWith(".vercel.app")
+                    || host.EndsWith(".pages.dev")
+                    || host.EndsWith(".trycloudflare.com");
+            })
+            .AllowAnyHeader()
+            .AllowAnyMethod());
 });
 
 var connectionString = builder.Configuration.GetConnectionString("NexusDb")

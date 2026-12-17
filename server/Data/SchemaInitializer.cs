@@ -16,19 +16,67 @@ public static class SchemaInitializer
                 ALTER TABLE dbo.Rooms ADD ShowDetailedFees BIT NOT NULL CONSTRAINT DF_Rooms_ShowDetailedFees DEFAULT 1;
             END
 
+            IF COL_LENGTH(N'dbo.Rooms', N'RejectionReason') IS NULL
+            BEGIN
+                ALTER TABLE dbo.Rooms ADD RejectionReason NVARCHAR(300) NULL;
+            END
+
+            -- Expand QuickPin column so PBKDF2-hashed PIN fits cleanly
+            IF COL_LENGTH(N'dbo.Users', N'QuickPin') IS NOT NULL AND COL_LENGTH(N'dbo.Users', N'QuickPin') < 512
+            BEGIN
+                ALTER TABLE dbo.Users ALTER COLUMN QuickPin NVARCHAR(256) NULL;
+            END
+
+            IF COL_LENGTH(N'dbo.Users', N'BankBin') IS NULL
+            BEGIN
+                ALTER TABLE dbo.Users ADD BankBin NVARCHAR(20) NULL;
+            END
+            IF COL_LENGTH(N'dbo.Users', N'BankAccountNo') IS NULL
+            BEGIN
+                ALTER TABLE dbo.Users ADD BankAccountNo NVARCHAR(40) NULL;
+            END
+            IF COL_LENGTH(N'dbo.Users', N'BankAccountName') IS NULL
+            BEGIN
+                ALTER TABLE dbo.Users ADD BankAccountName NVARCHAR(120) NULL;
+            END
+
             IF OBJECT_ID(N'dbo.RoomTenants', N'U') IS NULL
             BEGIN
                 CREATE TABLE dbo.RoomTenants (
                     TenantLeaseId INT IDENTITY(1,1) PRIMARY KEY,
-                    RoomId INT NOT NULL UNIQUE FOREIGN KEY REFERENCES dbo.Rooms(RoomId) ON DELETE CASCADE,
+                    RoomId INT NOT NULL FOREIGN KEY REFERENCES dbo.Rooms(RoomId) ON DELETE CASCADE,
                     TenantName NVARCHAR(120) NOT NULL,
                     TenantPhone NVARCHAR(20) NOT NULL,
                     MoveInDate NVARCHAR(20) NOT NULL,
+                    LeaseEndDate NVARCHAR(20) NULL,
                     DepositPaid INT NOT NULL DEFAULT 0,
                     LastElecIndex INT NOT NULL DEFAULT 0,
                     LastWaterIndex INT NOT NULL DEFAULT 0,
+                    IsActive BIT NOT NULL DEFAULT 1,
+                    CheckedOutAt DATETIME2 NULL,
                     UpdatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
                 );
+            END
+            ELSE
+            BEGIN
+                IF COL_LENGTH(N'dbo.RoomTenants', N'LeaseEndDate') IS NULL
+                    ALTER TABLE dbo.RoomTenants ADD LeaseEndDate NVARCHAR(20) NULL;
+                IF COL_LENGTH(N'dbo.RoomTenants', N'IsActive') IS NULL
+                    ALTER TABLE dbo.RoomTenants ADD IsActive BIT NOT NULL CONSTRAINT DF_RoomTenants_IsActive DEFAULT 1;
+                IF COL_LENGTH(N'dbo.RoomTenants', N'CheckedOutAt') IS NULL
+                    ALTER TABLE dbo.RoomTenants ADD CheckedOutAt DATETIME2 NULL;
+
+                -- Drop legacy UNIQUE constraint on RoomId so checked-out lease history can remain
+                DECLARE @UqName NVARCHAR(128);
+                SELECT TOP 1 @UqName = kc.name
+                FROM sys.key_constraints kc
+                INNER JOIN sys.index_columns ic ON ic.object_id = kc.parent_object_id AND ic.index_id = kc.unique_index_id
+                INNER JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+                WHERE kc.parent_object_id = OBJECT_ID(N'dbo.RoomTenants')
+                  AND kc.type = 'UQ'
+                  AND c.name = N'RoomId';
+                IF @UqName IS NOT NULL
+                    EXEC(N'ALTER TABLE dbo.RoomTenants DROP CONSTRAINT [' + @UqName + N']');
             END
 
             IF OBJECT_ID(N'dbo.MonthlyBills', N'U') IS NULL
@@ -55,6 +103,31 @@ public static class SchemaInitializer
                     CreatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME()
                 );
             END
+
+            IF OBJECT_ID(N'dbo.PasswordResetRequests', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.PasswordResetRequests (
+                    RequestId INT IDENTITY(1,1) PRIMARY KEY,
+                    UserId INT NULL FOREIGN KEY REFERENCES dbo.Users(UserId) ON DELETE SET NULL,
+                    Identifier NVARCHAR(150) NOT NULL,
+                    Note NVARCHAR(300) NULL,
+                    Status NVARCHAR(20) NOT NULL DEFAULT N'OPEN' CHECK (Status IN (N'OPEN', N'RESOLVED')),
+                    CreatedAt DATETIME2 NOT NULL DEFAULT SYSDATETIME(),
+                    ResolvedAt DATETIME2 NULL
+                );
+            END
+
+            -- Ensure extended practical amenities exist for filtering & room editing
+            IF NOT EXISTS (SELECT 1 FROM dbo.Amenities WHERE Code = N'AIR_CONDITIONER')
+                INSERT INTO dbo.Amenities (Code, Label, IconName, IsFilterable, SortOrder) VALUES (N'AIR_CONDITIONER', N'Máy lạnh', N'Snowflake', 1, 9);
+            IF NOT EXISTS (SELECT 1 FROM dbo.Amenities WHERE Code = N'BALCONY')
+                INSERT INTO dbo.Amenities (Code, Label, IconName, IsFilterable, SortOrder) VALUES (N'BALCONY', N'Ban công thoáng', N'Sun', 1, 10);
+            IF NOT EXISTS (SELECT 1 FROM dbo.Amenities WHERE Code = N'COOKING_ALLOWED')
+                INSERT INTO dbo.Amenities (Code, Label, IconName, IsFilterable, SortOrder) VALUES (N'COOKING_ALLOWED', N'Cho nấu ăn', N'Flame', 1, 11);
+            IF NOT EXISTS (SELECT 1 FROM dbo.Amenities WHERE Code = N'WASHING_MACHINE')
+                INSERT INTO dbo.Amenities (Code, Label, IconName, IsFilterable, SortOrder) VALUES (N'WASHING_MACHINE', N'Máy giặt chung/riêng', N'WashingMachine', 0, 12);
+            IF NOT EXISTS (SELECT 1 FROM dbo.Amenities WHERE Code = N'PET_FRIENDLY')
+                INSERT INTO dbo.Amenities (Code, Label, IconName, IsFilterable, SortOrder) VALUES (N'PET_FRIENDLY', N'Cho nuôi thú cưng', N'PawPrint', 1, 13);
 
             IF OBJECT_ID(N'dbo.VisitorLogs', N'U') IS NULL
             BEGIN
@@ -124,28 +197,42 @@ public static class SchemaInitializer
             DELETE FROM dbo.VisitorSessions WHERE CurrentPage = N'admin';
             """);
 
+        // Second batch: statements referencing newly added columns (IsActive, BankBin) must run in a separate T-SQL batch
+        await conn.ExecuteAsync("""
+            IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_RoomTenants_ActiveRoom' AND object_id = OBJECT_ID(N'dbo.RoomTenants'))
+            BEGIN
+                CREATE UNIQUE INDEX UX_RoomTenants_ActiveRoom ON dbo.RoomTenants(RoomId) WHERE IsActive = 1;
+            END
+
+            UPDATE dbo.Users
+            SET BankBin = N'VCB', BankAccountNo = N'0121000889922', BankAccountName = N'TRAN THI LAN ANH'
+            WHERE Email = N'chutro.amata@nexus.vn' AND BankBin IS NULL;
+            """);
+
         var existingCount = await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM dbo.RoomTenants");
         if (existingCount == 0)
         {
             await conn.ExecuteAsync("""
-                INSERT INTO dbo.RoomTenants (RoomId, TenantName, TenantPhone, MoveInDate, DepositPaid, LastElecIndex, LastWaterIndex)
+                INSERT INTO dbo.RoomTenants (RoomId, TenantName, TenantPhone, MoveInDate, LeaseEndDate, DepositPaid, LastElecIndex, LastWaterIndex, IsActive)
                 SELECT r.RoomId,
                        CASE r.RoomCode
-                           WHEN N'#P103' THEN N'Lê Hoàng Nam (Công nhân Amata)'
+                           WHEN N'#P103' THEN N'Nguyễn Văn An'
                            WHEN N'#P104' THEN N'Phạm Thị Thu Hà (Sinh viên Lạc Hồng)'
                            WHEN N'#P110' THEN N'Nguyễn Minh Tuấn (Nhân viên văn phòng)'
                            ELSE N'Trần Bảo Ngọc (Khách đang thuê)'
                        END,
                        CASE r.RoomCode
-                           WHEN N'#P103' THEN N'0933445511'
+                           WHEN N'#P103' THEN N'0911223344'
                            WHEN N'#P104' THEN N'0977889922'
                            WHEN N'#P110' THEN N'0912334455'
                            ELSE N'0988776655'
                        END,
                        N'2026-10-01',
+                       N'2027-04-01',
                        r.DepositAmount,
                        1240,
-                       86
+                       86,
+                       1
                 FROM dbo.Rooms r
                 WHERE r.RoomCode IN (N'#P103', N'#P104', N'#P110', N'#P115');
 
@@ -159,9 +246,9 @@ public static class SchemaInitializer
                        r.MonthlyPrice + (rt.LastElecIndex - 1180) * r.ElectricityPrice
                        + CASE WHEN r.WaterBillingType = N'PER_PERSON' THEN r.WaterPrice ELSE (rt.LastWaterIndex - 81) * r.WaterPrice END
                        + r.WifiFee + r.GarbageFee + r.ParkingFee,
-                       CASE WHEN r.RoomCode = N'#P103' THEN 1 ELSE 0 END,
-                       CASE WHEN r.RoomCode = N'#P103' THEN SYSDATETIME() ELSE NULL END,
-                       CASE WHEN r.RoomCode = N'#P103' THEN N'Đã chuyển khoản đủ qua ZaloPay' ELSE N'Chờ thu tiền trọ đầu tháng' END
+                       CASE WHEN r.RoomCode = N'#P103' THEN 0 ELSE 0 END,
+                       NULL,
+                       CASE WHEN r.RoomCode = N'#P103' THEN N'Tiền phòng tháng 11/2026 — hạn đóng ngày 05' ELSE N'Chờ thu tiền trọ đầu tháng' END
                 FROM dbo.RoomTenants rt
                 INNER JOIN dbo.Rooms r ON r.RoomId = rt.RoomId;
                 """);

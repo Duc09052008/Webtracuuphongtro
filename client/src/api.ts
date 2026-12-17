@@ -4,9 +4,11 @@ import type {
   ApprovalStatus,
   AuthResponse,
   AuthUser,
+  BillingTotals,
   BootstrapData,
   CustomerInquiryItem,
   CustomerReportItem,
+  CustomerTenancyResponse,
   DirectoryFilters,
   LandlordInquiry,
   LandlordOpenReportItem,
@@ -248,11 +250,36 @@ export function updateProfile(payload: {
   fullName?: string;
   zaloPhone?: string;
   quickPin?: string;
+  bankBin?: string;
+  bankAccountNo?: string;
+  bankAccountName?: string;
 }): Promise<{ user: AuthUser }> {
   return requestJson(
     '/api/auth/profile',
     { method: 'PATCH', body: JSON.stringify(payload) },
     () => staticApi.updateProfile(payload, getStoredToken())
+  );
+}
+
+export function changePassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<{ updated: boolean; message: string }> {
+  return requestJson(
+    '/api/auth/change-password',
+    { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) },
+    () => staticApi.changePassword(currentPassword, newPassword, getStoredToken())
+  );
+}
+
+export function requestPasswordReset(
+  identifier: string,
+  note?: string
+): Promise<{ submitted: boolean; message: string }> {
+  return requestJson(
+    '/api/auth/forgot-password',
+    { method: 'POST', body: JSON.stringify({ identifier, note }) },
+    () => staticApi.requestPasswordReset(identifier, note)
   );
 }
 
@@ -275,6 +302,7 @@ export async function fetchRooms(filters: Partial<DirectoryFilters>): Promise<Ro
   if (filters.wardIds && filters.wardIds.length > 0) params.set('wardIds', filters.wardIds.join(','));
   if (filters.landmarkId) params.set('landmarkId', String(filters.landmarkId));
   if (filters.maxDistance) params.set('maxDistance', String(filters.maxDistance));
+  if (filters.minArea) params.set('minArea', String(filters.minArea));
   if (filters.priceRanges && filters.priceRanges.length > 0) params.set('priceRanges', filters.priceRanges.join(','));
   if (filters.amenityCodes && filters.amenityCodes.length > 0) params.set('amenityCodes', filters.amenityCodes.join(','));
   if (filters.categoryTag) params.set('categoryTag', filters.categoryTag);
@@ -402,12 +430,22 @@ export function fetchCustomerReports(): Promise<{ items: CustomerReportItem[] }>
   );
 }
 
+export function fetchCustomerTenancy(): Promise<CustomerTenancyResponse> {
+  return requestJson(
+    '/api/customer/tenancy',
+    undefined,
+    () => staticApi.customerTenancy(getStoredToken())
+  );
+}
+
 export async function fetchLandlordRooms(): Promise<{
   items: Room[];
   summary: RoomSummaryStats;
   recentInquiries: LandlordInquiry[];
   tenants?: RoomTenant[];
+  pastTenants?: RoomTenant[];
   recentBills?: MonthlyBill[];
+  billingTotals?: BillingTotals;
   openReports?: LandlordOpenReportItem[];
   rejectionNotes?: Record<number, string>;
   nextSuggestedRoomCode?: string;
@@ -418,7 +456,9 @@ export async function fetchLandlordRooms(): Promise<{
     summary: RoomSummaryStats;
     recentInquiries: LandlordInquiry[];
     tenants?: RoomTenant[];
+    pastTenants?: RoomTenant[];
     recentBills?: MonthlyBill[];
+    billingTotals?: BillingTotals;
     openReports?: LandlordOpenReportItem[];
     rejectionNotes?: Record<number, string>;
     nextSuggestedRoomCode?: string;
@@ -443,12 +483,13 @@ export function upsertRoomTenant(
 }
 
 export function checkoutRoomTenant(
-  roomId: number
-): Promise<{ checkedOut: boolean; roomCode: string }> {
+  roomId: number,
+  force = false
+): Promise<{ checkedOut: boolean; roomCode: string; unpaidBillCount?: number }> {
   return requestJson(
-    `/api/landlord/rooms/${roomId}/tenant`,
+    `/api/landlord/rooms/${roomId}/tenant${force ? '?force=true' : ''}`,
     { method: 'DELETE' },
-    () => staticApi.checkoutRoomTenant(roomId, getStoredToken())
+    () => staticApi.checkoutRoomTenant(roomId, getStoredToken(), force)
   );
 }
 
@@ -524,7 +565,7 @@ export function updateInquiryLead(
   inquiryId: number,
   leadStatus: LeadStatus,
   appointmentNote?: string
-): Promise<{ inquiryId: number; leadStatus: LeadStatus; autoBooked: boolean; roomCode: string }> {
+): Promise<{ inquiryId: number; leadStatus: LeadStatus; autoBooked: boolean; autoReopened?: boolean; roomCode: string }> {
   return requestJson(
     `/api/landlord/inquiries/${inquiryId}`,
     { method: 'PATCH', body: JSON.stringify({ leadStatus, appointmentNote }) },
@@ -723,6 +764,46 @@ export function adminDeleteLandmark(landmarkId: number): Promise<{ deleted: bool
     `/api/admin/landmarks/${landmarkId}`,
     { method: 'DELETE' },
     () => staticApi.adminDeleteLandmark(landmarkId, getStoredToken())
+  );
+}
+
+export function adminCreateAmenity(payload: {
+  code: string;
+  label: string;
+  iconName: string;
+  isFilterable: boolean;
+}): Promise<{ amenityId: number }> {
+  return requestJson(
+    '/api/admin/amenities',
+    { method: 'POST', body: JSON.stringify(payload) },
+    () => staticApi.adminCreateAmenity(payload, getStoredToken())
+  );
+}
+
+export function adminUpdateAmenity(
+  amenityId: number,
+  payload: { code: string; label: string; iconName: string; isFilterable: boolean }
+): Promise<{ updated: boolean }> {
+  return requestJson(
+    `/api/admin/amenities/${amenityId}`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    () => staticApi.adminUpdateAmenity(amenityId, payload, getStoredToken())
+  );
+}
+
+export function adminDeleteAmenity(amenityId: number): Promise<{ deleted: boolean }> {
+  return requestJson(
+    `/api/admin/amenities/${amenityId}`,
+    { method: 'DELETE' },
+    () => staticApi.adminDeleteAmenity(amenityId, getStoredToken())
+  );
+}
+
+export function resolvePasswordResetRequest(requestId: number): Promise<{ resolved: boolean }> {
+  return requestJson(
+    `/api/admin/password-requests/${requestId}/resolve`,
+    { method: 'PATCH' },
+    () => staticApi.resolvePasswordResetRequest(requestId, getStoredToken())
   );
 }
 

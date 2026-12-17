@@ -20,6 +20,7 @@ import {
   Pencil,
   Phone,
   Plus,
+  QrCode,
   Receipt,
   RefreshCw,
   RotateCcw,
@@ -49,11 +50,13 @@ import {
   upsertRoomTenant,
   verifyQuickPin,
 } from '../../api';
+import { ChangePasswordModal } from '../../components/ChangePasswordModal';
 import { NexusLogo } from '../../components/Icons';
 import type {
   Amenity,
   ApprovalStatus,
   AuthUser,
+  BillingTotals,
   Landmark,
   LandlordInquiry,
   LandlordOpenReportItem,
@@ -67,7 +70,21 @@ import type {
   UpsertRoomPayload,
   Ward,
 } from '../../types';
-import { formatDistance, formatMoney, formatPriceVnd, formatRelativeTime, isValidVnPhone } from '../../utils/format';
+import {
+  daysUntilDate,
+  formatDistance,
+  formatMoney,
+  formatPriceVnd,
+  formatRelativeTime,
+  isValidVnPhone,
+  VIET_BANKS,
+} from '../../utils/format';
+import {
+  LandlordBillModal,
+  LandlordLeadModal,
+  LandlordTenantModal,
+  LandlordVietQrModal,
+} from './LandlordModals';
 import { LandlordRoomModal } from './LandlordRoomModal';
 
 interface LandlordDashboardPageProps {
@@ -106,12 +123,17 @@ export function LandlordDashboardPage({
   });
   const [inquiries, setInquiries] = useState<LandlordInquiry[]>([]);
   const [tenants, setTenants] = useState<RoomTenant[]>([]);
+  const [pastTenants, setPastTenants] = useState<RoomTenant[]>([]);
   const [recentBills, setRecentBills] = useState<MonthlyBill[]>([]);
+  const [billingTotals, setBillingTotals] = useState<BillingTotals | null>(null);
   const [openReports, setOpenReports] = useState<LandlordOpenReportItem[]>([]);
   const [rejectionNotes, setRejectionNotes] = useState<Record<number, string>>({});
   const [serverSuggestedCode, setServerSuggestedCode] = useState<string | null>(null);
   const [trustStats, setTrustStats] = useState<LandlordTrustStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showPastTenants, setShowPastTenants] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [qrPreviewBill, setQrPreviewBill] = useState<MonthlyBill | null>(null);
 
   const [easyMode, setEasyMode] = useState<boolean>(() => {
     try {
@@ -137,6 +159,7 @@ export function LandlordDashboardPage({
   const [tenantRoomId, setTenantRoomId] = useState<number>(0);
   const [tenantName, setTenantName] = useState('');
   const [tenantPhone, setTenantPhone] = useState('');
+  const [tenantLeaseEnd, setTenantLeaseEnd] = useState('');
   const [tenantDeposit, setTenantDeposit] = useState(0);
   const [tenantElecStart, setTenantElecStart] = useState(0);
   const [tenantWaterStart, setTenantWaterStart] = useState(0);
@@ -172,10 +195,13 @@ export function LandlordDashboardPage({
   const [billStatusFilter, setBillStatusFilter] = useState<'ALL' | 'UNPAID' | 'PAID'>('ALL');
   const [toast, setToast] = useState<{ msg: string; undoRoom?: Room } | null>(null);
 
-  // Settings (Zalo & Quick PIN) state
+  // Settings (Zalo, Quick PIN & Bank VietQR) state
   const [profileName, setProfileName] = useState(currentUser.fullName);
   const [profileZalo, setProfileZalo] = useState(currentUser.zaloPhone || currentUser.phone);
   const [profilePin, setProfilePin] = useState('');
+  const [profileBankBin, setProfileBankBin] = useState(currentUser.bankBin || '');
+  const [profileBankAccountNo, setProfileBankAccountNo] = useState(currentUser.bankAccountNo || '');
+  const [profileBankAccountName, setProfileBankAccountName] = useState(currentUser.bankAccountName || '');
   const [savingProfile, setSavingProfile] = useState(false);
   const [creatingLead, setCreatingLead] = useState(false);
 
@@ -214,7 +240,9 @@ export function LandlordDashboardPage({
       setSummary(res.summary);
       setInquiries(res.recentInquiries);
       setTenants(res.tenants ?? []);
+      setPastTenants(res.pastTenants ?? []);
       setRecentBills(res.recentBills ?? []);
+      setBillingTotals(res.billingTotals ?? null);
       setOpenReports(res.openReports ?? []);
       setRejectionNotes(res.rejectionNotes ?? {});
       setServerSuggestedCode(res.nextSuggestedRoomCode ?? null);
@@ -231,6 +259,9 @@ export function LandlordDashboardPage({
   useEffect(() => {
     setProfileName(currentUser.fullName);
     setProfileZalo(currentUser.zaloPhone || currentUser.phone);
+    setProfileBankBin(currentUser.bankBin || '');
+    setProfileBankAccountNo(currentUser.bankAccountNo || '');
+    setProfileBankAccountName(currentUser.bankAccountName || '');
   }, [currentUser]);
 
   const activeRegionLabel = useMemo(() => {
@@ -448,6 +479,8 @@ export function LandlordDashboardPage({
       setEditingNoteId(null);
       if (res.autoBooked) {
         showToast(`Đã xác nhận cọc! Phòng ${res.roomCode} tự động chuyển sang Đã nhận cọc.`);
+      } else if (res.autoReopened) {
+        showToast(`Đã hoàn tác cọc! Phòng ${res.roomCode} tự động mở lại sang Còn trống.`);
       } else {
         showToast(`Đã cập nhật lịch hẹn phòng ${inq.roomCode}`);
       }
@@ -507,11 +540,14 @@ export function LandlordDashboardPage({
         fullName: profileName,
         zaloPhone: profileZalo,
         quickPin: profilePin.trim() || undefined,
+        bankBin: profileBankBin.trim(),
+        bankAccountNo: profileBankAccountNo.trim(),
+        bankAccountName: profileBankAccountName.trim(),
       });
       onUserUpdated?.(res.user);
       await Promise.all([loadMyRooms(), onDataChanged()]);
       setProfilePin('');
-      showToast('Đã cập nhật SĐT Zalo & đồng bộ sang toàn bộ phòng của bạn');
+      showToast('Đã cập nhật SĐT Zalo, VietQR ngân hàng & đồng bộ sang toàn bộ phòng');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Không thể cập nhật cài đặt');
     } finally {
@@ -535,6 +571,7 @@ export function LandlordDashboardPage({
     setTenantRoomId(room.roomId);
     setTenantName(existing?.tenantName ?? '');
     setTenantPhone(existing?.tenantPhone ?? '');
+    setTenantLeaseEnd(existing?.leaseEndDate ?? '');
     setTenantDeposit(existing?.depositPaid ?? room.depositAmount);
     setTenantElecStart(existing?.lastElecIndex ?? 1000);
     setTenantWaterStart(existing?.lastWaterIndex ?? 50);
@@ -552,6 +589,7 @@ export function LandlordDashboardPage({
       const res = await upsertRoomTenant(tenantRoomId, {
         tenantName: tenantName.trim(),
         tenantPhone: tenantPhone.trim(),
+        leaseEndDate: tenantLeaseEnd.trim() || undefined,
         depositPaid: tenantDeposit,
         lastElecIndex: tenantElecStart,
         lastWaterIndex: tenantWaterStart,
@@ -571,15 +609,26 @@ export function LandlordDashboardPage({
   };
 
   const handleCheckoutTenant = async (tenant: RoomTenant) => {
-    if (!window.confirm(`Xác nhận khách ${tenant.tenantName} đã trả phòng ${tenant.roomCode}? Hệ thống sẽ mở phòng lại thành Còn trống.`)) {
+    if (!window.confirm(`Xác nhận khách ${tenant.tenantName} đã trả phòng ${tenant.roomCode}? Hệ thống sẽ lưu vào lịch sử khách cũ và mở phòng lại thành Còn trống.`)) {
       return;
     }
     try {
-      await checkoutRoomTenant(tenant.roomId);
+      await checkoutRoomTenant(tenant.roomId, false);
       await Promise.all([loadMyRooms(), onDataChanged()]);
       showToast(`Phòng ${tenant.roomCode} đã được mở lại sang trạng thái Còn trống!`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Không thể cập nhật trả phòng');
+      const msg = err instanceof Error ? err.message : 'Không thể cập nhật trả phòng';
+      if (msg.includes('phiếu thu chưa thanh toán') && window.confirm(`${msg}\n\nBạn vẫn muốn ép buộc trả phòng ngay không?`)) {
+        try {
+          await checkoutRoomTenant(tenant.roomId, true);
+          await Promise.all([loadMyRooms(), onDataChanged()]);
+          showToast(`Đã trả phòng ${tenant.roomCode} (lưu ý vẫn còn phiếu thu chưa gạch nợ).`);
+        } catch (err2) {
+          showToast(err2 instanceof Error ? err2.message : 'Không thể cập nhật trả phòng');
+        }
+        return;
+      }
+      showToast(msg);
     }
   };
 
@@ -611,6 +660,12 @@ export function LandlordDashboardPage({
     ];
     if (bill.extraFee > 0) lines.push(`• Phụ thu khác: ${formatMoney(bill.extraFee)}`);
     lines.push(`=> TỔNG CỘNG: ${formatMoney(bill.totalAmount)}`);
+    if (!bill.isPaid && currentUser.bankBin && currentUser.bankAccountNo) {
+      const bankName = VIET_BANKS.find((b) => b.bin === currentUser.bankBin)?.label ?? currentUser.bankBin;
+      lines.push(
+        `• Chuyển khoản: ${currentUser.bankAccountNo} (${bankName} - ${currentUser.bankAccountName || currentUser.fullName}) | ND: TIEN TRO ${bill.roomCode.replace('#', '')} T${bill.billingMonth}`
+      );
+    }
     lines.push(`Trạng thái: ${bill.isPaid ? 'Đã thanh toán đủ' : 'Vui lòng chuyển khoản / đóng tiền phòng giúp cô/chú nhé!'}`);
     return lines.join('\n');
   };
@@ -1207,7 +1262,7 @@ export function LandlordDashboardPage({
                   <th className="py-3.5 px-4">Tên phòng &amp; Địa chỉ chi tiết</th>
                   <th className="py-3.5 px-4">Giá thuê cơ sở</th>
                   <th className="py-3.5 px-4">Trạng thái (1-chạm)</th>
-                  <th className="py-3.5 px-4 text-center">Hỏi Zalo tuần</th>
+                  <th className="py-3.5 px-4 text-center">Lượt hỏi Zalo</th>
                   <th className="py-3.5 px-4 text-right">Thao tác</th>
                 </tr>
               </thead>
@@ -1256,6 +1311,11 @@ export function LandlordDashboardPage({
                             {room.wardName} ({room.areaSqm}m²)
                           </span>
                         </p>
+                        {room.approvalStatus === 'REJECTED' && (rejectionNotes[room.roomId] || room.rejectionReason) && (
+                          <p className="mt-1 text-[11px] font-semibold text-[#B91C1C] line-clamp-2">
+                            Lý do từ Admin: {rejectionNotes[room.roomId] || room.rejectionReason}
+                          </p>
+                        )}
                       </td>
 
                       {/* GIÁ THUÊ CƠ SỞ (Có bấm sửa giá trực tiếp) */}
@@ -1433,16 +1493,19 @@ export function LandlordDashboardPage({
   const renderBillingWorkspace = () => {
     const paidBills = recentBills.filter((b) => b.isPaid);
     const unpaidBills = recentBills.filter((b) => !b.isPaid);
-    const totalCollectedAmount = paidBills.reduce((sum, b) => sum + b.totalAmount, 0);
-    const totalPendingAmount = unpaidBills.reduce((sum, b) => sum + b.totalAmount, 0);
+    const totalCollectedAmount = billingTotals?.totalCollected ?? paidBills.reduce((sum, b) => sum + b.totalAmount, 0);
+    const totalPendingAmount = billingTotals?.totalPending ?? unpaidBills.reduce((sum, b) => sum + b.totalAmount, 0);
+    const totalPaidCount = billingTotals?.paidCount ?? paidBills.length;
+    const totalUnpaidCount = billingTotals?.unpaidCount ?? unpaidBills.length;
     const filteredBills =
       billStatusFilter === 'UNPAID' ? unpaidBills : billStatusFilter === 'PAID' ? paidBills : recentBills;
     const tenantRoomIds = new Set(tenants.map((t) => t.roomId));
     const bookedWithoutTenant = rooms.filter((r) => r.status === 'BOOKED' && !tenantRoomIds.has(r.roomId));
+    const hasBankConfig = Boolean(currentUser.bankBin && currentUser.bankAccountNo);
 
     return (
       <div className="space-y-5">
-        {/* KPI summary with real Money totals */}
+        {/* KPI summary with real SQL Money totals */}
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-white rounded-2xl border border-[#CBD5E1] p-5 flex items-center justify-between">
             <div>
@@ -1457,7 +1520,7 @@ export function LandlordDashboardPage({
 
           <div className="bg-white rounded-2xl border border-[#CBD5E1] p-5 flex items-center justify-between">
             <div>
-              <p className="text-xs font-bold text-amber-800">Chờ thu ({unpaidBills.length} phiếu)</p>
+              <p className="text-xs font-bold text-amber-800">Chờ thu ({totalUnpaidCount} phiếu)</p>
               <p className="mt-1 text-2xl sm:text-3xl font-extrabold text-amber-700">
                 {formatMoney(totalPendingAmount)}
               </p>
@@ -1470,7 +1533,7 @@ export function LandlordDashboardPage({
 
           <div className="bg-white rounded-2xl border border-[#CBD5E1] p-5 flex items-center justify-between">
             <div>
-              <p className="text-xs font-bold text-[#15803D]">Đã thu ({paidBills.length} phiếu)</p>
+              <p className="text-xs font-bold text-[#15803D]">Đã thu ({totalPaidCount} phiếu)</p>
               <p className="mt-1 text-2xl sm:text-3xl font-extrabold text-[#15803D]">
                 {formatMoney(totalCollectedAmount)}
               </p>
@@ -1550,6 +1613,16 @@ export function LandlordDashboardPage({
                           {t.tenantPhone}
                         </span>
                         <span>Vào ở: {t.moveInDate}</span>
+                        {t.leaseEndDate && (() => {
+                          const dLeft = daysUntilDate(t.leaseEndDate);
+                          const expiring = dLeft !== null && dLeft <= 30;
+                          return (
+                            <span className={expiring ? 'px-2 py-0.5 rounded-full bg-red-50 text-[#DC2626] font-bold' : ''}>
+                              Hết HĐ: {t.leaseEndDate}
+                              {expiring ? (dLeft >= 0 ? ` (còn ${dLeft} ngày)` : ' (đã quá hạn)') : ''}
+                            </span>
+                          );
+                        })()}
                         <span className="inline-flex items-center gap-1">
                           <Zap className="w-3.5 h-3.5 text-amber-600" />
                           Điện cũ: <strong>{t.lastElecIndex}</strong> kWh
@@ -1669,6 +1742,18 @@ export function LandlordDashboardPage({
                         <span>{bill.isPaid ? 'Đã thu tiền' : 'Chờ thu · Bấm xác nhận'}</span>
                       </button>
 
+                      {!bill.isPaid && hasBankConfig && (
+                        <button
+                          type="button"
+                          onClick={() => setQrPreviewBill(bill)}
+                          className="h-9 px-3 rounded-xl border border-[#0F766E]/40 bg-[#F0FDFA] hover:bg-[#CCFBF1]/70 text-[#0F766E] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                          title="Hiển thị mã VietQR chuyển khoản cho khách"
+                        >
+                          <QrCode className="w-3.5 h-3.5" />
+                          <span>VietQR</span>
+                        </button>
+                      )}
+
                       {bill.tenantPhone && (
                         <a
                           href={`https://zalo.me/${bill.tenantPhone.replace(/\D/g, '')}`}
@@ -1691,6 +1776,45 @@ export function LandlordDashboardPage({
             </div>
           )}
         </section>
+
+        {/* Past Tenants Archive */}
+        {pastTenants.length > 0 && (
+          <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
+                  Lịch sử khách thuê đã trả phòng ({pastTenants.length})
+                </h3>
+                <p className="text-xs text-[#64748B]">
+                  Lưu vết khách cũ &amp; ngày trả phòng để tra cứu khi cần đối chiếu cọc hoặc điện nước
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPastTenants((p) => !p)}
+                className="h-8 px-3 rounded-lg border border-[#E2E8F0] text-xs font-bold text-[#334155] hover:border-[#0F766E] cursor-pointer"
+              >
+                {showPastTenants ? 'Thu gọn' : 'Xem lịch sử'}
+              </button>
+            </div>
+            {showPastTenants && (
+              <div className="divide-y divide-[#F1F5F9] text-xs">
+                {pastTenants.map((pt) => (
+                  <div key={pt.tenantLeaseId} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2 py-0.5 rounded bg-slate-200 text-[#334155] font-extrabold">{pt.roomCode}</span>
+                      <strong className="text-[#0F172A]">{pt.tenantName}</strong>
+                      <span className="text-[#475569]">{pt.tenantPhone}</span>
+                    </div>
+                    <span className="text-[#64748B]">
+                      Vào: {pt.moveInDate} • Trả: {pt.checkedOutAt ? pt.checkedOutAt.slice(0, 10) : '—'} • Cọc: {formatMoney(pt.depositPaid)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
       </div>
     );
   };
@@ -1992,13 +2116,67 @@ export function LandlordDashboardPage({
             />
           </div>
 
+          <div className="pt-3 border-t border-[#F1F5F9] space-y-3">
+            <div>
+              <div className="text-xs font-extrabold text-[#0F172A]">Tài khoản Ngân hàng nhận tiền trọ (VietQR)</div>
+              <p className="text-[11px] text-[#64748B]">
+                Khách thuê có thể quét mã VietQR tự động điền đúng số tiền &amp; nội dung phòng mỗi tháng.
+              </p>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-[#334155] mb-1">Ngân hàng</label>
+              <select
+                value={profileBankBin}
+                onChange={(e) => setProfileBankBin(e.target.value)}
+                className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm font-semibold"
+              >
+                <option value="">-- Chưa cấu hình VietQR --</option>
+                {VIET_BANKS.map((b) => (
+                  <option key={b.bin} value={b.bin}>
+                    {b.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Số tài khoản</label>
+                <input
+                  type="text"
+                  value={profileBankAccountNo}
+                  onChange={(e) => setProfileBankAccountNo(e.target.value.replace(/\s+/g, ''))}
+                  placeholder="VD: 0901234567"
+                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-bold"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Tên chủ tài khoản (không dấu)</label>
+                <input
+                  type="text"
+                  value={profileBankAccountName}
+                  onChange={(e) => setProfileBankAccountName(e.target.value.toUpperCase())}
+                  placeholder="TRAN THI LAN ANH"
+                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-semibold uppercase"
+                />
+              </div>
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center gap-2.5 pt-2">
             <button
               type="submit"
               disabled={savingProfile}
               className="py-2.5 px-6 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-bold cursor-pointer"
             >
-              {savingProfile ? 'Đang lưu...' : 'Lưu cấu hình Zalo & PIN'}
+              {savingProfile ? 'Đang lưu...' : 'Lưu cấu hình Zalo & VietQR'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setPasswordModalOpen(true)}
+              className="py-2.5 px-4 rounded-xl border border-[#CBD5E1] bg-white hover:border-[#0F766E] text-[#334155] text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <KeyRound className="w-4 h-4 text-[#0F766E]" />
+              <span>Đổi mật khẩu</span>
             </button>
             <a
               href={`https://zalo.me/${zaloPhoneDigits}`}
@@ -2574,413 +2752,92 @@ export function LandlordDashboardPage({
         />
       )}
 
-      {/* Modal: Thêm khách hẹn xem / đặt cọc ngoài web */}
       {leadModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
-            <div className="px-5 pt-5 pb-3 bg-white flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-[#0F172A]">Thêm khách hẹn xem / đặt cọc</h3>
-              <button
-                type="button"
-                onClick={() => setLeadModalOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 text-[#475569] cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="mx-5 h-px bg-[#E2E8F0]" />
-            <form onSubmit={handleCreateLeadSubmit} className="p-5 space-y-3.5">
-              <div>
-                <label className="block text-xs font-bold text-[#334155] mb-1">Chọn phòng khách hỏi</label>
-                <select
-                  value={leadRoomId || rooms[0]?.roomId || ''}
-                  onChange={(e) => setLeadRoomId(Number(e.target.value))}
-                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm font-semibold"
-                >
-                  {rooms.map((r) => (
-                    <option key={r.roomId} value={r.roomId}>
-                      {r.roomCode} · {r.wardName} ({r.status === 'AVAILABLE' ? 'Còn trống' : 'Đã cọc'})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] mb-1">Tên khách *</label>
-                  <input
-                    type="text"
-                    required
-                    value={leadCustomerName}
-                    onChange={(e) => setLeadCustomerName(e.target.value)}
-                    placeholder="VD: Nguyễn Minh"
-                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] mb-1">SĐT khách</label>
-                  <input
-                    type="tel"
-                    value={leadCustomerPhone}
-                    onChange={(e) => setLeadCustomerPhone(e.target.value)}
-                    placeholder="090xxxxxxx"
-                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-[#334155] mb-1">Trạng thái</label>
-                <select
-                  value={leadInitialStatus}
-                  onChange={(e) => setLeadInitialStatus(e.target.value as LeadStatus)}
-                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm font-semibold"
-                >
-                  <option value="SCHEDULED">Đã hẹn xem phòng</option>
-                  <option value="DEPOSITED">Đã nhận cọc (Tự khóa phòng)</option>
-                  <option value="NEW">Mới hỏi</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-[#334155] mb-1">Ghi chú giờ hẹn / tiền cọc</label>
-                <input
-                  type="text"
-                  value={leadNote}
-                  onChange={(e) => setLeadNote(e.target.value)}
-                  placeholder="VD: Hẹn 17h30 chiều nay qua xem phòng"
-                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setLeadModalOpen(false)}
-                  className="h-10 px-4 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-[#475569] cursor-pointer"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  className="h-10 px-5 rounded-xl bg-[#0068FF] text-white text-sm font-bold cursor-pointer"
-                >
-                  Lưu lịch hẹn
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <LandlordLeadModal
+          rooms={rooms}
+          leadRoomId={leadRoomId}
+          setLeadRoomId={setLeadRoomId}
+          leadCustomerName={leadCustomerName}
+          setLeadCustomerName={setLeadCustomerName}
+          leadCustomerPhone={leadCustomerPhone}
+          setLeadCustomerPhone={setLeadCustomerPhone}
+          leadInitialStatus={leadInitialStatus}
+          setLeadInitialStatus={setLeadInitialStatus}
+          leadNote={leadNote}
+          setLeadNote={setLeadNote}
+          creatingLead={creatingLead}
+          onClose={() => setLeadModalOpen(false)}
+          onSubmit={handleCreateLeadSubmit}
+        />
       )}
 
-      {/* Modal: Ghi nhận khách đang thuê phòng */}
       {tenantModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-md overflow-hidden">
-            <div className="px-5 pt-5 pb-3 bg-white flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-[#0F172A]">Ghi nhận khách đang thuê phòng</h3>
-              <button
-                type="button"
-                onClick={() => setTenantModalOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 text-[#475569] cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="mx-5 h-px bg-[#E2E8F0]" />
-            <form onSubmit={handleSaveTenant} className="p-5 space-y-3.5">
-              <div>
-                <label className="block text-xs font-bold text-[#334155] mb-1">Chọn phòng</label>
-                <select
-                  value={tenantRoomId || rooms[0]?.roomId || ''}
-                  onChange={(e) => {
-                    const nextId = Number(e.target.value);
-                    setTenantRoomId(nextId);
-                    const nextRoom = rooms.find((r) => r.roomId === nextId);
-                    const nextExisting = tenants.find((t) => t.roomId === nextId);
-                    setTenantName(nextExisting?.tenantName ?? '');
-                    setTenantPhone(nextExisting?.tenantPhone ?? '');
-                    setTenantDeposit(nextExisting?.depositPaid ?? nextRoom?.depositAmount ?? 0);
-                    setTenantElecStart(nextExisting?.lastElecIndex ?? 1000);
-                    setTenantWaterStart(nextExisting?.lastWaterIndex ?? 50);
-                  }}
-                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm font-semibold"
-                >
-                  {rooms.map((r) => (
-                    <option key={r.roomId} value={r.roomId}>
-                      {r.roomCode} · {formatMoney(r.monthlyPrice)} ({r.wardName})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] mb-1">Tên người thuê *</label>
-                  <input
-                    type="text"
-                    required
-                    value={tenantName}
-                    onChange={(e) => setTenantName(e.target.value)}
-                    placeholder="VD: Lê Hoàng Nam"
-                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] mb-1">SĐT / Zalo khách *</label>
-                  <input
-                    type="tel"
-                    required
-                    value={tenantPhone}
-                    onChange={(e) => setTenantPhone(e.target.value)}
-                    placeholder="09xxxxxxxx"
-                    className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-semibold"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-2.5">
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] mb-1">Tiền cọc giữ</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={tenantDeposit}
-                    onChange={(e) => setTenantDeposit(Number(e.target.value))}
-                    className="w-full h-10 px-2.5 rounded-lg border border-[#E2E8F0] text-sm font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] mb-1">Số điện ban đầu</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={tenantElecStart}
-                    onChange={(e) => setTenantElecStart(Number(e.target.value))}
-                    className="w-full h-10 px-2.5 rounded-lg border border-[#E2E8F0] text-sm font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#334155] mb-1">Số nước ban đầu</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={tenantWaterStart}
-                    onChange={(e) => setTenantWaterStart(Number(e.target.value))}
-                    className="w-full h-10 px-2.5 rounded-lg border border-[#E2E8F0] text-sm font-bold"
-                  />
-                </div>
-              </div>
-              <p className="text-xs text-[#64748B]">
-                Khi lưu, phòng tự động chuyển sang <strong>Đã nhận cọc</strong> để khách tìm trọ khác không gọi hỏi nhầm.
-              </p>
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setTenantModalOpen(false)}
-                  className="h-10 px-4 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-[#475569] cursor-pointer"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingTenant}
-                  className="h-10 px-5 rounded-xl bg-[#0F766E] text-white text-sm font-bold cursor-pointer"
-                >
-                  {savingTenant ? 'Đang lưu...' : 'Lưu người thuê'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <LandlordTenantModal
+          rooms={rooms}
+          tenants={tenants}
+          tenantRoomId={tenantRoomId}
+          setTenantRoomId={setTenantRoomId}
+          tenantName={tenantName}
+          setTenantName={setTenantName}
+          tenantPhone={tenantPhone}
+          setTenantPhone={setTenantPhone}
+          tenantLeaseEnd={tenantLeaseEnd}
+          setTenantLeaseEnd={setTenantLeaseEnd}
+          tenantDeposit={tenantDeposit}
+          setTenantDeposit={setTenantDeposit}
+          tenantElecStart={tenantElecStart}
+          setTenantElecStart={setTenantElecStart}
+          tenantWaterStart={tenantWaterStart}
+          setTenantWaterStart={setTenantWaterStart}
+          savingTenant={savingTenant}
+          onClose={() => setTenantModalOpen(false)}
+          onSubmit={handleSaveTenant}
+        />
       )}
 
-      {/* Modal: Máy tính Chốt tiền trọ tháng trong 10 giây */}
-      {billModalRoom && (() => {
-        const elecDiff = Math.max(0, billNewElec - billOldElec);
-        const elecCost = elecDiff * billModalRoom.electricityPrice;
-        const isWaterPerson = billModalRoom.waterBillingType === 'PER_PERSON';
-        const waterUnits = isWaterPerson ? Math.max(1, billNewWater) : Math.max(0, billNewWater - billOldWater);
-        const waterCost = waterUnits * billModalRoom.waterPrice;
-        const fixedCost =
-          billModalRoom.showDetailedFees !== false
-            ? billModalRoom.wifiFee + billModalRoom.garbageFee + billModalRoom.parkingFee
-            : 0;
-        const totalBill = billModalRoom.monthlyPrice + elecCost + waterCost + fixedCost + Math.max(0, billExtraFee);
+      {billModalRoom && (
+        <LandlordBillModal
+          billModalRoom={billModalRoom}
+          billMonth={billMonth}
+          setBillMonth={setBillMonth}
+          billOldElec={billOldElec}
+          setBillOldElec={setBillOldElec}
+          billNewElec={billNewElec}
+          setBillNewElec={setBillNewElec}
+          billOldWater={billOldWater}
+          setBillOldWater={setBillOldWater}
+          billNewWater={billNewWater}
+          setBillNewWater={setBillNewWater}
+          billExtraFee={billExtraFee}
+          setBillExtraFee={setBillExtraFee}
+          billIsPaid={billIsPaid}
+          setBillIsPaid={setBillIsPaid}
+          billNote={billNote}
+          setBillNote={setBillNote}
+          savingBill={savingBill}
+          onClose={() => setBillModalRoom(null)}
+          onSaveBill={handleSaveBill}
+        />
+      )}
 
-        return (
-          <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl border border-[#CBD5E1] shadow-lg w-full max-w-lg overflow-hidden">
-              <div className="px-5 pt-5 pb-3 bg-white flex items-center justify-between">
-                <div>
-                  <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A]">
-                    Chốt tiền trọ {billModalRoom.roomCode} · Tháng {billMonth}
-                  </h3>
-                  <p className="text-xs text-[#0F766E]">
-                    Giá phòng: {formatMoney(billModalRoom.monthlyPrice)} • Điện {formatMoney(billModalRoom.electricityPrice)}/kWh
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setBillModalRoom(null)}
-                  className="p-1.5 rounded-lg hover:bg-slate-100 text-[#475569] cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <div className="mx-5 h-px bg-[#E2E8F0]" />
+      {qrPreviewBill && (
+        <LandlordVietQrModal
+          bill={qrPreviewBill}
+          currentUser={currentUser}
+          onClose={() => setQrPreviewBill(null)}
+          onCopy={(text) => {
+            navigator.clipboard?.writeText(text).catch(() => {});
+            showToast('Đã sao chép nội dung chuyển khoản');
+          }}
+        />
+      )}
 
-              <div className="p-5 space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-[#334155] mb-1">Tháng thu tiền</label>
-                    <input
-                      type="month"
-                      value={billMonth}
-                      onChange={(e) => setBillMonth(e.target.value)}
-                      className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-[#334155] mb-1">Phụ thu phát sinh (nếu có)</label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={billExtraFee}
-                      onChange={(e) => setBillExtraFee(Number(e.target.value))}
-                      className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm font-bold"
-                    />
-                  </div>
-                </div>
-
-                {/* Big Electric & Water meter inputs */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#F8FAFC] p-3.5 rounded-xl border border-[#E2E8F0]">
-                  <div className="space-y-2">
-                    <div className="text-xs font-extrabold text-[#0F172A] flex items-center justify-between">
-                      <span>⚡ Chỉ số điện</span>
-                      <span className="text-[#0F766E]">= {formatMoney(elecCost)}</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <span className="block text-xs text-[#64748B]">Số cũ</span>
-                        <input
-                          type="number"
-                          min={0}
-                          value={billOldElec}
-                          onChange={(e) => setBillOldElec(Number(e.target.value))}
-                          className="w-full h-10 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-sm font-bold"
-                        />
-                      </div>
-                      <div>
-                        <span className="block text-xs font-bold text-[#0F766E]">Số mới *</span>
-                        <input
-                          type="number"
-                          min={0}
-                          value={billNewElec}
-                          onChange={(e) => setBillNewElec(Number(e.target.value))}
-                          className="w-full h-10 px-2.5 rounded-lg border-2 border-[#0F766E] bg-white text-base font-extrabold text-[#0F172A]"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="text-xs font-extrabold text-[#0F172A] flex items-center justify-between">
-                      <span>💧 {isWaterPerson ? 'Số người dùng nước' : 'Chỉ số nước'}</span>
-                      <span className="text-[#0068FF]">= {formatMoney(waterCost)}</span>
-                    </div>
-                    {isWaterPerson ? (
-                      <div>
-                        <span className="block text-xs font-bold text-[#0068FF]">Số người ở *</span>
-                        <input
-                          type="number"
-                          min={1}
-                          value={billNewWater}
-                          onChange={(e) => setBillNewWater(Number(e.target.value))}
-                          className="w-full h-10 px-2.5 rounded-lg border-2 border-[#0068FF] bg-white text-base font-extrabold"
-                        />
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <span className="block text-xs text-[#64748B]">Số cũ</span>
-                          <input
-                            type="number"
-                            min={0}
-                            value={billOldWater}
-                            onChange={(e) => setBillOldWater(Number(e.target.value))}
-                            className="w-full h-10 px-2.5 rounded-lg border border-[#CBD5E1] bg-white text-sm font-bold"
-                          />
-                        </div>
-                        <div>
-                          <span className="block text-xs font-bold text-[#0068FF]">Số mới *</span>
-                          <input
-                            type="number"
-                            min={0}
-                            value={billNewWater}
-                            onChange={(e) => setBillNewWater(Number(e.target.value))}
-                            className="w-full h-10 px-2.5 rounded-lg border-2 border-[#0068FF] bg-white text-base font-extrabold"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-xl bg-[#ECFDF5] border border-[#86EFAC] flex items-center justify-between">
-                  <div>
-                    <div className="text-xs font-bold text-[#14532D]">Tổng tiền thu tháng này</div>
-                    <div className="text-xs text-[#15803D]">
-                      Gồm phòng {formatMoney(billModalRoom.monthlyPrice)} + phí cố định {formatMoney(fixedCost)} + điện nước
-                    </div>
-                  </div>
-                  <div className="text-2xl font-extrabold text-[#15803D]">{formatMoney(totalBill)}</div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <label className="inline-flex items-center gap-2 text-sm font-bold text-[#0F172A] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={billIsPaid}
-                      onChange={(e) => setBillIsPaid(e.target.checked)}
-                      className="w-4 h-4 accent-[#16A34A]"
-                    />
-                    <span>Khách đã trả tiền ngay</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={billNote}
-                    onChange={(e) => setBillNote(e.target.value)}
-                    placeholder="Ghi chú ngắn (VD: Hạn đóng mùng 5)..."
-                    className="h-9 px-3 rounded-lg border border-[#E2E8F0] text-xs flex-1"
-                  />
-                </div>
-
-                <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[#F1F5F9]">
-                  <button
-                    type="button"
-                    onClick={() => setBillModalRoom(null)}
-                    className="h-11 px-4 rounded-xl border border-[#E2E8F0] text-sm font-semibold text-[#475569] cursor-pointer"
-                  >
-                    Đóng
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingBill}
-                    onClick={() => handleSaveBill(false)}
-                    className="h-11 px-4 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-bold cursor-pointer"
-                  >
-                    Lưu phiếu thu
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingBill}
-                    onClick={() => handleSaveBill(true)}
-                    className="h-11 px-4 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <MessageCircle className="w-4 h-4" />
-                    <span>Lưu &amp; Gửi Zalo khách</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      {passwordModalOpen && (
+        <ChangePasswordModal
+          onClose={() => setPasswordModalOpen(false)}
+          onSuccess={(msg) => showToast(msg)}
+        />
+      )}
     </div>
   );
 }

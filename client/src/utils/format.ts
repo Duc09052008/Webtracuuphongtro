@@ -43,42 +43,8 @@ export function computeDefaultMonthlyEstimate(room: Room, kwh = 50, waterUnits =
   return room.monthlyPrice + elec + water + serviceFees;
 }
 
-const DEMO_ZALO_KEY = 'nexus_demo_zalo_override';
-
-export function getDemoZaloOverride(): string {
-  if (typeof window === 'undefined') return '';
-  try {
-    return localStorage.getItem(DEMO_ZALO_KEY) || '';
-  } catch {
-    return '';
-  }
-}
-
-export function setDemoZaloOverride(phone: string): void {
-  if (typeof window === 'undefined') return;
-  const cleaned = phone.replace(/\D/g, '');
-  try {
-    if (cleaned.length >= 9) {
-      localStorage.setItem(DEMO_ZALO_KEY, cleaned);
-    } else {
-      localStorage.removeItem(DEMO_ZALO_KEY);
-    }
-  } catch {
-    // ignore storage errors
-  }
-}
-
-export function getEffectiveZaloPhone(room: Room): { phone: string; isOverridden: boolean } {
-  const override = getDemoZaloOverride();
-  if (override.length >= 9) {
-    return { phone: override, isOverridden: true };
-  }
-  const fallback = (room.zaloPhone || '0963159660').replace(/\D/g, '');
-  return { phone: fallback, isOverridden: false };
-}
-
 export function buildZaloDeepLink(room: Room): string {
-  const { phone } = getEffectiveZaloPhone(room);
+  const phone = (room.zaloPhone || '0963159660').replace(/\D/g, '');
   return `https://zalo.me/${phone}`;
 }
 
@@ -97,9 +63,56 @@ export function buildRoomShareUrl(room: Room): string {
   return `${window.location.origin}${window.location.pathname}#/phong/${cleanCode}`;
 }
 
+export const VIET_BANKS: { bin: string; label: string }[] = [
+  { bin: 'VCB', label: 'Vietcombank (VCB)' },
+  { bin: 'MB', label: 'MB Bank' },
+  { bin: 'TCB', label: 'Techcombank (TCB)' },
+  { bin: 'BIDV', label: 'BIDV' },
+  { bin: 'ICB', label: 'VietinBank (ICB)' },
+  { bin: 'ACB', label: 'ACB' },
+  { bin: 'VPB', label: 'VPBank' },
+  { bin: 'TPB', label: 'TPBank' },
+  { bin: 'STB', label: 'Sacombank' },
+  { bin: 'VIB', label: 'VIB' },
+  { bin: 'AGRIBANK', label: 'Agribank' },
+  { bin: 'OCB', label: 'OCB' },
+];
+
+export function buildVietQrUrl(
+  bankBin: string | null | undefined,
+  accountNo: string | null | undefined,
+  accountName: string | null | undefined,
+  amount: number,
+  description: string
+): string | null {
+  const bin = (bankBin ?? '').trim();
+  const acc = (accountNo ?? '').replace(/[^A-Za-z0-9]/g, '');
+  if (!bin || !acc) return null;
+  const params = new URLSearchParams();
+  if (amount > 0) params.set('amount', String(Math.round(amount)));
+  if (description.trim()) params.set('addInfo', description.trim().slice(0, 60));
+  if (accountName?.trim()) params.set('accountName', accountName.trim());
+  return `https://img.vietqr.io/image/${encodeURIComponent(bin)}-${encodeURIComponent(acc)}-compact2.png?${params.toString()}`;
+}
+
 export function isValidVnPhone(phone: string | undefined | null): boolean {
   if (!phone) return false;
   return /^0\d{9}$/.test(phone.trim());
+}
+
+export function isValidEmail(email: string | undefined | null): boolean {
+  if (!email) return false;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+export function daysUntilDate(isoDate: string | null | undefined): number | null {
+  if (!isoDate) return null;
+  const target = new Date(isoDate);
+  if (Number.isNaN(target.getTime())) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  target.setHours(0, 0, 0, 0);
+  return Math.round((target.getTime() - today.getTime()) / 86_400_000);
 }
 
 export function validateRoomPayload(payload: UpsertRoomPayload): string | null {
