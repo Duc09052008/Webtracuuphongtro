@@ -8,6 +8,7 @@ import {
   History,
   Home,
   KeyRound,
+  Pencil,
   QrCode,
   Receipt,
   Settings,
@@ -76,6 +77,33 @@ export function SavedRoomsPage({
   const [profileName, setProfileName] = useState(currentUser?.fullName ?? '');
   const [profileZalo, setProfileZalo] = useState(currentUser?.zaloPhone || currentUser?.phone || '');
   const [savingProfile, setSavingProfile] = useState(false);
+
+  const notesStorageKey = `nexus_saved_notes_${currentUser?.userId ?? 'guest'}`;
+  const [roomNotes, setRoomNotes] = useState<Record<number, string>>(() => {
+    try {
+      const raw = localStorage.getItem(notesStorageKey);
+      return raw ? (JSON.parse(raw) as Record<number, string>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [editingNoteRoomId, setEditingNoteRoomId] = useState<number | null>(null);
+  const [noteDraft, setNoteDraft] = useState('');
+
+  const handleSaveRoomNote = (roomId: number) => {
+    const trimmed = noteDraft.trim();
+    const next = { ...roomNotes };
+    if (trimmed) next[roomId] = trimmed;
+    else delete next[roomId];
+    setRoomNotes(next);
+    try {
+      localStorage.setItem(notesStorageKey, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    setEditingNoteRoomId(null);
+    showToast(trimmed ? 'Đã lưu ghi chú cá nhân cho phòng' : 'Đã xóa ghi chú phòng');
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -403,15 +431,71 @@ export function SavedRoomsPage({
           <>
             <h2 className="sr-only">Danh sách phòng đã lưu</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {savedRooms.map((room) => (
-                <RoomCard
-                  key={room.roomId}
-                  room={room}
-                  onOpenDetail={onOpenDetail}
-                  onQuickZalo={onQuickZalo}
-                  onToggleSave={handleUnsave}
-                />
-              ))}
+              {savedRooms.map((room) => {
+                const savedNote = roomNotes[room.roomId] ?? '';
+                const isEditingNote = editingNoteRoomId === room.roomId;
+                return (
+                  <div key={room.roomId} className="flex flex-col gap-2">
+                    <RoomCard
+                      room={room}
+                      onOpenDetail={onOpenDetail}
+                      onQuickZalo={onQuickZalo}
+                      onToggleSave={handleUnsave}
+                    />
+                    <div className="rounded-xl bg-white border border-slate-200 px-3.5 py-2.5 text-xs">
+                      {isEditingNote ? (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            handleSaveRoomNote(room.roomId);
+                          }}
+                          className="flex items-center gap-1.5"
+                        >
+                          <input
+                            type="text"
+                            value={noteDraft}
+                            onChange={(e) => setNoteDraft(e.target.value)}
+                            placeholder="VD: Gần cổng sau, hẹn xem T7..."
+                            maxLength={140}
+                            autoFocus
+                            className="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-slate-300 focus:border-[#0D6E66] outline-none text-xs text-[#0F172A]"
+                          />
+                          <button
+                            type="submit"
+                            className="h-8 px-2.5 rounded-lg bg-[#0D6E66] text-white font-bold cursor-pointer shrink-0"
+                          >
+                            Lưu
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingNoteRoomId(null)}
+                            className="h-8 px-2 rounded-lg border border-slate-200 text-slate-600 cursor-pointer shrink-0"
+                          >
+                            Hủy
+                          </button>
+                        </form>
+                      ) : (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={savedNote ? 'text-[#0F172A] font-medium line-clamp-1' : 'text-slate-400 italic'}>
+                            {savedNote || 'Thêm ghi chú cá nhân để so sánh...'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingNoteRoomId(room.roomId);
+                              setNoteDraft(savedNote);
+                            }}
+                            className="inline-flex items-center gap-1 text-[#0D6E66] font-bold hover:underline shrink-0 cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>{savedNote ? 'Sửa' : 'Ghi chú'}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </>
         )}

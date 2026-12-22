@@ -48,12 +48,12 @@ export function RoomCard({
 
       <div className="absolute inset-x-0 top-0 p-3 flex items-center justify-between gap-2 bg-gradient-to-b from-black/55 via-black/15 to-transparent pointer-events-none">
         {isAvailable ? (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#15803D]/92 backdrop-blur-md text-white shadow-sm">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#15803D] text-white shadow-sm">
             <span className="w-1.5 h-1.5 rounded-full bg-[#86EFAC]" />
             Còn trống
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#B91C1C]/92 backdrop-blur-md text-white shadow-sm">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#B91C1C] text-white shadow-sm">
             Đã nhận cọc
           </span>
         )}
@@ -61,7 +61,7 @@ export function RoomCard({
 
       <div className="absolute inset-x-0 bottom-0 p-2.5 flex items-center justify-between pointer-events-none">
         {room.ownerVerified ? (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/94 backdrop-blur-md text-[#0D6E66] text-[11px] font-bold shadow-xs border border-white/60">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white text-[#0D6E66] text-[11px] font-bold shadow-sm border border-slate-200/80">
             <BadgeCheck className="w-3.5 h-3.5 text-[#0D6E66]" />
             Chính chủ duyệt
           </span>
@@ -80,7 +80,7 @@ export function RoomCard({
             className={`nexus-btn pointer-events-auto w-8 h-8 rounded-full flex items-center justify-center shadow-sm cursor-pointer ${
               room.isSaved
                 ? 'bg-[#DC2626] text-white'
-                : 'bg-white/92 backdrop-blur-md hover:bg-white text-[#475569] hover:text-[#DC2626]'
+                : 'bg-white hover:bg-slate-50 text-[#475569] hover:text-[#DC2626]'
             }`}
           >
             <Heart className={`w-4 h-4 ${room.isSaved ? 'fill-current' : ''}`} />

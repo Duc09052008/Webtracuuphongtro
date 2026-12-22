@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Flame,
   Layers,
   MapPin,
@@ -45,6 +46,8 @@ interface LandingPageProps {
   onToggleSave?: (room: Room) => void;
   compareIds?: number[];
   onToggleCompare?: (room: Room) => void;
+  recentlyViewedRooms?: Room[];
+  onClearRecentlyViewed?: () => void;
 }
 
 const HERO_SLIDES = [
@@ -89,6 +92,8 @@ export function LandingPage({
   onToggleSave,
   compareIds = [],
   onToggleCompare,
+  recentlyViewedRooms = [],
+  onClearRecentlyViewed,
 }: LandingPageProps) {
   const [heroQuery, setHeroQuery] = useState('');
   const [heroSlide, setHeroSlide] = useState(0);
@@ -402,7 +407,7 @@ export function LandingPage({
       </section>
 
       {/* Clean Quick Category Pill Strip */}
-      <div className="bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+      <div className="bg-white border-b border-slate-200">
         <div className="max-w-[1220px] mx-auto px-4 lg:px-6 py-3.5 flex items-center gap-2.5 overflow-x-auto no-scrollbar">
           {QUICK_CATEGORIES.map((cat) => {
             const Icon = cat.icon;
@@ -511,7 +516,7 @@ export function LandingPage({
                   Chọn nơi học / làm việc &amp; ngân sách để lọc đúng phòng nhất
                 </h2>
               </div>
-              <span className="text-xs font-semibold text-[#0D6E66] bg-[#ECFDF8] px-3.5 py-1.5 rounded-full border border-[#99F6E4] self-start lg:self-auto">
+              <span className="text-xs font-semibold text-slate-600 bg-slate-100 px-3.5 py-1.5 rounded-full border border-slate-200 self-start lg:self-auto">
                 Tối ưu cho Sinh viên &amp; Công nhân làm ca
               </span>
             </div>
@@ -733,6 +738,65 @@ export function LandingPage({
             </div>
           )}
         </section>
+
+        {/* Recently Viewed Rooms Strip */}
+        {recentlyViewedRooms.length > 0 && (
+          <section className="mt-12 nexus-surface rounded-2xl p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-slate-100 text-[#0D6E66] flex items-center justify-center shrink-0">
+                  <Clock className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A]">
+                    Phòng bạn vừa xem gần đây
+                  </h2>
+                  <p className="text-xs text-[#64748B]">
+                    Quay lại xem chi tiết hoặc so sánh ngay chỉ với 1 chạm
+                  </p>
+                </div>
+              </div>
+              {onClearRecentlyViewed && (
+                <button
+                  type="button"
+                  onClick={onClearRecentlyViewed}
+                  className="text-xs font-semibold text-slate-500 hover:text-red-600 cursor-pointer"
+                >
+                  Xóa lịch sử
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {recentlyViewedRooms.map((r) => (
+                <button
+                  key={r.roomId}
+                  type="button"
+                  onClick={() => onOpenDetail(r)}
+                  className="nexus-card-lift flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 hover:border-[#0D6E66]/60 bg-white text-left cursor-pointer"
+                >
+                  <img
+                    src={r.primaryImageUrl}
+                    alt={r.title}
+                    className="w-16 h-14 rounded-lg object-cover bg-slate-100 shrink-0"
+                    loading="lazy"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[11px] font-bold text-slate-600">{r.roomCode}</span>
+                      <span className="text-xs font-extrabold text-[#0D6E66] nexus-num">
+                        {formatPriceVnd(r.monthlyPrice)}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs font-bold text-[#0F172A] line-clamp-1">{r.title}</p>
+                    <p className="text-[11px] text-[#64748B] truncate">
+                      {r.wardName} · {r.areaSqm}m²
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Clean Elevated Trust Strip */}
         <section className="mt-14 nexus-surface rounded-2xl p-6 sm:p-8 grid grid-cols-1 md:grid-cols-3 gap-7">

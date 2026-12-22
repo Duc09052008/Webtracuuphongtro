@@ -59,6 +59,20 @@ const DEFAULT_FILTERS: DirectoryFilters = {
 };
 
 const FILTERS_STORAGE_KEY = 'nexus_directory_filters_v1';
+const RECENTLY_VIEWED_KEY = 'nexus_recently_viewed_v1';
+
+function loadRecentlyViewed(): Room[] {
+  try {
+    const raw = localStorage.getItem(RECENTLY_VIEWED_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.slice(0, 6);
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
 
 function loadSavedFilters(): DirectoryFilters {
   try {
@@ -128,6 +142,29 @@ export function App() {
 
   const [bootstrap, setBootstrap] = useState<BootstrapData | null>(null);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
+  const [recentlyViewedRooms, setRecentlyViewedRooms] = useState<Room[]>(loadRecentlyViewed);
+
+  const pushRecentlyViewed = useCallback((room: Room) => {
+    if (!room?.roomId || !room?.title) return;
+    setRecentlyViewedRooms((prev) => {
+      const next = [room, ...prev.filter((r) => r.roomId !== room.roomId)].slice(0, 6);
+      try {
+        localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  const clearRecentlyViewed = useCallback(() => {
+    setRecentlyViewedRooms([]);
+    try {
+      localStorage.removeItem(RECENTLY_VIEWED_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const [filters, setFiltersState] = useState<DirectoryFilters>(loadSavedFilters);
   const setFilters = useCallback((next: DirectoryFilters | ((prev: DirectoryFilters) => DirectoryFilters)) => {
@@ -319,7 +356,10 @@ export function App() {
     setDetailError(null);
     fetchRoomDetail(route.code)
       .then((res) => {
-        if (!cancelled) setDetailData(res);
+        if (!cancelled) {
+          setDetailData(res);
+          if (res.room) pushRecentlyViewed(res.room);
+        }
       })
       .catch((err) => {
         if (!cancelled) {
@@ -367,6 +407,7 @@ export function App() {
   };
 
   const handleOpenDetail = (room: Room) => {
+    if (room.title) pushRecentlyViewed(room);
     const cleanCode = normalizeCodeParam(room.roomCode);
     navigate({ name: 'detail', code: cleanCode }, `/phong/${cleanCode}`);
   };
@@ -737,6 +778,8 @@ export function App() {
             onToggleSave={canSaveRooms ? handleToggleSave : undefined}
             compareIds={compareRooms.map((r) => r.roomId)}
             onToggleCompare={handleToggleCompare}
+            recentlyViewedRooms={recentlyViewedRooms}
+            onClearRecentlyViewed={clearRecentlyViewed}
           />
         )}
 

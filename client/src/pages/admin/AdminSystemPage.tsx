@@ -894,6 +894,55 @@ export function AdminSystemPage({
           </div>
         </section>
 
+        {/* Admin Quick Action Center */}
+        {(data.stats.pendingRooms > 0 || data.stats.openReports > 0) && (
+          <section className="rounded-2xl bg-amber-50 border border-amber-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm text-amber-950">
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-600 text-white text-[11px] font-extrabold uppercase tracking-wide">
+                Cần xử lý ngay
+              </span>
+              {data.stats.pendingRooms > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('rooms');
+                    setApprovalFilter('PENDING');
+                  }}
+                  className="font-bold underline decoration-amber-400 hover:text-[#0D6E66] cursor-pointer"
+                >
+                  {data.stats.pendingRooms} tin phòng chờ duyệt
+                </button>
+              )}
+              {data.stats.pendingRooms > 0 && data.stats.openReports > 0 && (
+                <span className="text-amber-400">•</span>
+              )}
+              {data.stats.openReports > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setTab('reports')}
+                  className="font-bold text-red-700 underline decoration-red-300 hover:text-red-800 cursor-pointer"
+                >
+                  {data.stats.openReports} phản ánh sai tin đang mở
+                </button>
+              )}
+            </div>
+            {data.stats.pendingRooms > 0 && (
+              <button
+                type="button"
+                disabled={bulkApproving}
+                onClick={() => {
+                  if (window.confirm(`Duyệt hiển thị đồng loạt ${data.stats.pendingRooms} phòng đang chờ?`)) {
+                    void handleBulkApprovePending();
+                  }
+                }}
+                className="nexus-btn h-8 px-3.5 rounded-lg bg-[#0D6E66] hover:bg-[#09564F] disabled:opacity-50 text-white text-xs font-bold cursor-pointer shrink-0"
+              >
+                {bulkApproving ? 'Đang duyệt...' : `Duyệt nhanh ${data.stats.pendingRooms} phòng chờ`}
+              </button>
+            )}
+          </section>
+        )}
+
         {/* System KPI Grid */}
         <section className="grid grid-cols-2 lg:grid-cols-6 gap-4">
           {[

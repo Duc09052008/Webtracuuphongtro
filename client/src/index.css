@@ -62,18 +62,18 @@
 }
 
 @layer components {
-  /* Layered architectural hero scrim with warm emerald-obsidian depth */
+  /* Layered architectural hero scrim with clean neutral charcoal depth (no green fog) */
   .hero-scrim {
     background:
-      radial-gradient(ellipse 80% 70% at 15% 20%, rgba(13, 148, 136, 0.28) 0%, transparent 65%),
-      linear-gradient(112deg, rgba(4, 30, 29, 0.90) 0%, rgba(5, 42, 40, 0.78) 52%, rgba(8, 30, 38, 0.62) 100%);
+      radial-gradient(ellipse 75% 75% at 15% 25%, rgba(15, 23, 42, 0.55) 0%, transparent 65%),
+      linear-gradient(108deg, rgba(15, 23, 42, 0.86) 0%, rgba(15, 23, 42, 0.72) 52%, rgba(15, 23, 42, 0.44) 100%);
   }
 
   /* Executive console dark header gradient */
   .nexus-console-header {
     background:
-      radial-gradient(ellipse 50% 120% at 88% 0%, rgba(20, 184, 166, 0.22) 0%, transparent 70%),
-      linear-gradient(100deg, #061D1C 0%, #0A2C2A 48%, #0F172A 100%);
+      radial-gradient(ellipse 45% 110% at 92% 0%, rgba(13, 148, 136, 0.18) 0%, transparent 68%),
+      linear-gradient(100deg, #0B1220 0%, #111C2D 52%, #0F2329 100%);
   }
 
   /* Subtle refined card elevation & hover lift */

@@ -5,6 +5,7 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
+  Copy,
   CopyPlus,
   Droplets,
   ExternalLink,
@@ -802,6 +803,20 @@ export function LandlordDashboardPage({
 
   const zaloPhoneDigits = (currentUser.zaloPhone || currentUser.phone || '').replace(/\D/g, '');
 
+  const handleCopyRoomPost = (room: Room) => {
+    const shareUrl = `${window.location.origin}${window.location.pathname}#/phong/${room.roomCode.replace(/^#/, '')}`;
+    const post = [
+      `🏠 CHO THUÊ PHÒNG TRỌ ${room.roomCode} — ${room.title}`,
+      `💰 Giá thuê: ${formatPriceVnd(room.monthlyPrice)} • Diện tích: ${room.areaSqm}m²`,
+      `📍 Khu vực: ${room.wardName} (Cách ${room.landmarkShortName} ${room.distanceMeters >= 1000 ? `${(room.distanceMeters / 1000).toFixed(1)}km` : `${room.distanceMeters}m`})`,
+      `⚡ Điện: ${formatMoney(room.electricityPrice)}/kWh • 💧 Nước: ${formatMoney(room.waterPrice)}${room.waterBillingType === 'PER_PERSON' ? '/người' : '/m³'}`,
+      `📞 Liên hệ Zalo chính chủ: ${room.zaloPhone || currentUser.zaloPhone || currentUser.phone}`,
+      `🔗 Xem ảnh thật & dự toán chi phí: ${shareUrl}`,
+    ].join('\n');
+    navigator.clipboard?.writeText(post).catch(() => {});
+    showToast(`Đã copy bài đăng chuẩn Zalo/FB cho phòng ${room.roomCode}!`);
+  };
+
   const renderRoomsWorkspace = () => (
     <>
       {/* Filter Toolbar */}
@@ -1434,6 +1449,14 @@ export function LandlordDashboardPage({
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
+                            onClick={() => handleCopyRoomPost(room)}
+                            className="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#0D6E66] hover:text-[#0D6E66] text-[#475569] inline-flex items-center justify-center cursor-pointer"
+                            title="Copy tin đăng chuẩn Zalo / Facebook"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => onViewRoom(room)}
                             className="w-8 h-8 rounded-lg border border-[#E2E8F0] hover:border-[#0068FF] hover:text-[#0068FF] text-[#475569] inline-flex items-center justify-center cursor-pointer"
                             title="Xem trên trang người tìm"
@@ -1753,6 +1776,19 @@ export function LandlordDashboardPage({
                           <span>VietQR</span>
                         </button>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(buildZaloBillMessage(bill, room)).catch(() => {});
+                          showToast(`Đã copy nội dung phiếu thu ${bill.roomCode} (${bill.billingMonth})`);
+                        }}
+                        className="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:border-[#0D6E66] hover:text-[#0D6E66] text-slate-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                        title="Copy nội dung báo tiền phòng để dán Zalo / SMS"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy phiếu</span>
+                      </button>
 
                       {bill.tenantPhone && (
                         <a
@@ -2332,7 +2368,7 @@ export function LandlordDashboardPage({
         {/* Right Shell */}
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Top Utility Header */}
-          <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 px-4 lg:px-7">
+          <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 lg:px-7 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
             <div className="min-h-[66px] py-2 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="lg:hidden">
