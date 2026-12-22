@@ -41,6 +41,7 @@ await SchemaInitializer.EnsureLeaseBillingTablesAsync(connectionString);
 
 builder.Services.AddScoped<IDbConnection>(_ => new SqlConnection(connectionString));
 builder.Services.AddSingleton<SecurityService>();
+builder.Services.AddHttpClient();
 
 var app = builder.Build();
 
@@ -53,6 +54,7 @@ app.MapPublicEndpoints();
 app.MapCustomerEndpoints();
 app.MapLandlordEndpoints();
 app.MapAdminEndpoints();
+app.MapAiEndpoints();
 
 app.Map("/api/{**rest}", () => Results.NotFound(new { message = "API endpoint không tồn tại." }));
 app.MapFallbackToFile("index.html");

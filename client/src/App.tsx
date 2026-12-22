@@ -13,6 +13,7 @@ import {
   unsaveRoom,
 } from './api';
 import { Scale } from 'lucide-react';
+import { AiChatWidget } from './components/AiChatWidget';
 import { NexusLogo } from './components/Icons';
 import { Navbar } from './components/Navbar';
 import { RoomCompareModal } from './components/RoomCompareModal';
@@ -556,19 +557,27 @@ export function App() {
       );
     }
     return (
-      <LandlordDashboardPage
-        key={currentUser.userId}
-        currentUser={currentUser}
-        wards={bootstrap.wards}
-        landmarks={bootstrap.landmarks}
-        amenities={bootstrap.amenities}
-        onDataChanged={loadBootstrap}
-        onUserUpdated={setCurrentUser}
-        onNavigateHome={() => navigate({ name: 'landing' }, '/')}
-        onNavigateDirectory={() => navigate({ name: 'directory' }, '/phong-tro')}
-        onViewRoom={handleOpenDetail}
-        onLogout={handleLogout}
-      />
+      <>
+        <LandlordDashboardPage
+          key={currentUser.userId}
+          currentUser={currentUser}
+          wards={bootstrap.wards}
+          landmarks={bootstrap.landmarks}
+          amenities={bootstrap.amenities}
+          onDataChanged={loadBootstrap}
+          onUserUpdated={setCurrentUser}
+          onNavigateHome={() => navigate({ name: 'landing' }, '/')}
+          onNavigateDirectory={() => navigate({ name: 'directory' }, '/phong-tro')}
+          onViewRoom={handleOpenDetail}
+          onLogout={handleLogout}
+        />
+        <AiChatWidget
+          currentUser={currentUser}
+          rooms={bootstrap.recentAvailableRooms}
+          currentPage="landlord"
+          onOpenDetail={handleOpenDetail}
+        />
+      </>
     );
   }
 
@@ -629,16 +638,24 @@ export function App() {
       );
     }
     return (
-      <AdminSystemPage
-        key={currentUser.userId}
-        currentUser={currentUser}
-        wards={bootstrap.wards}
-        landmarks={bootstrap.landmarks}
-        amenities={bootstrap.amenities}
-        onDataChanged={loadBootstrap}
-        onNavigateHome={() => navigate({ name: 'landing' }, '/')}
-        onViewRoom={handleOpenDetail}
-      />
+      <>
+        <AdminSystemPage
+          key={currentUser.userId}
+          currentUser={currentUser}
+          wards={bootstrap.wards}
+          landmarks={bootstrap.landmarks}
+          amenities={bootstrap.amenities}
+          onDataChanged={loadBootstrap}
+          onNavigateHome={() => navigate({ name: 'landing' }, '/')}
+          onViewRoom={handleOpenDetail}
+        />
+        <AiChatWidget
+          currentUser={currentUser}
+          rooms={bootstrap.recentAvailableRooms}
+          currentPage="admin"
+          onOpenDetail={handleOpenDetail}
+        />
+      </>
     );
   }
 
@@ -935,6 +952,15 @@ export function App() {
         currentUser={currentUser}
         onClose={() => setQuickZaloRoom(null)}
         onOpenDetail={handleOpenDetail}
+      />
+
+      <AiChatWidget
+        currentUser={currentUser}
+        rooms={directoryRooms.length > 0 ? directoryRooms : bootstrap.recentAvailableRooms}
+        currentPage={route.name}
+        hasBottomOverlay={compareRooms.length > 0}
+        onOpenDetail={handleOpenDetail}
+        onQuickZalo={(room) => setQuickZaloRoom({ room })}
       />
       {isVercelRuntime() && (() => {
         const { pagePath, roomCode } = resolveRouteMeta(route);

@@ -1,4 +1,10 @@
 import { staticApi } from './fallbackStore';
+import {
+  buildCompactRoomsSummary,
+  buildLocalAiFallbackReply,
+  type AiChatReply,
+  type AiChatTurn,
+} from './utils/aiFallback';
 import type {
   AdminOverviewResponse,
   ApprovalStatus,
@@ -927,4 +933,68 @@ export function fetchAdminAnalytics(
     undefined,
     () => staticApi.adminAnalytics(range, getStoredToken())
   );
+}
+
+export async function sendAiChatMessage(payload: {
+  message: string;
+  history: AiChatTurn[];
+  rooms: Room[];
+  userRole: UserRole | 'GUEST';
+  currentPage?: string;
+}): Promise<AiChatReply> {
+  const token = getStoredToken();
+  const useDotNet = !useStaticFallback && !staticApi.isStaticToken(token);
+  const endpoint = useDotNet
+    ? customApiBase
+      ? `${customApiBase}/api/ai/chat`
+      : '/api/ai/chat'
+    : '/api/ai-chat';
+
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (useDotNet && token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const body = useDotNet
+    ? {
+        message: payload.message,
+        history: payload.history.slice(-8),
+        currentPage: payload.currentPage,
+      }
+    : {
+        message: payload.message,
+        history: payload.history.slice(-8),
+        userRole: payload.userRole,
+        currentPage: payload.currentPage,
+        roomsSummary: buildCompactRoomsSummary(payload.rooms),
+      };
+
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      const data = (await res.json()) as {
+        fallback?: boolean;
+        reply?: string;
+        recommendedRoomCodes?: string[];
+        model?: string;
+      };
+      if (!data.fallback && data.reply?.trim()) {
+        return {
+          reply: data.reply.trim(),
+          recommendedRoomCodes: data.recommendedRoomCodes ?? [],
+          source: 'gemini',
+          model: data.model,
+        };
+      }
+    }
+  } catch {
+    // Network or static host without serverless function -> graceful local fallback below
+  }
+
+  return buildLocalAiFallbackReply(payload.message, payload.rooms, payload.userRole);
 }
