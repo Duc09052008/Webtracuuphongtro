@@ -39,21 +39,21 @@ export function RoomCard({
         <img
           src={room.primaryImageUrl}
           alt={room.title}
-          className={`w-full h-full object-cover ${
+          className={`w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 ${
             isAvailable ? '' : 'grayscale-[25%] opacity-90'
           }`}
           loading="lazy"
         />
       </button>
 
-      <div className="absolute inset-x-0 top-0 p-3 flex items-center justify-between gap-2 bg-gradient-to-b from-black/50 via-black/15 to-transparent pointer-events-none">
+      <div className="absolute inset-x-0 top-0 p-3 flex items-center justify-between gap-2 bg-gradient-to-b from-black/55 via-black/15 to-transparent pointer-events-none">
         {isAvailable ? (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#15803D] text-white shadow-sm">
-            <span className="w-1.5 h-1.5 rounded-full bg-white" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#15803D]/92 backdrop-blur-md text-white shadow-sm">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#86EFAC]" />
             Còn trống
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#B91C1C] text-white shadow-sm">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#B91C1C]/92 backdrop-blur-md text-white shadow-sm">
             Đã nhận cọc
           </span>
         )}
@@ -61,8 +61,8 @@ export function RoomCard({
 
       <div className="absolute inset-x-0 bottom-0 p-2.5 flex items-center justify-between pointer-events-none">
         {room.ownerVerified ? (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white text-[#0F766E] text-xs font-bold shadow-xs border border-[#E2E8F0]">
-            <BadgeCheck className="w-3.5 h-3.5 text-[#0F766E]" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/94 backdrop-blur-md text-[#0D6E66] text-[11px] font-bold shadow-xs border border-white/60">
+            <BadgeCheck className="w-3.5 h-3.5 text-[#0D6E66]" />
             Chính chủ duyệt
           </span>
         ) : (
@@ -77,10 +77,10 @@ export function RoomCard({
               onToggleSave(room);
             }}
             aria-label={room.isSaved ? 'Bỏ lưu phòng' : 'Lưu phòng yêu thích'}
-            className={`pointer-events-auto w-8 h-8 rounded-full flex items-center justify-center shadow-sm transition-colors cursor-pointer ${
+            className={`nexus-btn pointer-events-auto w-8 h-8 rounded-full flex items-center justify-center shadow-sm cursor-pointer ${
               room.isSaved
                 ? 'bg-[#DC2626] text-white'
-                : 'bg-white/90 hover:bg-white text-[#475569] hover:text-[#DC2626]'
+                : 'bg-white/92 backdrop-blur-md hover:bg-white text-[#475569] hover:text-[#DC2626]'
             }`}
           >
             <Heart className={`w-4 h-4 ${room.isSaved ? 'fill-current' : ''}`} />
@@ -92,18 +92,18 @@ export function RoomCard({
 
   return (
     <article
-      className={`group bg-white rounded-2xl border border-[#CBD5E1] hover:border-[#0F766E] hover:shadow-md transition-all duration-200 overflow-hidden ${
+      className={`group nexus-surface nexus-card-lift rounded-2xl hover:border-[#0D6E66]/55 overflow-hidden ${
         isList ? 'flex flex-col sm:flex-row' : 'flex flex-col'
       }`}
     >
       {photoNode}
 
       {/* Content */}
-      <div className={`p-4 flex-1 flex flex-col justify-between min-w-0 ${isList ? 'sm:p-5' : ''}`}>
+      <div className={`p-4.5 sm:p-5 flex-1 flex flex-col justify-between min-w-0 ${isList ? 'sm:p-5' : ''}`}>
         <div>
           <button type="button" onClick={() => onOpenDetail(room)} className="text-left cursor-pointer w-full">
             <h3
-              className={`text-[15px] font-bold text-[#0F172A] leading-snug line-clamp-2 group-hover:text-[#0F766E] transition-colors ${
+              className={`text-[15px] font-bold text-[#0F172A] leading-snug line-clamp-2 group-hover:text-[#0D6E66] transition-colors ${
                 isList ? 'sm:text-base' : 'min-h-[42px]'
               }`}
             >
@@ -111,28 +111,28 @@ export function RoomCard({
             </h3>
           </button>
 
-          {/* Price + Area (Clean, no cluttered second stacked price) */}
-          <div className="mt-2.5 flex items-baseline justify-between gap-2">
+          {/* Price + Area */}
+          <div className="mt-3 flex items-baseline justify-between gap-2">
             <div className="flex items-baseline gap-1">
               <span
-                className={`text-lg font-extrabold tracking-tight ${
-                  isAvailable ? 'text-[#0F766E]' : 'text-[#64748B]'
+                className={`text-[19px] font-extrabold tracking-tight nexus-num ${
+                  isAvailable ? 'text-[#0D6E66]' : 'text-[#64748B]'
                 }`}
               >
                 {formatMoney(room.monthlyPrice)}
               </span>
-              <span className="text-xs text-[#475569] font-medium">/tháng</span>
+              <span className="text-xs text-[#64748B] font-medium">/tháng</span>
             </div>
-            <span className="inline-flex items-center text-xs font-bold text-[#475569] bg-[#F1F5F9] px-2.5 py-0.5 rounded-md shrink-0">
+            <span className="inline-flex items-center text-xs font-bold text-[#334155] bg-slate-100 px-2.5 py-0.5 rounded-lg shrink-0 nexus-num">
               {room.areaSqm}m²
             </span>
           </div>
 
           {/* Distance & Ward */}
-          <div className="mt-2 flex items-start gap-1.5 text-xs text-[#475569]">
-            <MapPin className="w-3.5 h-3.5 text-[#0F766E] shrink-0 mt-0.5" />
-            <span className="font-medium leading-snug">
-              Cách {room.landmarkShortName} {formatDistance(room.distanceMeters)} • {room.wardName}
+          <div className="mt-2.5 flex items-start gap-1.5 text-xs text-[#475569]">
+            <MapPin className="w-3.5 h-3.5 text-[#0D6E66] shrink-0 mt-0.5" />
+            <span className="font-medium leading-relaxed">
+              Cách {room.landmarkShortName} {formatDistance(room.distanceMeters)} · {room.wardName}
             </span>
           </div>
 
@@ -141,7 +141,7 @@ export function RoomCard({
             {room.amenities.slice(0, isList ? 5 : 3).map((am) => (
               <span
                 key={am.amenityId}
-                className="text-xs font-medium text-[#334155] bg-[#F8FAFC] border border-[#CBD5E1] px-2.5 py-0.5 rounded-md"
+                className="text-[11px] font-semibold text-[#334155] bg-[#F8FAFC] border border-slate-200/90 px-2.5 py-0.5 rounded-lg"
               >
                 {am.label}
               </span>
@@ -149,11 +149,11 @@ export function RoomCard({
           </div>
 
           {(room.openReportCount ?? 0) > 0 ? (
-            <div className="mt-2.5 text-xs font-bold text-[#B91C1C] flex items-center gap-1">
+            <div className="mt-3 text-xs font-bold text-[#B91C1C] flex items-center gap-1">
               <span>⚠ Đang kiểm chứng phản ánh</span>
             </div>
           ) : (
-            <div className="mt-2.5 text-xs font-semibold text-[#0F766E] truncate">
+            <div className="mt-3 text-xs font-semibold text-[#0D6E66] truncate">
               {(room.verifiedMatchCount ?? 0) > 0
                 ? '✓ Đã xác thực thực tế'
                 : room.showDetailedFees === false
@@ -165,7 +165,7 @@ export function RoomCard({
 
         {/* Bottom CTA + Compact Compare Button */}
         <div
-          className={`mt-3.5 pt-3 border-t border-[#F1F5F9] flex items-center gap-2 ${
+          className={`mt-4 pt-3.5 border-t border-slate-100 flex items-center gap-2 ${
             isList ? 'sm:max-w-[360px]' : ''
           }`}
         >
@@ -173,7 +173,7 @@ export function RoomCard({
             <button
               type="button"
               onClick={() => onQuickZalo(room)}
-              className="flex-1 h-9 rounded-xl bg-[#0068FF] hover:bg-[#0055D4] text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+              className="nexus-btn flex-1 h-10 rounded-xl bg-gradient-to-r from-[#0068FF] to-[#0055D4] hover:from-[#0055D4] hover:to-[#0046B8] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-sm hover:shadow-md cursor-pointer"
             >
               <ZaloBadgeIcon className="w-4 h-4" />
               <span>Liên hệ Zalo</span>
@@ -182,7 +182,7 @@ export function RoomCard({
             <button
               type="button"
               onClick={() => onOpenDetail(room)}
-              className="flex-1 h-9 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="nexus-btn flex-1 h-10 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-[#334155] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Lock className="w-3.5 h-3.5" />
               <span>Đã cọc · Xem phòng khác</span>
@@ -194,10 +194,10 @@ export function RoomCard({
               type="button"
               onClick={() => onToggleCompare(room)}
               title={compareSelected ? 'Bỏ khỏi so sánh' : 'So sánh phòng này'}
-              className={`h-9 px-2.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer ${
+              className={`nexus-btn h-10 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer ${
                 compareSelected
-                  ? 'bg-[#0F766E] border-[#0F766E] text-white'
-                  : 'bg-white border-[#E2E8F0] hover:border-[#0F766E] text-[#475569] hover:text-[#0F766E]'
+                  ? 'bg-[#0D6E66] border-[#0D6E66] text-white shadow-xs'
+                  : 'bg-white border-slate-200 hover:border-[#0D6E66] text-[#475569] hover:text-[#0D6E66]'
               }`}
             >
               <Scale className="w-3.5 h-3.5" />

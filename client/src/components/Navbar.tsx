@@ -72,8 +72,8 @@ export function Navbar({
       : 'Khách thuê';
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E2E8F0]">
-      <div className="max-w-[1200px] mx-auto px-4 lg:px-6 h-[62px] md:h-[70px] flex items-center justify-between gap-3">
+    <header className="sticky top-0 z-40 bg-white/88 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_1px_12px_-6px_rgba(15,23,42,0.08)]">
+      <div className="max-w-[1220px] mx-auto px-4 lg:px-6 h-[66px] md:h-[74px] flex items-center justify-between gap-3.5">
         <button
           type="button"
           onClick={onNavigateHome}
@@ -182,7 +182,7 @@ export function Navbar({
             )}
             <button
               type="submit"
-              className="absolute right-1.5 h-7 px-2.5 rounded-md bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs font-semibold transition-colors cursor-pointer"
+              className="nexus-btn absolute right-1.5 h-7 px-3 rounded-lg bg-[#0D6E66] hover:bg-[#09564F] text-white text-xs font-bold cursor-pointer"
             >
               Tìm
             </button>
@@ -212,7 +212,7 @@ export function Navbar({
               <button
                 type="button"
                 onClick={onNavigateLogin}
-                className="inline-flex items-center gap-1.5 h-9 sm:h-10 px-3 sm:px-3.5 rounded-lg border border-[#0F766E] text-[#0F766E] hover:bg-[#F0FDFA] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                className="nexus-btn inline-flex items-center gap-1.5 h-9 sm:h-10 px-3.5 rounded-xl border border-[#0D6E66]/40 text-[#0D6E66] hover:bg-[#ECFDF8] hover:border-[#0D6E66] text-xs sm:text-sm font-bold cursor-pointer"
               >
                 <LogIn className="w-4 h-4" />
                 <span>Đăng nhập</span>
@@ -220,7 +220,7 @@ export function Navbar({
               <button
                 type="button"
                 onClick={onNavigateRegister}
-                className="hidden sm:inline-flex items-center gap-1.5 h-10 px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-semibold transition-colors cursor-pointer"
+                className="nexus-btn hidden sm:inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-gradient-to-r from-[#0D6E66] to-[#0F766E] hover:from-[#09564F] hover:to-[#0D6E66] text-white text-sm font-bold shadow-sm cursor-pointer"
               >
                 <UserPlus className="w-4 h-4" />
                 <span>Đăng ký</span>
@@ -232,7 +232,7 @@ export function Navbar({
                 <button
                   type="button"
                   onClick={onNavigateSaved}
-                  className="inline-flex items-center gap-1.5 h-9 sm:h-10 px-2.5 sm:px-3 rounded-lg border border-[#E2E8F0] hover:border-[#0F766E] hover:bg-[#F0FDFA] text-xs sm:text-sm font-semibold text-[#0F766E] transition-colors cursor-pointer"
+                  className="nexus-btn inline-flex items-center gap-1.5 h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl border border-slate-200 hover:border-[#0D6E66] hover:bg-[#ECFDF8] text-xs sm:text-sm font-bold text-[#0D6E66] cursor-pointer"
                 >
                   <Bookmark className="w-4 h-4" />
                   <span>Tin đã lưu</span>
@@ -243,7 +243,7 @@ export function Navbar({
                 <button
                   type="button"
                   onClick={onNavigateLandlord}
-                  className="inline-flex items-center gap-1.5 h-9 sm:h-10 px-3 sm:px-3.5 rounded-lg bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                  className="nexus-btn inline-flex items-center gap-1.5 h-9 sm:h-10 px-3.5 rounded-xl bg-gradient-to-r from-[#0D6E66] to-[#0F766E] hover:from-[#09564F] hover:to-[#0D6E66] text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer"
                 >
                   <Building2 className="w-4 h-4" />
                   <span>Quản lý phòng</span>
@@ -254,9 +254,9 @@ export function Navbar({
                 <button
                   type="button"
                   onClick={onNavigateAdmin}
-                  className="inline-flex items-center gap-1.5 h-9 sm:h-10 px-3 sm:px-3.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                  className="nexus-btn inline-flex items-center gap-1.5 h-9 sm:h-10 px-3.5 rounded-xl bg-[#071F1E] hover:bg-[#0D2E2C] text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer"
                 >
-                  <ShieldAlert className="w-4 h-4 text-[#14B8A6]" />
+                  <ShieldAlert className="w-4 h-4 text-[#2DD4BF]" />
                   <span>Quản trị</span>
                 </button>
               )}
@@ -320,8 +320,9 @@ export function Navbar({
               type="text"
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
-              placeholder="Tìm trường, KCN, khu vực..."
-              className="w-full h-9 pl-8 pr-12 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#0F766E] outline-none text-xs text-[#0F172A]"
+              aria-label="Tìm phòng trọ"
+              placeholder="Tìm trường, KCN, giá..."
+              className="w-full h-9 pl-8 pr-14 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#0D6E66] outline-none text-xs text-[#0F172A]"
             />
             <button
               type="submit"

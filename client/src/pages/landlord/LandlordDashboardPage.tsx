@@ -805,7 +805,7 @@ export function LandlordDashboardPage({
   const renderRoomsWorkspace = () => (
     <>
       {/* Filter Toolbar */}
-      <section className="bg-white rounded-2xl border border-[#CBD5E1] p-5 space-y-3.5 shadow-2xs">
+      <section className="nexus-surface rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
             <div className="relative flex-1 min-w-[210px] max-w-md">
@@ -1246,7 +1246,7 @@ export function LandlordDashboardPage({
           )}
         </section>
       ) : (
-      <section className="hidden lg:block bg-white rounded-2xl border border-[#CBD5E1] p-5 shadow-2xs">
+      <section className="hidden lg:block nexus-surface rounded-2xl p-5 sm:p-6">
         {loading ? (
           <div className="p-10 text-center text-sm text-[#475569]">Đang tải danh sách phòng...</div>
         ) : filteredRooms.length === 0 ? (
@@ -1257,16 +1257,16 @@ export function LandlordDashboardPage({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-xs font-bold text-[#334155]">
-                  <th className="py-3.5 px-4">Mã phòng</th>
+                <tr className="bg-[#F8FAFC] border-b border-slate-200/80 text-[11px] uppercase tracking-[0.06em] font-bold text-[#475569]">
+                  <th className="py-3.5 px-4 rounded-tl-xl">Mã phòng</th>
                   <th className="py-3.5 px-4">Tên phòng &amp; Địa chỉ chi tiết</th>
                   <th className="py-3.5 px-4">Giá thuê cơ sở</th>
                   <th className="py-3.5 px-4">Trạng thái (1-chạm)</th>
                   <th className="py-3.5 px-4 text-center">Lượt hỏi Zalo</th>
-                  <th className="py-3.5 px-4 text-right">Thao tác</th>
+                  <th className="py-3.5 px-4 text-right rounded-tr-xl">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F1F5F9] text-sm">
+              <tbody className="divide-y divide-slate-100 text-sm">
                 {filteredRooms.map((room) => {
                   const isAvail = room.status === 'AVAILABLE';
                   const isBusy = togglingId === room.roomId;
@@ -1506,40 +1506,40 @@ export function LandlordDashboardPage({
     return (
       <div className="space-y-5">
         {/* KPI summary with real SQL Money totals */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white rounded-2xl border border-[#CBD5E1] p-5 flex items-center justify-between">
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="nexus-surface nexus-card-lift rounded-2xl border-l-4 border-l-[#0D6E66] p-5 sm:p-6 flex items-center justify-between">
             <div>
-              <p className="text-xs font-bold text-[#475569]">Phòng đang có khách ở</p>
-              <p className="mt-1 text-3xl font-extrabold text-[#0F172A]">{tenants.length}</p>
-              <p className="mt-1 text-xs text-[#475569]">/{summary.totalRooms} tổng phòng quản lý</p>
+              <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#475569]">Phòng đang có khách ở</p>
+              <p className="mt-2 text-3xl font-extrabold text-[#0F172A] nexus-num">{tenants.length}</p>
+              <p className="mt-1.5 text-xs text-[#64748B] nexus-num">/{summary.totalRooms} tổng phòng quản lý</p>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-[#F0FDFA] text-[#0F766E] flex items-center justify-center">
+            <div className="w-12 h-12 rounded-2xl bg-[#ECFDF8] border border-[#CCFBF1] text-[#0D6E66] flex items-center justify-center">
               <Users className="w-6 h-6" />
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-[#CBD5E1] p-5 flex items-center justify-between">
+          <div className="nexus-surface nexus-card-lift rounded-2xl border-l-4 border-l-[#D97706] p-5 sm:p-6 flex items-center justify-between">
             <div>
-              <p className="text-xs font-bold text-amber-800">Chờ thu ({totalUnpaidCount} phiếu)</p>
-              <p className="mt-1 text-2xl sm:text-3xl font-extrabold text-amber-700">
+              <p className="text-xs font-bold uppercase tracking-[0.06em] text-amber-800">Chờ thu ({totalUnpaidCount} phiếu)</p>
+              <p className="mt-2 text-2xl sm:text-3xl font-extrabold text-amber-700 nexus-num">
                 {formatMoney(totalPendingAmount)}
               </p>
-              <p className="mt-1 text-xs text-amber-800">Chưa đóng hoặc chờ xác nhận</p>
+              <p className="mt-1.5 text-xs text-amber-800/90">Chưa đóng hoặc chờ xác nhận</p>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center">
+            <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-700 flex items-center justify-center">
               <Receipt className="w-6 h-6" />
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-[#CBD5E1] p-5 flex items-center justify-between">
+          <div className="nexus-surface nexus-card-lift rounded-2xl border-l-4 border-l-[#15803D] p-5 sm:p-6 flex items-center justify-between">
             <div>
-              <p className="text-xs font-bold text-[#15803D]">Đã thu ({totalPaidCount} phiếu)</p>
-              <p className="mt-1 text-2xl sm:text-3xl font-extrabold text-[#15803D]">
+              <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#15803D]">Đã thu ({totalPaidCount} phiếu)</p>
+              <p className="mt-2 text-2xl sm:text-3xl font-extrabold text-[#15803D] nexus-num">
                 {formatMoney(totalCollectedAmount)}
               </p>
-              <p className="mt-1 text-xs text-[#15803D]">Tổng tiền phòng &amp; điện nước đã thu</p>
+              <p className="mt-1.5 text-xs text-[#15803D]/90">Tổng tiền phòng &amp; điện nước đã thu</p>
             </div>
-            <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#15803D] flex items-center justify-center">
+            <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] border border-[#BBF7D0] text-[#15803D] flex items-center justify-center">
               <CheckCircle2 className="w-6 h-6" />
             </div>
           </div>
@@ -2257,18 +2257,18 @@ export function LandlordDashboardPage({
         </div>
       )}
 
-      <div className={`min-h-screen lg:flex ${pinLocked || modalOpen ? 'blur-[2px] pointer-events-none opacity-70' : ''}`}>
-        {/* Persistent Desktop Sidebar matching Image 1 */}
-        <aside className="hidden lg:flex lg:flex-col lg:w-[264px] shrink-0 bg-white border-r border-[#E2E8F0] sticky top-0 h-screen">
-          <div className="h-16 px-4 border-b border-[#E2E8F0] flex items-center gap-2.5">
-            <NexusLogo size={32} />
+      <div className={`min-h-screen bg-[#F6F8F9] lg:flex ${pinLocked || modalOpen ? 'blur-[2px] pointer-events-none opacity-70' : ''}`}>
+        {/* Persistent Desktop Sidebar */}
+        <aside className="hidden lg:flex lg:flex-col lg:w-[272px] shrink-0 bg-white border-r border-slate-200/80 sticky top-0 h-screen shadow-[1px_0_16px_-10px_rgba(15,23,42,0.12)]">
+          <div className="h-[72px] px-5 nexus-console-header text-white flex items-center gap-3">
+            <NexusLogo size={34} />
             <div className="min-w-0">
-              <div className="text-sm font-extrabold text-[#0F172A] tracking-tight truncate">Chủ Trọ Nexus</div>
-              <div className="text-xs font-medium text-[#475569] truncate">{currentUser.email}</div>
+              <div className="text-sm font-extrabold text-white tracking-tight truncate">Chủ Trọ Nexus</div>
+              <div className="text-[11px] font-medium text-emerald-100/80 truncate">{currentUser.email}</div>
             </div>
           </div>
 
-          <nav className="p-3 space-y-1 flex-1" aria-label="Điều hướng Chủ trọ">
+          <nav className="p-3.5 space-y-1.5 flex-1" aria-label="Điều hướng Chủ trọ">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = navSection === item.key;
@@ -2277,10 +2277,10 @@ export function LandlordDashboardPage({
                   key={item.key}
                   type="button"
                   onClick={() => setNavSection(item.key)}
-                  className={`w-full h-10 px-3 rounded-lg text-sm flex items-center justify-between gap-2 transition-colors cursor-pointer border-l-[3px] ${
+                  className={`nexus-btn w-full h-11 px-3.5 rounded-xl text-sm flex items-center justify-between gap-2 cursor-pointer ${
                     active
-                      ? 'border-l-[#0F766E] bg-[#F0FDFA] text-[#0F766E] font-bold'
-                      : 'border-l-transparent text-[#334155] hover:bg-[#F8FAFC] hover:text-[#0F172A] font-medium'
+                      ? 'bg-[#ECFDF8] text-[#0D6E66] font-bold ring-1 ring-[#0D6E66]/20 shadow-2xs'
+                      : 'text-[#334155] hover:bg-slate-50 hover:text-[#0F172A] font-medium'
                   }`}
                 >
                   <span className="inline-flex items-center gap-2.5 whitespace-nowrap">
@@ -2289,8 +2289,8 @@ export function LandlordDashboardPage({
                   </span>
                   {item.badge !== undefined && item.badge > 0 && (
                     <span
-                      className={`px-2 py-0.5 rounded-full text-xs font-extrabold shrink-0 ${
-                        active ? 'bg-[#0F766E] text-white' : 'bg-[#F1F5F9] text-[#334155]'
+                      className={`px-2 py-0.5 rounded-full text-xs font-extrabold shrink-0 nexus-num ${
+                        active ? 'bg-[#0D6E66] text-white' : 'bg-slate-100 text-[#334155]'
                       }`}
                     >
                       {item.badge}
@@ -2332,8 +2332,8 @@ export function LandlordDashboardPage({
         {/* Right Shell */}
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Top Utility Header */}
-          <header className="bg-white border-b border-[#E2E8F0] px-4 lg:px-6">
-            <div className="min-h-[60px] py-2 flex flex-wrap items-center justify-between gap-3">
+          <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 px-4 lg:px-7">
+            <div className="min-h-[66px] py-2 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="lg:hidden">
                   <NexusLogo size={30} />
@@ -2415,44 +2415,45 @@ export function LandlordDashboardPage({
           </header>
 
           {/* Main Dashboard Body */}
-          <main className="p-4 lg:p-6 max-w-[1220px] w-full mx-auto space-y-5">
-            {/* Hero Management Header Banner (Image 1) */}
-            <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#F0FDFA] border border-[#CCFBF1] text-[#0F766E] flex items-center justify-center shrink-0 mt-0.5">
+          <main className="p-4 lg:p-7 pb-24 max-w-[1240px] w-full mx-auto space-y-6">
+            {/* Hero Management Header Banner */}
+            <section className="nexus-surface rounded-2xl p-6 sm:p-7 relative overflow-hidden flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+              <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-[#0D6E66] via-[#14B8A6] to-[#D97706]" />
+              <div className="flex items-start gap-3.5">
+                <div className="w-11 h-11 rounded-2xl bg-[#ECFDF8] border border-[#CCFBF1] text-[#0D6E66] flex items-center justify-center shrink-0 mt-0.5">
                   <SlidersHorizontal className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-xl sm:text-[26px] leading-tight font-extrabold text-[#0F172A] tracking-tight">
-                      Nexus Quản lý - Cập nhật trạng thái phòng
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h1 className="text-xl sm:text-[26px] leading-tight font-extrabold text-[#0F172A]">
+                      Cổng Chủ Trọ — Điều phối phòng 1 chạm
                     </h1>
-                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#F0FDFA] text-[#0F766E] border border-[#CCFBF1]">
-                      Vai trò: Chủ trọ • Chỉ quản lý phòng của bạn
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#ECFDF8] text-[#0D6E66] border border-[#99F6E4]">
+                      Chủ trọ xác thực
                     </span>
                   </div>
-                  <p className="mt-1 text-xs sm:text-sm text-[#64748B]">
-                    Hệ thống cập nhật tức thì trạng thái phòng thuộc tài khoản {currentUser.fullName} trên giao diện tìm kiếm
+                  <p className="mt-1.5 text-xs sm:text-sm text-[#475569] leading-relaxed">
+                    Cập nhật tức thì trạng thái Còn trống / Đã cọc, thu tiền điện nước VietQR &amp; quản lý khách thuê cho tài khoản <strong className="text-[#0F172A]">{currentUser.fullName}</strong>
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={onNavigateHome}
-                  className="h-10 px-3.5 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-bold text-[#334155] inline-flex items-center gap-1.5 cursor-pointer"
+                  className="nexus-btn h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-[#334155] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Quay lại trang chủ người tìm</span>
+                  <span>Trang khách</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleExportCsv}
-                  className="h-10 px-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-slate-100 text-xs font-bold text-[#0F172A] inline-flex items-center gap-1.5 cursor-pointer"
+                  className="nexus-btn h-10 px-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-[#0F172A] inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <FileSpreadsheet className="w-4 h-4 text-[#15803D]" />
-                  <span>Xuất báo cáo Excel</span>
+                  <span>Xuất Excel</span>
                 </button>
                 <button
                   type="button"
@@ -2460,10 +2461,10 @@ export function LandlordDashboardPage({
                     setEditingRoom(null);
                     setModalOpen(true);
                   }}
-                  className="h-10 px-4 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
+                  className="nexus-btn h-10 px-5 rounded-xl bg-gradient-to-r from-[#0D6E66] to-[#0F766E] hover:from-[#09564F] hover:to-[#0D6E66] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm hover:shadow-md cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Thêm phòng trọ mới</span>
+                  <span>Thêm phòng mới</span>
                 </button>
               </div>
             </section>
@@ -2534,31 +2535,31 @@ export function LandlordDashboardPage({
 
             {/* 3 Accent-Left-Bordered KPI Cards */}
             {navSection === 'rooms' && (
-              <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 <button
                   type="button"
                   onClick={() => {
                     setStatusTab('ALL');
                     setNavSection('rooms');
                   }}
-                  className={`bg-white rounded-2xl border border-[#CBD5E1] p-5 flex items-center justify-between text-left transition-all cursor-pointer shadow-2xs hover:shadow-md ${
-                    statusTab === 'ALL' ? 'ring-1 ring-[#0F172A]/10' : ''
+                  className={`nexus-surface nexus-card-lift rounded-2xl border-l-4 border-l-slate-700 p-5 sm:p-6 flex items-center justify-between text-left cursor-pointer ${
+                    statusTab === 'ALL' ? 'ring-2 ring-slate-900/10' : ''
                   }`}
                 >
                   <div>
-                    <p className="text-xs font-bold text-[#475569]">
+                    <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#475569]">
                       Tổng số phòng quản lý
                     </p>
-                    <div className="mt-1.5 flex items-baseline gap-1.5">
-                      <span className="text-3xl font-extrabold text-[#0F172A]">{summary.totalRooms}</span>
-                      <span className="text-xs font-semibold text-[#475569]">phòng</span>
+                    <div className="mt-2 flex items-baseline gap-1.5">
+                      <span className="text-[32px] leading-none font-extrabold text-[#0F172A] nexus-num">{summary.totalRooms}</span>
+                      <span className="text-xs font-semibold text-[#64748B]">phòng</span>
                     </div>
-                    <p className="mt-1.5 text-xs font-medium text-[#475569] flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#475569]" />
+                    <p className="mt-2 text-xs font-medium text-[#475569] flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
                       100% đồng bộ máy chủ
                     </p>
                   </div>
-                  <div className="w-12 h-12 rounded-2xl bg-[#F1F5F9] text-[#334155] flex items-center justify-center shrink-0">
+                  <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
                     <Building2 className="w-6 h-6" />
                   </div>
                 </button>
@@ -2569,23 +2570,23 @@ export function LandlordDashboardPage({
                     setStatusTab('AVAILABLE');
                     setNavSection('rooms');
                   }}
-                  className={`bg-white rounded-2xl border border-[#CBD5E1] p-5 flex items-center justify-between text-left transition-all cursor-pointer shadow-2xs hover:shadow-md ${
+                  className={`nexus-surface nexus-card-lift rounded-2xl border-l-4 border-l-[#15803D] p-5 sm:p-6 flex items-center justify-between text-left cursor-pointer ${
                     statusTab === 'AVAILABLE' ? 'ring-2 ring-[#15803D]/25' : ''
                   }`}
                 >
                   <div>
-                    <p className="text-xs font-bold text-[#15803D]">
-                      Còn trống (Hiển thị tìm kiếm)
+                    <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#15803D]">
+                      Còn trống (Hiển thị)
                     </p>
-                    <div className="mt-1.5 flex items-baseline gap-1.5">
-                      <span className="text-3xl font-extrabold text-[#15803D]">{summary.availableRooms}</span>
+                    <div className="mt-2 flex items-baseline gap-1.5">
+                      <span className="text-[32px] leading-none font-extrabold text-[#15803D] nexus-num">{summary.availableRooms}</span>
                       <span className="text-xs font-semibold text-[#15803D]">phòng</span>
                     </div>
-                    <p className="mt-1.5 text-xs font-semibold text-[#15803D]">
+                    <p className="mt-2 text-xs font-semibold text-[#15803D]">
                       Đang nhận khách &amp; chat Zalo
                     </p>
                   </div>
-                  <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#15803D] flex items-center justify-center shrink-0">
+                  <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] border border-[#BBF7D0] text-[#15803D] flex items-center justify-center shrink-0">
                     <CheckCircle2 className="w-6 h-6" />
                   </div>
                 </button>
@@ -2596,24 +2597,24 @@ export function LandlordDashboardPage({
                     setStatusTab('BOOKED');
                     setNavSection('rooms');
                   }}
-                  className={`bg-white rounded-2xl border border-[#CBD5E1] p-5 flex items-center justify-between text-left transition-all cursor-pointer shadow-2xs hover:shadow-md ${
+                  className={`nexus-surface nexus-card-lift rounded-2xl border-l-4 border-l-[#DC2626] p-5 sm:p-6 flex items-center justify-between text-left cursor-pointer ${
                     statusTab === 'BOOKED' ? 'ring-2 ring-[#B91C1C]/25' : ''
                   }`}
                 >
                   <div>
-                    <p className="text-xs font-bold text-[#991B1B]">
-                      Đã nhận cọc (Tạm ẩn liên hệ)
+                    <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#991B1B]">
+                      Đã nhận cọc (Tạm ẩn)
                     </p>
-                    <div className="mt-1.5 flex items-baseline gap-1.5">
-                      <span className="text-3xl font-extrabold text-[#B91C1C]">{summary.bookedRooms}</span>
+                    <div className="mt-2 flex items-baseline gap-1.5">
+                      <span className="text-[32px] leading-none font-extrabold text-[#B91C1C] nexus-num">{summary.bookedRooms}</span>
                       <span className="text-xs font-semibold text-[#991B1B]">phòng</span>
                     </div>
-                    <p className="mt-1.5 text-xs font-semibold text-[#991B1B] flex items-center gap-1.5">
+                    <p className="mt-2 text-xs font-semibold text-[#991B1B] flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-[#B91C1C]" />
                       Đã khóa nút liên hệ tự động
                     </p>
                   </div>
-                  <div className="w-12 h-12 rounded-2xl bg-[#FEE2E2] text-[#DC2626] flex items-center justify-center shrink-0">
+                  <div className="w-12 h-12 rounded-2xl bg-[#FEE2E2] border border-[#FECACA] text-[#DC2626] flex items-center justify-center shrink-0">
                     <Lock className="w-6 h-6" />
                   </div>
                 </button>
