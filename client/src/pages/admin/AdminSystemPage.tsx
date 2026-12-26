@@ -14,6 +14,7 @@ import {
   FileSpreadsheet,
   Flag,
   KeyRound,
+  LogOut,
   MessageCircle,
   Monitor,
   Pencil,
@@ -22,6 +23,7 @@ import {
   Search,
   Server,
   ShieldAlert,
+  ShieldCheck,
   SlidersHorizontal,
   Smartphone,
   Sparkles,
@@ -87,9 +89,10 @@ interface AdminSystemPageProps {
   onDataChanged: () => Promise<void>;
   onNavigateHome: () => void;
   onViewRoom: (room: Room) => void;
+  onLogout?: () => void;
 }
 
-type AdminTab = 'rooms' | 'users' | 'inquiries' | 'reports' | 'traffic' | 'logs';
+type AdminTab = 'rooms' | 'users' | 'rbac' | 'inquiries' | 'reports' | 'traffic' | 'logs';
 const ADMIN_ROOM_PAGE_SIZE = 10;
 
 function pageDisplayName(pageName: string, roomCode?: string | null): string {
@@ -123,6 +126,7 @@ export function AdminSystemPage({
   onDataChanged,
   onNavigateHome,
   onViewRoom,
+  onLogout,
 }: AdminSystemPageProps) {
   const [data, setData] = useState<AdminOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -828,8 +832,47 @@ export function AdminSystemPage({
     );
   }
 
+  const handleQuickRoleChange = async (
+    u: AdminOverviewResponse['users'][number],
+    nextRole: UserRole
+  ) => {
+    if (u.role === nextRole) return;
+    if (u.userId === currentUser.userId) {
+      showToast('Không thể tự thay đổi vai trò của Admin đang đăng nhập.');
+      return;
+    }
+    if (!window.confirm(`Đổi vai trò của "${u.fullName}" sang ${roleViLabel(nextRole)}?`)) return;
+    try {
+      await adminUpdateUser(u.userId, {
+        fullName: u.fullName,
+        email: u.email,
+        phone: u.phone,
+        zaloPhone: u.zaloPhone || u.phone,
+        role: nextRole,
+        isVerified: u.isVerified,
+        isActive: u.isActive,
+      });
+      await Promise.all([loadOverview(), onDataChanged()]);
+      showToast(`Đã phân quyền ${u.fullName} → ${roleViLabel(nextRole)}`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể đổi vai trò');
+    }
+  };
+
+  const adminNavItems: { key: AdminTab; label: string; icon: typeof ShieldAlert; badge?: number | string }[] = [
+    { key: 'rooms', label: 'Phòng & Kiểm duyệt', icon: ShieldAlert, badge: data.stats.pendingRooms > 0 ? `${data.stats.pendingRooms} chờ` : data.rooms.length },
+    { key: 'users', label: 'Tài khoản', icon: Users, badge: openPasswordRequests.length > 0 ? `${openPasswordRequests.length} MK` : data.users.length },
+    { key: 'rbac', label: 'Phân quyền (RBAC)', icon: ShieldCheck },
+    { key: 'inquiries', label: 'Lịch hẹn Zalo', icon: CalendarDays, badge: data.stats.totalInquiries },
+    { key: 'reports', label: 'Phản ánh sai tin', icon: Flag, badge: data.stats.openReports || undefined },
+    { key: 'traffic', label: 'Lưu lượng', icon: Activity, badge: analytics ? `${analytics.summary.onlineDevices ?? analytics.summary.onlineNow} máy` : undefined },
+    { key: 'logs', label: 'Danh mục & Cấu hình', icon: BarChart3 },
+  ];
+
+  const activeNavTitle = adminNavItems.find((i) => i.key === tab)?.label ?? 'Quản trị';
+
   return (
-    <div className="min-h-screen bg-[#F6F8F9]">
+    <div className="min-h-screen bg-[#F6F8F9] lg:flex">
       {toast && (
         <div className="fixed bottom-20 right-5 z-50 px-4 py-3 rounded-xl bg-[#0F172A] text-white text-sm font-semibold shadow-lg flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-[#4ADE80]" />
@@ -837,67 +880,77 @@ export function AdminSystemPage({
         </div>
       )}
 
-      {/* Executive Admin Header */}
-      <header className="nexus-console-header text-white border-b border-white/10 shadow-md">
-        <div className="max-w-[1220px] mx-auto px-4 lg:px-6 py-4 sm:py-5 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <NexusLogo size={40} />
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-xl sm:text-[26px] leading-tight font-extrabold text-white">
-                  Nexus Admin · Trung tâm Quản trị &amp; Kiểm duyệt
-                </h1>
-                <span className="text-xs font-bold px-3 py-0.5 rounded-full bg-white/12 backdrop-blur-md text-emerald-100 border border-white/20">
-                  {currentUser.fullName}
-                </span>
-              </div>
-              <p className="mt-1 text-xs sm:text-[13px] text-emerald-100/80">
-                Toàn quyền duyệt tin, quản lý phòng, tài khoản, mật khẩu, lịch hẹn Zalo &amp; thống kê toàn sàn
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <ConsoleButton
-              variant="dark-glass"
-              size="md"
-              onClick={() => setPasswordModalOpen(true)}
-            >
-              <KeyRound className="w-4 h-4 text-[#5EEAD4]" />
-              <span>Đổi mật khẩu</span>
-            </ConsoleButton>
-            <ConsoleButton variant="secondary" size="md" onClick={onNavigateHome}>
-              <ArrowLeft className="w-4 h-4" />
-              <span>Xem trang khách</span>
-            </ConsoleButton>
+      {/* Persistent Desktop Left Sidebar (Shared Shell with Landlord Console) */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-[264px] shrink-0 bg-white border-r border-slate-200/80 sticky top-0 h-screen shadow-[1px_0_16px_-10px_rgba(15,23,42,0.12)]">
+        <div className="h-[68px] px-5 nexus-console-header text-white flex items-center gap-3">
+          <NexusLogo size={34} />
+          <div className="min-w-0">
+            <div className="text-sm font-extrabold text-white tracking-tight truncate">Nexus Admin</div>
+            <div className="text-[11px] font-medium text-emerald-100/80 truncate">{currentUser.email}</div>
           </div>
         </div>
-      </header>
 
-      <main className="max-w-[1220px] mx-auto px-4 lg:px-6 pt-8 pb-24 space-y-7">
-        {/* RBAC Scope Matrix Summary */}
-        <section className="nexus-surface rounded-2xl px-5 py-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs border-l-4 border-l-[#0D6E66]">
-          <div className="flex items-start gap-3">
-            <span className="px-2.5 py-0.5 rounded-md bg-[#0D6E66] text-white font-extrabold shrink-0">ADMIN</span>
-            <p className="text-[#0F172A] leading-relaxed">
-              Duyệt / từ chối tin toàn sàn, quản lý mọi phòng &amp; chủ sở hữu (<code className="text-[11px] px-1 py-0.5 rounded bg-slate-100">/api/admin/*</code>), khóa tài khoản vi phạm, xử lý tố cáo &amp; cấu hình danh mục.
-            </p>
-          </div>
-          <div className="flex items-start gap-3">
-            <span className="px-2.5 py-0.5 rounded-md bg-[#0F172A] text-white font-extrabold shrink-0">CHỦ TRỌ</span>
-            <p className="text-[#475569] leading-relaxed">
-              Chỉ thao tác phòng, khách ở, hóa đơn VietQR &amp; lịch hẹn thuộc quyền sở hữu (<code className="text-[11px] px-1 py-0.5 rounded bg-slate-100">/api/landlord/*</code>); không tự duyệt tin hay can thiệp phòng chủ khác.
-            </p>
-          </div>
-        </section>
+        <nav className="p-3 space-y-1 flex-1 overflow-y-auto" aria-label="Điều hướng Quản trị">
+          {adminNavItems.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setTab(item.key)}
+                className={`nexus-btn w-full h-10 px-3 rounded-xl text-[13px] flex items-center justify-between gap-2 cursor-pointer ${
+                  active
+                    ? 'bg-[#ECFDF8] text-[#0D6E66] font-bold ring-1 ring-[#0D6E66]/20'
+                    : 'text-[#334155] hover:bg-slate-50 hover:text-[#0F172A] font-medium'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2.5 min-w-0">
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {item.badge !== undefined && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold shrink-0 nexus-num ${
+                      active ? 'bg-[#0D6E66] text-white' : 'bg-slate-100 text-[#334155]'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
 
-        {/* Admin Quick Action Center */}
-        {(data.stats.pendingRooms > 0 || data.stats.openReports > 0) && (
-          <section className="rounded-2xl bg-amber-50 border border-amber-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm text-amber-950">
-              <span className="px-2.5 py-0.5 rounded-full bg-amber-600 text-white text-[11px] font-extrabold uppercase tracking-wide">
-                Cần xử lý ngay
-              </span>
+        <div className="mt-auto px-4 py-3 border-t border-slate-100 space-y-2 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-[#0F172A] truncate">{currentUser.fullName}</span>
+            <span className="px-2 py-0.5 rounded bg-[#0D6E66] text-white text-[10px] font-extrabold shrink-0">ADMIN</span>
+          </div>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="w-full h-8 rounded-lg border border-slate-200 hover:bg-red-50 hover:border-red-200 hover:text-[#DC2626] text-[#475569] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Đăng xuất</span>
+            </button>
+          )}
+        </div>
+      </aside>
+
+      {/* Right Shell */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Sticky Clean White Topbar (Matching Landlord Console) */}
+        <header className="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 lg:px-6 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="min-h-[64px] py-2 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="lg:hidden">
+                <NexusLogo size={30} />
+              </div>
+              <h1 className="text-base sm:text-lg font-extrabold text-[#0F172A]">{activeNavTitle}</h1>
               {data.stats.pendingRooms > 0 && (
                 <button
                   type="button"
@@ -905,158 +958,250 @@ export function AdminSystemPage({
                     setTab('rooms');
                     setApprovalFilter('PENDING');
                   }}
-                  className="font-bold underline decoration-amber-400 hover:text-[#0D6E66] cursor-pointer"
+                  className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-800 hover:bg-amber-100 cursor-pointer"
                 >
-                  {data.stats.pendingRooms} tin phòng chờ duyệt
+                  {data.stats.pendingRooms} chờ duyệt
                 </button>
-              )}
-              {data.stats.pendingRooms > 0 && data.stats.openReports > 0 && (
-                <span className="text-amber-400">•</span>
               )}
               {data.stats.openReports > 0 && (
                 <button
                   type="button"
                   onClick={() => setTab('reports')}
-                  className="font-bold text-red-700 underline decoration-red-300 hover:text-red-800 cursor-pointer"
+                  className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-50 border border-red-200 text-[11px] font-bold text-red-700 hover:bg-red-100 cursor-pointer"
                 >
-                  {data.stats.openReports} phản ánh sai tin đang mở
+                  {data.stats.openReports} phản ánh
                 </button>
               )}
             </div>
-            {data.stats.pendingRooms > 0 && (
-              <ConsoleButton
-                variant="primary"
-                size="sm"
-                disabled={bulkApproving}
-                onClick={() => {
-                  if (window.confirm(`Duyệt hiển thị đồng loạt ${data.stats.pendingRooms} phòng đang chờ?`)) {
-                    void handleBulkApprovePending();
-                  }
-                }}
-                className="shrink-0"
-              >
-                {bulkApproving ? 'Đang duyệt...' : `Duyệt nhanh ${data.stats.pendingRooms} phòng chờ`}
+
+            <div className="flex items-center gap-2">
+              <ConsoleButton variant="soft" size="sm" onClick={() => setPasswordModalOpen(true)}>
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Đổi mật khẩu</span>
               </ConsoleButton>
-            )}
+              <ConsoleButton variant="secondary" size="sm" onClick={onNavigateHome}>
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Xem trang khách</span>
+              </ConsoleButton>
+              {onLogout && (
+                <ConsoleButton variant="danger" size="sm" onClick={onLogout} className="lg:hidden">
+                  <LogOut className="w-3.5 h-3.5" />
+                </ConsoleButton>
+              )}
+            </div>
+          </div>
+
+          {/* Mobile Horizontal Nav (< lg) */}
+          <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-0.5 no-scrollbar">
+            {adminNavItems.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setTab(item.key)}
+                  className={`shrink-0 h-8 px-3 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                    active ? 'bg-[#0D6E66] text-white' : 'bg-slate-50 border border-slate-200 text-[#475569]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </header>
+
+        <main className="p-4 lg:p-6 pb-24 max-w-[1240px] w-full mx-auto space-y-5">
+          {/* Compact 6-Card System KPI Strip */}
+          <section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+            {(
+              [
+                {
+                  label: 'Tổng phòng',
+                  val: data.stats.totalRooms,
+                  tone: 'slate' as KpiTone,
+                  onClick: () => {
+                    setTab('rooms');
+                    setApprovalFilter('ALL');
+                    setAdminStatusFilter('ALL');
+                    setAdminOwnerFilter('ALL');
+                    setAdminWardFilter('ALL');
+                  },
+                },
+                {
+                  label: 'Chờ duyệt',
+                  val: data.stats.pendingRooms,
+                  tone: 'amber' as KpiTone,
+                  onClick: () => {
+                    setTab('rooms');
+                    setApprovalFilter('PENDING');
+                    setAdminStatusFilter('ALL');
+                    setAdminOwnerFilter('ALL');
+                  },
+                },
+                {
+                  label: 'Đang trống',
+                  val: data.stats.availableApprovedRooms,
+                  tone: 'emerald' as KpiTone,
+                  onClick: () => {
+                    setTab('rooms');
+                    setApprovalFilter('APPROVED');
+                    setAdminStatusFilter('AVAILABLE');
+                    setAdminOwnerFilter('ALL');
+                  },
+                },
+                {
+                  label: 'Chủ trọ',
+                  val: data.stats.totalLandlords,
+                  tone: 'emerald' as KpiTone,
+                  onClick: () => {
+                    setTab('users');
+                    setUserRoleFilter('LANDLORD');
+                  },
+                },
+                {
+                  label: 'Kết nối Zalo',
+                  val: data.stats.totalInquiries,
+                  tone: 'sky' as KpiTone,
+                  onClick: () => setTab('inquiries'),
+                },
+                {
+                  label: 'Báo cáo mở',
+                  val: data.stats.openReports,
+                  tone: 'rose' as KpiTone,
+                  onClick: () => setTab('reports'),
+                },
+              ]
+            ).map((kpi) => (
+              <KpiCard
+                key={kpi.label}
+                label={kpi.label}
+                value={kpi.val}
+                tone={kpi.tone}
+                compact
+                onClick={kpi.onClick}
+              />
+            ))}
           </section>
-        )}
 
-        {/* System KPI Grid (shared KpiCard) */}
-        <section className="grid grid-cols-2 lg:grid-cols-6 gap-3.5">
-          {(
-            [
-              {
-                label: 'Tổng phòng',
-                val: data.stats.totalRooms,
-                tone: 'slate' as KpiTone,
-                onClick: () => {
-                  setTab('rooms');
-                  setApprovalFilter('ALL');
-                  setAdminStatusFilter('ALL');
-                  setAdminOwnerFilter('ALL');
-                  setAdminWardFilter('ALL');
-                },
-              },
-              {
-                label: 'Chờ duyệt',
-                val: data.stats.pendingRooms,
-                tone: 'amber' as KpiTone,
-                onClick: () => {
-                  setTab('rooms');
-                  setApprovalFilter('PENDING');
-                  setAdminStatusFilter('ALL');
-                  setAdminOwnerFilter('ALL');
-                },
-              },
-              {
-                label: 'Đang trống',
-                val: data.stats.availableApprovedRooms,
-                tone: 'emerald' as KpiTone,
-                onClick: () => {
-                  setTab('rooms');
-                  setApprovalFilter('APPROVED');
-                  setAdminStatusFilter('AVAILABLE');
-                  setAdminOwnerFilter('ALL');
-                },
-              },
-              {
-                label: 'Chủ trọ',
-                val: data.stats.totalLandlords,
-                tone: 'emerald' as KpiTone,
-                onClick: () => {
-                  setTab('users');
-                  setUserRoleFilter('LANDLORD');
-                },
-              },
-              {
-                label: 'Kết nối Zalo',
-                val: data.stats.totalInquiries,
-                tone: 'sky' as KpiTone,
-                onClick: () => setTab('inquiries'),
-              },
-              {
-                label: 'Báo cáo mở',
-                val: data.stats.openReports,
-                tone: 'rose' as KpiTone,
-                onClick: () => setTab('reports'),
-              },
-            ]
-          ).map((kpi) => (
-            <KpiCard
-              key={kpi.label}
-              label={kpi.label}
-              value={kpi.val}
-              tone={kpi.tone}
-              compact
-              onClick={kpi.onClick}
-            />
-          ))}
-        </section>
+          {/* TAB: RBAC PERMISSIONS & QUICK ROLE MANAGEMENT */}
+          {tab === 'rbac' && (
+            <div className="space-y-5">
+              {/* Compact Permission Matrix */}
+              <section className="nexus-surface rounded-2xl overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+                  <h2 className="text-sm sm:text-base font-extrabold text-[#0F172A]">Ma trận phân quyền 3 vai trò</h2>
+                  <span className="text-xs font-semibold text-[#64748B]">Áp dụng trên cả API &amp; Giao diện</span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs sm:text-sm">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        <th className="py-2.5 px-5">Quyền hạn / Module</th>
+                        <th className="py-2.5 px-4 text-center">Quản trị (ADMIN)</th>
+                        <th className="py-2.5 px-4 text-center">Chủ trọ (LANDLORD)</th>
+                        <th className="py-2.5 px-4 text-center">Khách thuê (CUSTOMER)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {[
+                        { perm: 'Duyệt / Từ chối & Xóa phòng toàn sàn', admin: true, landlord: false, customer: false },
+                        { perm: 'Quản lý tài khoản, khóa & đổi vai trò (RBAC)', admin: true, landlord: false, customer: false },
+                        { perm: 'Cấu hình danh mục (Phường, Điểm mốc, Tiện ích)', admin: true, landlord: false, customer: false },
+                        { perm: 'Đăng & sửa phòng, gạt trạng thái, thu tiền VietQR', admin: true, landlord: true, customer: false },
+                        { perm: 'Quản lý lịch hẹn Zalo & sổ khách đang ở', admin: true, landlord: true, customer: false },
+                        { perm: 'Tìm phòng, lưu tin, ghi chú, hẹn xem & thanh toán QR', admin: true, landlord: true, customer: true },
+                      ].map((row) => (
+                        <tr key={row.perm} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 px-5 font-semibold text-[#0F172A]">{row.perm}</td>
+                          {[row.admin, row.landlord, row.customer].map((allowed, idx) => (
+                            <td key={idx} className="py-2.5 px-4 text-center">
+                              {allowed ? (
+                                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#DCFCE7] text-[#15803D] font-extrabold">
+                                  ✓
+                                </span>
+                              ) : (
+                                <span className="text-slate-300 font-bold">—</span>
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
 
-        {/* Admin Navigation Tabs */}
-        <div className="nexus-surface flex flex-wrap lg:flex-nowrap items-center gap-1.5 p-2 rounded-2xl overflow-x-auto no-scrollbar">
-          {[
-            { id: 'rooms', label: `Kiểm duyệt · ${data.rooms.length}`, icon: ShieldAlert },
-            {
-              id: 'users',
-              label:
-                openPasswordRequests.length > 0
-                  ? `Tài khoản · ${data.users.length} (${openPasswordRequests.length} quên MK)`
-                  : `Tài khoản · ${data.users.length}`,
-              icon: Users,
-            },
-            { id: 'inquiries', label: `Lịch hẹn Zalo · ${data.stats.totalInquiries}`, icon: CalendarDays },
-            { id: 'reports', label: `Báo cáo (${data.stats.openReports})`, icon: Flag },
-            { id: 'traffic', label: 'Lưu lượng · ' + (analytics ? `${analytics.summary.onlineDevices ?? analytics.summary.onlineNow} máy` : '0 máy'), icon: Activity },
-            { id: 'logs', label: 'Trang chủ & Danh mục', icon: BarChart3 },
-          ].map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id as AdminTab)}
-                className={`nexus-btn py-2.5 px-4 rounded-xl text-xs font-bold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap ${
-                  tab === item.id
-                    ? 'bg-gradient-to-r from-[#0D6E66] to-[#0F766E] text-white shadow-sm'
-                    : 'text-[#475569] hover:bg-slate-100/80 hover:text-[#0F172A]'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
+              {/* Quick Per-Account Role Switcher */}
+              <section className="nexus-surface rounded-2xl overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+                  <h2 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
+                    Gán vai trò nhanh ({data.users.length} tài khoản)
+                  </h2>
+                  <ConsoleButton variant="primary" size="sm" onClick={() => setTab('users')}>
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Quản lý chi tiết</span>
+                  </ConsoleButton>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs sm:text-sm">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        <th className="py-2.5 px-5">Tài khoản</th>
+                        <th className="py-2.5 px-4">Số phòng</th>
+                        <th className="py-2.5 px-4">Trạng thái</th>
+                        <th className="py-2.5 px-5 text-right">Vai trò hiện tại</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {data.users.map((u) => {
+                        const isSelf = u.userId === currentUser.userId;
+                        return (
+                          <tr key={u.userId} className="hover:bg-slate-50/70">
+                            <td className="py-3 px-5">
+                              <div className="font-bold text-[#0F172A]">{u.fullName}</div>
+                              <div className="text-xs text-slate-500">{u.email} • {u.phone}</div>
+                            </td>
+                            <td className="py-3 px-4 font-bold text-slate-700 nexus-num">{u.roomCount}</td>
+                            <td className="py-3 px-4">
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                  u.isActive ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-red-50 text-red-700'
+                                }`}
+                              >
+                                {u.isActive ? 'Hoạt động' : 'Đã khóa'}
+                              </span>
+                            </td>
+                            <td className="py-3 px-5 text-right">
+                              <select
+                                value={u.role}
+                                disabled={isSelf}
+                                title={isSelf ? 'Không thể tự đổi vai trò Admin đang đăng nhập' : 'Đổi vai trò tài khoản'}
+                                onChange={(e) => void handleQuickRoleChange(u, e.target.value as UserRole)}
+                                className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-[#0F172A] outline-none focus:border-[#0D6E66] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                              >
+                                <option value="CUSTOMER">Khách thuê (CUSTOMER)</option>
+                                <option value="LANDLORD">Chủ trọ (LANDLORD)</option>
+                                <option value="ADMIN">Quản trị (ADMIN)</option>
+                              </select>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          )}
 
-        {/* TAB 1: ROOM APPROVAL & FULL ADMIN ROOM CRUD */}
-        {tab === 'rooms' && (
-          <section className="nexus-surface rounded-2xl overflow-hidden">
-            <div className="p-4 space-y-3">
-              <h2 className="text-lg sm:text-[19px] font-extrabold text-[#0F172A]">
-                Kiểm duyệt &amp; Danh sách phòng toàn sàn
-              </h2>
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* TAB 1: ROOM APPROVAL & FULL ADMIN ROOM CRUD */}
+          {tab === 'rooms' && (
+            <section className="nexus-surface rounded-2xl overflow-hidden">
+              <div className="p-4 space-y-3">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex flex-wrap gap-1.5">
                   {(
                     [
@@ -2730,6 +2875,7 @@ export function AdminSystemPage({
           </div>
         )}
       </main>
+      </div>
 
       {/* Modal: Create / Edit Room by Admin */}
       {roomModalOpen && (() => {

@@ -689,6 +689,7 @@ export function App() {
           onDataChanged={loadBootstrap}
           onNavigateHome={() => navigate({ name: 'landing' }, '/')}
           onViewRoom={handleOpenDetail}
+          onLogout={handleLogout}
         />
         <AiChatWidget
           currentUser={currentUser}
