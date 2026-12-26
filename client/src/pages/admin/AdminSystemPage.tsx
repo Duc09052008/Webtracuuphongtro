@@ -19,6 +19,7 @@ import {
   Monitor,
   Pencil,
   Plus,
+  Receipt,
   RefreshCw,
   Search,
   Server,
@@ -92,7 +93,7 @@ interface AdminSystemPageProps {
   onLogout?: () => void;
 }
 
-type AdminTab = 'rooms' | 'users' | 'rbac' | 'inquiries' | 'reports' | 'traffic' | 'logs';
+type AdminTab = 'rooms' | 'users' | 'rbac' | 'billing' | 'inquiries' | 'reports' | 'traffic' | 'logs';
 const ADMIN_ROOM_PAGE_SIZE = 10;
 
 function pageDisplayName(pageName: string, roomCode?: string | null): string {
@@ -136,6 +137,8 @@ export function AdminSystemPage({
   const [adminWardFilter, setAdminWardFilter] = useState<number | 'ALL'>('ALL');
   const [adminOwnerFilter, setAdminOwnerFilter] = useState<number | 'ALL'>('ALL');
   const [adminStatusFilter, setAdminStatusFilter] = useState<'ALL' | 'AVAILABLE' | 'BOOKED'>('ALL');
+  const [billingOwnerFilter, setBillingOwnerFilter] = useState<number | 'ALL'>('ALL');
+  const [billingPaidFilter, setBillingPaidFilter] = useState<'ALL' | 'UNPAID' | 'PAID'>('ALL');
   const [roomSearch, setRoomSearch] = useState('');
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState<'ALL' | UserRole>('ALL');
@@ -863,6 +866,7 @@ export function AdminSystemPage({
     { key: 'rooms', label: 'Phòng & Kiểm duyệt', icon: ShieldAlert, badge: data.stats.pendingRooms > 0 ? `${data.stats.pendingRooms} chờ` : data.rooms.length },
     { key: 'users', label: 'Tài khoản', icon: Users, badge: openPasswordRequests.length > 0 ? `${openPasswordRequests.length} MK` : data.users.length },
     { key: 'rbac', label: 'Phân quyền (RBAC)', icon: ShieldCheck },
+    { key: 'billing', label: 'Khách thuê & Hóa đơn', icon: Receipt, badge: (data.tenants?.length ?? 0) || undefined },
     { key: 'inquiries', label: 'Lịch hẹn Zalo', icon: CalendarDays, badge: data.stats.totalInquiries },
     { key: 'reports', label: 'Phản ánh sai tin', icon: Flag, badge: data.stats.openReports || undefined },
     { key: 'traffic', label: 'Lưu lượng', icon: Activity, badge: analytics ? `${analytics.summary.onlineDevices ?? analytics.summary.onlineNow} máy` : undefined },
@@ -1196,6 +1200,198 @@ export function AdminSystemPage({
               </section>
             </div>
           )}
+
+          {/* TAB: FULL-PLATFORM TENANTS & BILLS OVERSIGHT (READ-ONLY AUDIT) */}
+          {tab === 'billing' && (() => {
+            const allTenants = data.tenants ?? [];
+            const allBills = data.bills ?? [];
+            const filteredTenants = allTenants.filter(
+              (t) => billingOwnerFilter === 'ALL' || t.ownerUserId === billingOwnerFilter
+            );
+            const filteredBills = allBills.filter((b) => {
+              if (billingOwnerFilter !== 'ALL' && b.ownerUserId !== billingOwnerFilter) return false;
+              if (billingPaidFilter === 'UNPAID' && b.isPaid) return false;
+              if (billingPaidFilter === 'PAID' && !b.isPaid) return false;
+              return true;
+            });
+            const totalPending = filteredBills.filter((b) => !b.isPaid).reduce((s, b) => s + b.totalAmount, 0);
+            const totalPaid = filteredBills.filter((b) => b.isPaid).reduce((s, b) => s + b.totalAmount, 0);
+            const landlords = data.users.filter((u) => u.role === 'LANDLORD');
+
+            return (
+              <div className="space-y-5">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <KpiCard
+                    label="Khách đang ở toàn sàn"
+                    value={filteredTenants.length}
+                    unit="hợp đồng"
+                    subtext="Đồng bộ realtime từ sổ khách Chủ trọ"
+                    tone="emerald"
+                    icon={<Users className="w-5 h-5" />}
+                  />
+                  <KpiCard
+                    label={`Hóa đơn chờ thu (${filteredBills.filter((b) => !b.isPaid).length})`}
+                    value={formatMoney(totalPending)}
+                    subtext="Chế độ giám sát đối soát (chỉ đọc)"
+                    tone="amber"
+                    icon={<Receipt className="w-5 h-5" />}
+                  />
+                  <KpiCard
+                    label={`Hóa đơn đã thu (${filteredBills.filter((b) => b.isPaid).length})`}
+                    value={formatMoney(totalPaid)}
+                    subtext="Chủ trọ trực tiếp thu & xác nhận"
+                    tone="emerald"
+                    icon={<CheckCircle2 className="w-5 h-5" />}
+                  />
+                </div>
+
+                {/* Filter Bar */}
+                <div className="nexus-surface rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { k: 'ALL', l: `Tất cả hóa đơn (${allBills.length})` },
+                        { k: 'UNPAID', l: `Chờ thu (${allBills.filter((b) => !b.isPaid).length})` },
+                        { k: 'PAID', l: `Đã thu (${allBills.filter((b) => b.isPaid).length})` },
+                      ] as const
+                    ).map((f) => (
+                      <FilterPill
+                        key={f.k}
+                        active={billingPaidFilter === f.k}
+                        onClick={() => setBillingPaidFilter(f.k)}
+                      >
+                        {f.l}
+                      </FilterPill>
+                    ))}
+                  </div>
+                  <select
+                    value={billingOwnerFilter}
+                    onChange={(e) =>
+                      setBillingOwnerFilter(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))
+                    }
+                    aria-label="Lọc theo chủ trọ"
+                    className="h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-[#0F172A] outline-none focus:border-[#0D6E66]"
+                  >
+                    <option value="ALL">Tất cả chủ trọ ({landlords.length})</option>
+                    {landlords.map((l) => (
+                      <option key={l.userId} value={l.userId}>
+                        {l.fullName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Active Tenants Table */}
+                <section className="nexus-surface rounded-2xl overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+                    <h2 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
+                      Sổ khách đang thuê toàn sàn ({filteredTenants.length})
+                    </h2>
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                      Giám sát RBAC · Chỉ đọc
+                    </span>
+                  </div>
+                  {filteredTenants.length === 0 ? (
+                    <div className="p-8 text-center text-xs text-slate-500">Không có hợp đồng đang hoạt động.</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs sm:text-sm">
+                        <thead>
+                          <tr className="bg-slate-50 border-b border-slate-200 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            <th className="py-2.5 px-5">Phòng &amp; Chủ trọ</th>
+                            <th className="py-2.5 px-4">Khách thuê</th>
+                            <th className="py-2.5 px-4">Ngày vào / Hết HĐ</th>
+                            <th className="py-2.5 px-4 text-right">Giá thuê / Cọc</th>
+                            <th className="py-2.5 px-5 text-right">Điện · Nước chốt</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredTenants.map((t) => (
+                            <tr key={t.tenantLeaseId} className="hover:bg-slate-50/70">
+                              <td className="py-3 px-5">
+                                <div className="font-extrabold text-[#0F172A]">{t.roomCode}</div>
+                                <div className="text-xs text-slate-500 truncate max-w-[220px]">{t.ownerName}</div>
+                              </td>
+                              <td className="py-3 px-4">
+                                <div className="font-bold text-[#0F172A]">{t.tenantName}</div>
+                                <div className="text-xs text-slate-500">{t.tenantPhone}</div>
+                              </td>
+                              <td className="py-3 px-4 text-xs text-slate-600 nexus-num">
+                                <div>Vào: {t.moveInDate}</div>
+                                <div>Hết: {t.leaseEndDate || '—'}</div>
+                              </td>
+                              <td className="py-3 px-4 text-right nexus-num">
+                                <div className="font-extrabold text-[#0D6E66]">{formatMoney(t.monthlyPrice)}</div>
+                                <div className="text-xs text-slate-500">Cọc {formatMoney(t.depositPaid)}</div>
+                              </td>
+                              <td className="py-3 px-5 text-right text-xs font-semibold text-slate-700 nexus-num">
+                                {t.lastElecIndex} kWh · {t.lastWaterIndex}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+
+                {/* Monthly Bills Table */}
+                <section className="nexus-surface rounded-2xl overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+                    <h2 className="text-sm sm:text-base font-extrabold text-[#0F172A]">
+                      Hóa đơn tiền phòng &amp; điện nước toàn sàn ({filteredBills.length})
+                    </h2>
+                  </div>
+                  {filteredBills.length === 0 ? (
+                    <div className="p-8 text-center text-xs text-slate-500">Chưa có phiếu thu khớp bộ lọc.</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs sm:text-sm">
+                        <thead>
+                          <tr className="bg-slate-50 border-b border-slate-200 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                            <th className="py-2.5 px-5">Kỳ &amp; Phòng</th>
+                            <th className="py-2.5 px-4">Chủ trọ · Khách thuê</th>
+                            <th className="py-2.5 px-4">Chi tiết</th>
+                            <th className="py-2.5 px-4 text-right">Tổng cộng</th>
+                            <th className="py-2.5 px-5 text-right">Trạng thái</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {filteredBills.map((b) => (
+                            <tr key={b.billId} className="hover:bg-slate-50/70">
+                              <td className="py-3 px-5">
+                                <div className="font-extrabold text-[#0F172A]">{b.roomCode}</div>
+                                <div className="text-xs text-slate-500 nexus-num">Tháng {b.billingMonth}</div>
+                              </td>
+                              <td className="py-3 px-4">
+                                <div className="font-bold text-[#0F172A]">{b.tenantName}</div>
+                                <div className="text-xs text-slate-500 truncate max-w-[220px]">{b.ownerName}</div>
+                              </td>
+                              <td className="py-3 px-4 text-xs text-slate-600 nexus-num">
+                                Phòng {formatMoney(b.baseRent)} + Điện {formatMoney(b.elecAmount)} + Nước {formatMoney(b.waterAmount)}
+                              </td>
+                              <td className="py-3 px-4 text-right font-extrabold text-[#0F172A] nexus-num">
+                                {formatMoney(b.totalAmount)}
+                              </td>
+                              <td className="py-3 px-5 text-right">
+                                <span
+                                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                                    b.isPaid ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                  }`}
+                                >
+                                  {b.isPaid ? 'Đã thu' : 'Chờ thu'}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </section>
+              </div>
+            );
+          })()}
 
           {/* TAB 1: ROOM APPROVAL & FULL ADMIN ROOM CRUD */}
           {tab === 'rooms' && (

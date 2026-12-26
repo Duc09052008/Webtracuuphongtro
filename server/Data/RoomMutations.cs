@@ -575,13 +575,36 @@ public static class RoomMutations
         string actorRole,
         int roomId)
     {
-        var existing = await db.QuerySingleOrDefaultAsync<(int RoomId, int OwnerUserId)?>(
-            "SELECT RoomId, OwnerUserId FROM dbo.Rooms WHERE RoomId = @RoomId", new { RoomId = roomId });
+        var existing = await db.QuerySingleOrDefaultAsync<(int RoomId, int OwnerUserId, string RoomCode)?>(
+            "SELECT RoomId, OwnerUserId, RoomCode FROM dbo.Rooms WHERE RoomId = @RoomId", new { RoomId = roomId });
 
         if (existing is null) return Results.NotFound(new { message = "Không tìm thấy phòng để xóa." });
         if (actorRole != "ADMIN" && existing.Value.OwnerUserId != actorUserId)
         {
             return Results.Json(new { message = "Bạn không có quyền xóa phòng của chủ trọ khác." }, statusCode: 403);
+        }
+
+        // Data-integrity guard: block deleting rooms with an active tenant lease or unpaid bills
+        var activeTenantCount = await db.QuerySingleAsync<int>(
+            "SELECT COUNT(1) FROM dbo.RoomTenants WHERE RoomId = @RoomId AND IsActive = 1",
+            new { RoomId = roomId });
+        if (activeTenantCount > 0)
+        {
+            return Results.Conflict(new
+            {
+                message = $"Phòng {existing.Value.RoomCode} đang có khách thuê hoạt động. Vui lòng thực hiện trả phòng trước khi xóa."
+            });
+        }
+
+        var unpaidBillCount = await db.QuerySingleAsync<int>(
+            "SELECT COUNT(1) FROM dbo.MonthlyBills WHERE RoomId = @RoomId AND IsPaid = 0",
+            new { RoomId = roomId });
+        if (unpaidBillCount > 0)
+        {
+            return Results.Conflict(new
+            {
+                message = $"Phòng {existing.Value.RoomCode} vẫn còn {unpaidBillCount} hóa đơn chưa thanh toán. Vui lòng tất toán hóa đơn trước khi xóa."
+            });
         }
 
         await db.ExecuteAsync("DELETE FROM dbo.Rooms WHERE RoomId = @RoomId", new { RoomId = roomId });

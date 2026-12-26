@@ -392,60 +392,82 @@ public static class LandlordEndpoints
                 : req.MoveInDate.Trim();
             var leaseEnd = string.IsNullOrWhiteSpace(req.LeaseEndDate) ? null : req.LeaseEndDate.Trim();
 
-            var existingTenantId = await db.QuerySingleOrDefaultAsync<int?>(
-                "SELECT TenantLeaseId FROM dbo.RoomTenants WHERE RoomId = @RoomId AND IsActive = 1", new { RoomId = roomId });
+            if (db.State != ConnectionState.Open) db.Open();
+            using (var tx = db.BeginTransaction())
+            {
+                try
+                {
+                    var existingTenantId = await db.QuerySingleOrDefaultAsync<int?>(
+                        "SELECT TenantLeaseId FROM dbo.RoomTenants WHERE RoomId = @RoomId AND IsActive = 1",
+                        new { RoomId = roomId },
+                        tx);
 
-            if (existingTenantId.HasValue)
-            {
-                await db.ExecuteAsync("""
-                    UPDATE dbo.RoomTenants
-                    SET TenantName = @TenantName,
-                        TenantPhone = @TenantPhone,
-                        MoveInDate = @MoveInDate,
-                        LeaseEndDate = @LeaseEndDate,
-                        DepositPaid = @DepositPaid,
-                        LastElecIndex = @LastElecIndex,
-                        LastWaterIndex = @LastWaterIndex,
-                        UpdatedAt = SYSDATETIME()
-                    WHERE TenantLeaseId = @TenantLeaseId
-                    """,
-                    new
+                    if (existingTenantId.HasValue)
                     {
-                        TenantLeaseId = existingTenantId.Value,
-                        TenantName = req.TenantName.Trim(),
-                        TenantPhone = req.TenantPhone.Trim(),
-                        MoveInDate = moveIn,
-                        LeaseEndDate = leaseEnd,
-                        DepositPaid = Math.Max(0, req.DepositPaid),
-                        LastElecIndex = Math.Max(0, req.LastElecIndex),
-                        LastWaterIndex = Math.Max(0, req.LastWaterIndex)
-                    });
-            }
-            else
-            {
-                await db.ExecuteAsync("""
-                    INSERT INTO dbo.RoomTenants (RoomId, TenantName, TenantPhone, MoveInDate, LeaseEndDate, DepositPaid, LastElecIndex, LastWaterIndex, IsActive)
-                    VALUES (@RoomId, @TenantName, @TenantPhone, @MoveInDate, @LeaseEndDate, @DepositPaid, @LastElecIndex, @LastWaterIndex, 1)
-                    """,
-                    new
+                        await db.ExecuteAsync("""
+                            UPDATE dbo.RoomTenants
+                            SET TenantName = @TenantName,
+                                TenantPhone = @TenantPhone,
+                                MoveInDate = @MoveInDate,
+                                LeaseEndDate = @LeaseEndDate,
+                                DepositPaid = @DepositPaid,
+                                LastElecIndex = @LastElecIndex,
+                                LastWaterIndex = @LastWaterIndex,
+                                UpdatedAt = SYSDATETIME()
+                            WHERE TenantLeaseId = @TenantLeaseId
+                            """,
+                            new
+                            {
+                                TenantLeaseId = existingTenantId.Value,
+                                TenantName = req.TenantName.Trim(),
+                                TenantPhone = req.TenantPhone.Trim(),
+                                MoveInDate = moveIn,
+                                LeaseEndDate = leaseEnd,
+                                DepositPaid = Math.Max(0, req.DepositPaid),
+                                LastElecIndex = Math.Max(0, req.LastElecIndex),
+                                LastWaterIndex = Math.Max(0, req.LastWaterIndex)
+                            },
+                            tx);
+                    }
+                    else
                     {
-                        RoomId = roomId,
-                        TenantName = req.TenantName.Trim(),
-                        TenantPhone = req.TenantPhone.Trim(),
-                        MoveInDate = moveIn,
-                        LeaseEndDate = leaseEnd,
-                        DepositPaid = Math.Max(0, req.DepositPaid),
-                        LastElecIndex = Math.Max(0, req.LastElecIndex),
-                        LastWaterIndex = Math.Max(0, req.LastWaterIndex)
-                    });
-            }
+                        await db.ExecuteAsync("""
+                            INSERT INTO dbo.RoomTenants (RoomId, TenantName, TenantPhone, MoveInDate, LeaseEndDate, DepositPaid, LastElecIndex, LastWaterIndex, IsActive)
+                            VALUES (@RoomId, @TenantName, @TenantPhone, @MoveInDate, @LeaseEndDate, @DepositPaid, @LastElecIndex, @LastWaterIndex, 1)
+                            """,
+                            new
+                            {
+                                RoomId = roomId,
+                                TenantName = req.TenantName.Trim(),
+                                TenantPhone = req.TenantPhone.Trim(),
+                                MoveInDate = moveIn,
+                                LeaseEndDate = leaseEnd,
+                                DepositPaid = Math.Max(0, req.DepositPaid),
+                                LastElecIndex = Math.Max(0, req.LastElecIndex),
+                                LastWaterIndex = Math.Max(0, req.LastWaterIndex)
+                            },
+                            tx);
+                    }
 
-            if (room.Value.Status != "BOOKED")
-            {
-                await db.ExecuteAsync("UPDATE dbo.Rooms SET Status = N'BOOKED', UpdatedAt = SYSDATETIME() WHERE RoomId = @RoomId", new { RoomId = roomId });
-                await db.ExecuteAsync(
-                    "INSERT INTO dbo.StatusChangeLogs (RoomId, ActorUserId, OldStatus, NewStatus, Note) VALUES (@RoomId, @ActorId, @OldStatus, N'BOOKED', N'Gán khách đang thuê - tự khóa tìm kiếm')",
-                    new { RoomId = roomId, ActorId = user.UserId, OldStatus = room.Value.Status });
+                    if (room.Value.Status != "BOOKED")
+                    {
+                        await db.ExecuteAsync(
+                            "UPDATE dbo.Rooms SET Status = N'BOOKED', UpdatedAt = SYSDATETIME() WHERE RoomId = @RoomId",
+                            new { RoomId = roomId },
+                            tx);
+                        await db.ExecuteAsync(
+                            "INSERT INTO dbo.StatusChangeLogs (RoomId, ActorUserId, OldStatus, NewStatus, Note) VALUES (@RoomId, @ActorId, @OldStatus, N'BOOKED', N'Gán khách đang thuê - tự khóa tìm kiếm')",
+                            new { RoomId = roomId, ActorId = user.UserId, OldStatus = room.Value.Status },
+                            tx);
+                    }
+
+                    tx.Commit();
+                }
+                catch
+                {
+                    tx.Rollback();
+                    throw;
+                }
             }
 
             var tenant = await db.QuerySingleAsync<RoomTenantDto>("""
@@ -490,18 +512,36 @@ public static class LandlordEndpoints
                 });
             }
 
-            await db.ExecuteAsync("""
-                UPDATE dbo.RoomTenants
-                SET IsActive = 0, CheckedOutAt = SYSDATETIME(), UpdatedAt = SYSDATETIME()
-                WHERE RoomId = @RoomId AND IsActive = 1
-                """, new { RoomId = roomId });
-
-            if (room.Value.Status != "AVAILABLE")
+            if (db.State != ConnectionState.Open) db.Open();
+            using (var tx = db.BeginTransaction())
             {
-                await db.ExecuteAsync("UPDATE dbo.Rooms SET Status = N'AVAILABLE', UpdatedAt = SYSDATETIME() WHERE RoomId = @RoomId", new { RoomId = roomId });
-                await db.ExecuteAsync(
-                    "INSERT INTO dbo.StatusChangeLogs (RoomId, ActorUserId, OldStatus, NewStatus, Note) VALUES (@RoomId, @ActorId, @OldStatus, N'AVAILABLE', N'Khách trả phòng - tự mở lại Còn trống')",
-                    new { RoomId = roomId, ActorId = user.UserId, OldStatus = room.Value.Status });
+                try
+                {
+                    await db.ExecuteAsync("""
+                        UPDATE dbo.RoomTenants
+                        SET IsActive = 0, CheckedOutAt = SYSDATETIME(), UpdatedAt = SYSDATETIME()
+                        WHERE RoomId = @RoomId AND IsActive = 1
+                        """, new { RoomId = roomId }, tx);
+
+                    if (room.Value.Status != "AVAILABLE")
+                    {
+                        await db.ExecuteAsync(
+                            "UPDATE dbo.Rooms SET Status = N'AVAILABLE', UpdatedAt = SYSDATETIME() WHERE RoomId = @RoomId",
+                            new { RoomId = roomId },
+                            tx);
+                        await db.ExecuteAsync(
+                            "INSERT INTO dbo.StatusChangeLogs (RoomId, ActorUserId, OldStatus, NewStatus, Note) VALUES (@RoomId, @ActorId, @OldStatus, N'AVAILABLE', N'Khách trả phòng - tự mở lại Còn trống')",
+                            new { RoomId = roomId, ActorId = user.UserId, OldStatus = room.Value.Status },
+                            tx);
+                    }
+
+                    tx.Commit();
+                }
+                catch
+                {
+                    tx.Rollback();
+                    throw;
+                }
             }
 
             return Results.Ok(new { checkedOut = true, roomCode = room.Value.RoomCode, unpaidBillCount = unpaidCount });
@@ -564,43 +604,60 @@ public static class LandlordEndpoints
             var tenantName = tenant?.TenantName ?? "Khách đang thuê";
             var tenantPhone = tenant?.TenantPhone;
 
-            var billId = await db.QuerySingleAsync<int>("""
-                INSERT INTO dbo.MonthlyBills
-                (RoomId, BillingMonth, TenantName, TenantPhone, BaseRent, OldElec, NewElec, ElecAmount, OldWater, NewWater, WaterAmount, FixedFees, ExtraFee, TotalAmount, IsPaid, PaidAt, Note)
-                OUTPUT INSERTED.BillId
-                VALUES
-                (@RoomId, @BillingMonth, @TenantName, @TenantPhone, @BaseRent, @OldElec, @NewElec, @ElecAmount, @OldWater, @NewWater, @WaterAmount, @FixedFees, @ExtraFee, @TotalAmount, @IsPaid, CASE WHEN @IsPaid = 1 THEN SYSDATETIME() ELSE NULL END, @Note)
-                """,
-                new
-                {
-                    RoomId = roomId,
-                    BillingMonth = billingMonth,
-                    TenantName = tenantName,
-                    TenantPhone = tenantPhone,
-                    BaseRent = room.MonthlyPrice,
-                    OldElec = req.OldElec,
-                    NewElec = req.NewElec,
-                    ElecAmount = elecAmount,
-                    OldWater = req.OldWater,
-                    NewWater = req.NewWater,
-                    WaterAmount = waterAmount,
-                    FixedFees = fixedFees,
-                    ExtraFee = extraFee,
-                    TotalAmount = totalAmount,
-                    IsPaid = req.IsPaid,
-                    Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim()
-                });
-
-            if (tenant is not null)
+            int billId;
+            if (db.State != ConnectionState.Open) db.Open();
+            using (var tx = db.BeginTransaction())
             {
-                await db.ExecuteAsync("""
-                    UPDATE dbo.RoomTenants
-                    SET LastElecIndex = @NewElec,
-                        LastWaterIndex = CASE WHEN @WaterType = N'PER_PERSON' THEN LastWaterIndex ELSE @NewWater END,
-                        UpdatedAt = SYSDATETIME()
-                    WHERE TenantLeaseId = @TenantLeaseId
-                    """,
-                    new { NewElec = req.NewElec, NewWater = req.NewWater, WaterType = room.WaterBillingType, tenant.TenantLeaseId });
+                try
+                {
+                    billId = await db.QuerySingleAsync<int>("""
+                        INSERT INTO dbo.MonthlyBills
+                        (RoomId, BillingMonth, TenantName, TenantPhone, BaseRent, OldElec, NewElec, ElecAmount, OldWater, NewWater, WaterAmount, FixedFees, ExtraFee, TotalAmount, IsPaid, PaidAt, Note)
+                        OUTPUT INSERTED.BillId
+                        VALUES
+                        (@RoomId, @BillingMonth, @TenantName, @TenantPhone, @BaseRent, @OldElec, @NewElec, @ElecAmount, @OldWater, @NewWater, @WaterAmount, @FixedFees, @ExtraFee, @TotalAmount, @IsPaid, CASE WHEN @IsPaid = 1 THEN SYSDATETIME() ELSE NULL END, @Note)
+                        """,
+                        new
+                        {
+                            RoomId = roomId,
+                            BillingMonth = billingMonth,
+                            TenantName = tenantName,
+                            TenantPhone = tenantPhone,
+                            BaseRent = room.MonthlyPrice,
+                            OldElec = req.OldElec,
+                            NewElec = req.NewElec,
+                            ElecAmount = elecAmount,
+                            OldWater = req.OldWater,
+                            NewWater = req.NewWater,
+                            WaterAmount = waterAmount,
+                            FixedFees = fixedFees,
+                            ExtraFee = extraFee,
+                            TotalAmount = totalAmount,
+                            IsPaid = req.IsPaid,
+                            Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim()
+                        },
+                        tx);
+
+                    if (tenant is not null)
+                    {
+                        await db.ExecuteAsync("""
+                            UPDATE dbo.RoomTenants
+                            SET LastElecIndex = @NewElec,
+                                LastWaterIndex = CASE WHEN @WaterType = N'PER_PERSON' THEN LastWaterIndex ELSE @NewWater END,
+                                UpdatedAt = SYSDATETIME()
+                            WHERE TenantLeaseId = @TenantLeaseId
+                            """,
+                            new { NewElec = req.NewElec, NewWater = req.NewWater, WaterType = room.WaterBillingType, tenant.TenantLeaseId },
+                            tx);
+                    }
+
+                    tx.Commit();
+                }
+                catch
+                {
+                    tx.Rollback();
+                    throw;
+                }
             }
 
             var bill = await db.QuerySingleAsync<MonthlyBillDto>("""

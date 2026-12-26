@@ -444,6 +444,46 @@ public sealed record AdminInquiryRowDto(
     DateTime CreatedAt
 );
 
+public sealed record AdminTenantRowDto(
+    int TenantLeaseId,
+    int RoomId,
+    string RoomCode,
+    string RoomTitle,
+    int OwnerUserId,
+    string OwnerName,
+    string TenantName,
+    string TenantPhone,
+    string MoveInDate,
+    string? LeaseEndDate,
+    int DepositPaid,
+    int MonthlyPrice,
+    int LastElecIndex,
+    int LastWaterIndex,
+    bool IsActive,
+    DateTime UpdatedAt
+);
+
+public sealed record AdminBillRowDto(
+    int BillId,
+    int RoomId,
+    string RoomCode,
+    int OwnerUserId,
+    string OwnerName,
+    string BillingMonth,
+    string TenantName,
+    string? TenantPhone,
+    int BaseRent,
+    int ElecAmount,
+    int WaterAmount,
+    int FixedFees,
+    int ExtraFee,
+    int TotalAmount,
+    bool IsPaid,
+    DateTime? PaidAt,
+    string? Note,
+    DateTime CreatedAt
+);
+
 public sealed record PasswordResetRequestDto(
     int RequestId,
     int? UserId,

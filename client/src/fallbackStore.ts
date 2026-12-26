@@ -1704,10 +1704,23 @@ export const staticApi = {
     const room = db.rooms.find((r) => r.roomId === roomId);
     if (!room) throw new Error('Không tìm thấy phòng.');
     if (!asAdmin && room.ownerUserId !== user.userId) throw new Error('Không có quyền.');
+    const hasActiveTenant = (db.tenants ?? []).some((t) => t.roomId === roomId && t.isActive !== false);
+    if (hasActiveTenant) {
+      throw new Error(`Phòng ${room.roomCode} đang có khách thuê hoạt động. Vui lòng thực hiện trả phòng trước khi xóa.`);
+    }
+    const unpaidBills = (db.bills ?? []).filter((b) => b.roomId === roomId && !b.isPaid).length;
+    if (unpaidBills > 0) {
+      throw new Error(`Phòng ${room.roomCode} vẫn còn ${unpaidBills} hóa đơn chưa thanh toán. Vui lòng tất toán hóa đơn trước khi xóa.`);
+    }
     db.rooms = db.rooms.filter((r) => r.roomId !== roomId);
     db.reports = db.reports.filter((rep) => rep.roomId !== roomId);
     db.inquiries = db.inquiries.filter((inq) => inq.roomId !== roomId);
     db.logs = db.logs.filter((l) => l.roomId !== roomId);
+    db.tenants = (db.tenants ?? []).filter((t) => t.roomId !== roomId);
+    db.bills = (db.bills ?? []).filter((b) => b.roomId !== roomId);
+    Object.keys(db.savedByUser).forEach((uid) => {
+      db.savedByUser[Number(uid)] = (db.savedByUser[Number(uid)] ?? []).filter((id) => id !== roomId);
+    });
     db.tenants = (db.tenants ?? []).filter((t) => t.roomId !== roomId);
     db.bills = (db.bills ?? []).filter((b) => b.roomId !== roomId);
     db.verifications = (db.verifications ?? []).filter((v) => v.roomId !== roomId);
@@ -1852,6 +1865,56 @@ export const staticApi = {
           createdAt: i.createdAt,
         };
       }),
+      tenants: (db.tenants ?? [])
+        .filter((t) => t.isActive !== false)
+        .map((t) => {
+          const rm = db.rooms.find((r) => r.roomId === t.roomId);
+          const ow = rm ? db.users.find((u) => u.userId === rm.ownerUserId) : undefined;
+          return {
+            tenantLeaseId: t.tenantLeaseId,
+            roomId: t.roomId,
+            roomCode: rm?.roomCode ?? t.roomCode,
+            roomTitle: rm?.title ?? '',
+            ownerUserId: rm?.ownerUserId ?? 0,
+            ownerName: ow?.fullName ?? rm?.ownerName ?? '',
+            tenantName: t.tenantName,
+            tenantPhone: t.tenantPhone,
+            moveInDate: t.moveInDate,
+            leaseEndDate: t.leaseEndDate ?? null,
+            depositPaid: t.depositPaid,
+            monthlyPrice: rm?.monthlyPrice ?? 0,
+            lastElecIndex: t.lastElecIndex,
+            lastWaterIndex: t.lastWaterIndex,
+            isActive: true,
+            updatedAt: t.updatedAt,
+          };
+        }),
+      bills: [...(db.bills ?? [])]
+        .sort((a, b) => Number(a.isPaid) - Number(b.isPaid) || b.createdAt.localeCompare(a.createdAt))
+        .map((b) => {
+          const rm = db.rooms.find((r) => r.roomId === b.roomId);
+          const ow = rm ? db.users.find((u) => u.userId === rm.ownerUserId) : undefined;
+          return {
+            billId: b.billId,
+            roomId: b.roomId,
+            roomCode: rm?.roomCode ?? b.roomCode,
+            ownerUserId: rm?.ownerUserId ?? 0,
+            ownerName: ow?.fullName ?? rm?.ownerName ?? '',
+            billingMonth: b.billingMonth,
+            tenantName: b.tenantName,
+            tenantPhone: b.tenantPhone ?? null,
+            baseRent: b.baseRent,
+            elecAmount: b.elecAmount,
+            waterAmount: b.waterAmount,
+            fixedFees: b.fixedFees,
+            extraFee: b.extraFee,
+            totalAmount: b.totalAmount,
+            isPaid: b.isPaid,
+            paidAt: b.paidAt ?? null,
+            note: b.note ?? null,
+            createdAt: b.createdAt,
+          };
+        }),
       passwordResetRequests: [...(db.passwordResetRequests ?? [])].sort((a, b) => {
         const pa = a.status === 'OPEN' ? 0 : 1;
         const pb = b.status === 'OPEN' ? 0 : 1;

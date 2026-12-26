@@ -106,6 +106,33 @@ public static class AdminEndpoints
                 ORDER BY l.SortOrder
                 """)).ToList();
 
+            var tenants = (await db.QueryAsync<AdminTenantRowDto>("""
+                SELECT TOP 150
+                    rt.TenantLeaseId, rt.RoomId, r.RoomCode, r.Title AS RoomTitle,
+                    r.OwnerUserId, owner.FullName AS OwnerName,
+                    rt.TenantName, rt.TenantPhone, rt.MoveInDate, rt.LeaseEndDate,
+                    rt.DepositPaid, r.MonthlyPrice, rt.LastElecIndex, rt.LastWaterIndex,
+                    rt.IsActive, rt.UpdatedAt
+                FROM dbo.RoomTenants rt
+                INNER JOIN dbo.Rooms r ON r.RoomId = rt.RoomId
+                INNER JOIN dbo.Users owner ON owner.UserId = r.OwnerUserId
+                WHERE rt.IsActive = 1
+                ORDER BY rt.UpdatedAt DESC
+                """)).ToList();
+
+            var bills = (await db.QueryAsync<AdminBillRowDto>("""
+                SELECT TOP 200
+                    mb.BillId, mb.RoomId, r.RoomCode,
+                    r.OwnerUserId, owner.FullName AS OwnerName,
+                    mb.BillingMonth, mb.TenantName, mb.TenantPhone,
+                    mb.BaseRent, mb.ElecAmount, mb.WaterAmount, mb.FixedFees, mb.ExtraFee,
+                    mb.TotalAmount, mb.IsPaid, mb.PaidAt, mb.Note, mb.CreatedAt
+                FROM dbo.MonthlyBills mb
+                INNER JOIN dbo.Rooms r ON r.RoomId = mb.RoomId
+                INNER JOIN dbo.Users owner ON owner.UserId = r.OwnerUserId
+                ORDER BY mb.IsPaid ASC, mb.CreatedAt DESC
+                """)).ToList();
+
             var settingsRows = (await db.QueryAsync<(string SettingKey, string SettingValue)>(
                 "SELECT SettingKey, SettingValue FROM dbo.AdminSettings")).ToList();
             string GetSetting(string k, string fb) =>
@@ -118,7 +145,7 @@ public static class AdminEndpoints
                 defaultContactName = GetSetting("DEFAULT_CONTACT_NAME", "Nexus Điều Phối Tư Vấn (Pilot)")
             };
 
-            return Results.Ok(new { stats, rooms = allRooms, users, reports, inquiries, passwordResetRequests, logs, landmarkStats, siteConfig });
+            return Results.Ok(new { stats, rooms = allRooms, users, reports, inquiries, tenants, bills, passwordResetRequests, logs, landmarkStats, siteConfig });
         });
 
         group.MapPatch("/rooms/{roomId:int}/approval", async (

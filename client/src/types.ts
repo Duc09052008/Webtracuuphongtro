@@ -379,6 +379,46 @@ export interface AdminInquiryItem {
   createdAt: string;
 }
 
+export interface AdminTenantItem {
+  tenantLeaseId: number;
+  roomId: number;
+  roomCode: string;
+  roomTitle: string;
+  ownerUserId: number;
+  ownerName: string;
+  tenantName: string;
+  tenantPhone: string;
+  moveInDate: string;
+  leaseEndDate?: string | null;
+  depositPaid: number;
+  monthlyPrice: number;
+  lastElecIndex: number;
+  lastWaterIndex: number;
+  isActive: boolean;
+  updatedAt: string;
+}
+
+export interface AdminBillItem {
+  billId: number;
+  roomId: number;
+  roomCode: string;
+  ownerUserId: number;
+  ownerName: string;
+  billingMonth: string;
+  tenantName: string;
+  tenantPhone?: string | null;
+  baseRent: number;
+  elecAmount: number;
+  waterAmount: number;
+  fixedFees: number;
+  extraFee: number;
+  totalAmount: number;
+  isPaid: boolean;
+  paidAt?: string | null;
+  note?: string | null;
+  createdAt: string;
+}
+
 export interface PasswordResetRequestItem {
   requestId: number;
   userId?: number | null;
@@ -438,6 +478,8 @@ export interface AdminOverviewResponse {
     roomApprovalStatus?: ApprovalStatus;
   }[];
   inquiries?: AdminInquiryItem[];
+  tenants?: AdminTenantItem[];
+  bills?: AdminBillItem[];
   passwordResetRequests?: PasswordResetRequestItem[];
   logs: {
     logId: number;
