@@ -214,70 +214,61 @@ export function LandingPage({
         </div>
         <div className="hero-scrim absolute inset-0 pointer-events-none" />
 
-        <div className="relative max-w-[1220px] mx-auto px-4 lg:px-6 py-12 lg:py-16">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-            {/* Left 7 Cols: Editorial Headline + Elevated Search */}
+        <div className="relative max-w-[1220px] mx-auto px-4 lg:px-6 py-6 lg:py-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+            {/* Left 7 Cols: Editorial Headline + Unified Airbnb/Zillow Search */}
             <div className="lg:col-span-7 nexus-fade-up">
-              <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-semibold text-white/95 mb-5">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900/65 border border-white/20 text-xs font-semibold text-white/95 mb-3.5">
                 <span className="w-2 h-2 rounded-full bg-[#4ADE80] nexus-live-dot shrink-0" />
                 <span className="nexus-num">
                   Xác thực trực tiếp <strong>{summary.availableRooms}/{summary.totalRooms}</strong> phòng còn trống · Đồng Nai &amp; Vùng lân cận
                 </span>
               </div>
 
-              <h1 className="text-[30px] sm:text-[40px] lg:text-[46px] font-extrabold leading-[1.13] tracking-[-0.025em] text-white text-balance">
+              <h1 className="text-[26px] sm:text-[34px] lg:text-[40px] font-extrabold leading-[1.15] tracking-[-0.025em] text-white text-balance">
                 Tìm phòng trọ xác thực quanh trường &amp; KCN — Kết nối Zalo 1 chạm
               </h1>
 
-              <p className="mt-4 text-[15px] sm:text-[17px] text-emerald-50/90 font-normal max-w-[54ch] leading-[1.65]">
+              <p className="mt-2.5 text-sm sm:text-[15px] text-slate-100/90 font-normal max-w-[56ch] leading-[1.55]">
                 {siteConfig?.heroNotice?.trim() ||
                   'Cập nhật trạng thái còn trống theo thời gian thực, dự toán trọn gói điện nước và Phiếu chốt giá minh bạch trước khi đi xem.'}
               </p>
 
-              {/* Central Elevated Search Bar */}
+              {/* Central Unified Elevated Search Pill (Airbnb / Zillow style — zero clipped placeholder) */}
               <form
                 onSubmit={handleHeroSubmit}
-                className="mt-8 bg-white/98 backdrop-blur-md rounded-2xl p-2 shadow-[0_20px_50px_-18px_rgba(0,0,0,0.45)] border border-white/70 flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+                className="mt-5 bg-white rounded-full p-1.5 shadow-[0_16px_40px_-14px_rgba(0,0,0,0.45)] border border-white flex items-center gap-2"
               >
-                <div className="relative flex-1 flex items-center">
-                  <Search className="w-5 h-5 text-[#0D6E66] absolute left-3.5 pointer-events-none" />
+                <div className="relative flex-1 min-w-0 flex items-center">
+                  <Search className="w-4.5 h-4.5 text-[#0D6E66] absolute left-4 pointer-events-none shrink-0" />
                   <input
                     type="text"
                     value={heroQuery}
                     onChange={(e) => setHeroQuery(e.target.value)}
-                    placeholder="Tìm trường ĐH, KCN, phường/xã hoặc mã phòng (#P102)..."
-                    className="w-full h-12 pl-11 pr-4 text-sm sm:text-[15px] text-[#0F172A] placeholder:text-[#64748B] bg-transparent outline-none font-medium"
+                    aria-label="Tìm trường, KCN, phường hoặc mã phòng"
+                    placeholder="Nhập tên trường, KCN, phường hoặc #P102"
+                    className="w-full h-11 pl-11 pr-3 text-sm sm:text-[15px] text-[#0F172A] placeholder:text-slate-500 bg-transparent outline-none font-medium"
                   />
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={onBrowseAllAvailable}
-                    className="nexus-btn h-12 px-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-[#ECFDF8] hover:border-[#0D6E66] text-[#0D6E66] text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <SlidersHorizontal className="w-4 h-4" />
-                    <span>Lọc nhanh</span>
-                  </button>
-                  <button
-                    type="submit"
-                    className="nexus-btn h-12 px-6 rounded-xl bg-gradient-to-r from-[#0D6E66] to-[#0F766E] hover:from-[#09564F] hover:to-[#0D6E66] text-white text-sm font-bold inline-flex items-center justify-center gap-2 shadow-md shadow-teal-950/20 cursor-pointer"
-                  >
-                    <span>Tìm phòng</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
+                <button
+                  type="submit"
+                  className="nexus-btn h-11 px-5 sm:px-6 rounded-full bg-gradient-to-r from-[#0D6E66] to-[#0F766E] hover:from-[#09564F] hover:to-[#0D6E66] text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-sm shrink-0 cursor-pointer"
+                >
+                  <span>Tìm phòng</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
               </form>
 
               {/* Quick Suggestion Chips */}
-              <div className="mt-5 flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-emerald-100/80 font-semibold mr-1">Tìm nhanh:</span>
+              <div className="mt-3.5 flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="text-slate-200 font-semibold mr-1">Tìm nhanh:</span>
                 {['ĐH Lạc Hồng', 'ĐH Đồng Nai', 'KCN Amata', 'KCN Long Thành', 'Làng ĐH – Dĩ An'].map((chip) => (
                   <button
                     key={chip}
                     type="button"
                     onClick={() => onSearch(chip)}
-                    className="nexus-btn px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-sm border border-white/20 text-white font-semibold cursor-pointer"
+                    className="nexus-btn px-3 py-1 rounded-full bg-slate-900/55 hover:bg-slate-900/80 border border-white/20 text-white font-semibold cursor-pointer"
                   >
                     {chip}
                   </button>
@@ -285,10 +276,10 @@ export function LandingPage({
               </div>
             </div>
 
-            {/* Right 5 Cols: Interactive Hero Visual Preview + Glass Stats + Spotlight Card */}
-            <div className="lg:col-span-5 space-y-4 nexus-fade-up-delay">
+            {/* Right 5 Cols: Compact Interactive Hero Stage + KPI + Spotlight (fits above the fold) */}
+            <div className="lg:col-span-5 space-y-2.5 nexus-fade-up-delay">
               {/* Interactive Hero Photo Stage with Slide Controls */}
-              <div className="relative rounded-2xl overflow-hidden border border-white/20 bg-black/30 shadow-2xl aspect-[16/10] group">
+              <div className="relative rounded-2xl overflow-hidden border border-white/20 bg-slate-950 shadow-xl h-[205px] sm:h-[225px] lg:h-[228px] group">
                 {HERO_SLIDES.map((slide, idx) => (
                   <img
                     key={slide.src}
@@ -301,16 +292,16 @@ export function LandingPage({
                 ))}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
 
-                <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                  <span className="px-3 py-1 rounded-full bg-black/45 backdrop-blur-md border border-white/20 text-[11px] font-bold text-white">
+                <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+                  <span className="px-2.5 py-1 rounded-full bg-slate-950/75 border border-white/20 text-[11px] font-bold text-white">
                     {HERO_SLIDES[heroSlide].tag}
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => setHeroSlide((p) => (p - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
                       aria-label="Ảnh trước"
-                      className="nexus-btn w-8 h-8 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-md border border-white/20 text-white flex items-center justify-center cursor-pointer"
+                      className="nexus-btn w-7 h-7 rounded-full bg-slate-950/70 hover:bg-slate-950 border border-white/20 text-white flex items-center justify-center cursor-pointer"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -318,15 +309,15 @@ export function LandingPage({
                       type="button"
                       onClick={() => setHeroSlide((p) => (p + 1) % HERO_SLIDES.length)}
                       aria-label="Ảnh tiếp theo"
-                      className="nexus-btn w-8 h-8 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-md border border-white/20 text-white flex items-center justify-center cursor-pointer"
+                      className="nexus-btn w-7 h-7 rounded-full bg-slate-950/70 hover:bg-slate-950 border border-white/20 text-white flex items-center justify-center cursor-pointer"
                     >
                       <ChevronRight className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
 
-                <div className="absolute bottom-3 left-3.5 right-3.5 space-y-2.5">
-                  <p className="text-xs sm:text-sm font-semibold text-white/95 leading-snug">
+                <div className="absolute bottom-2.5 left-3 right-3 space-y-2">
+                  <p className="text-xs sm:text-[13px] font-semibold text-white/95 leading-snug line-clamp-1">
                     {HERO_SLIDES[heroSlide].caption}
                   </p>
                   <div className="grid grid-cols-3 gap-1.5">
@@ -336,7 +327,7 @@ export function LandingPage({
                         type="button"
                         onClick={() => setHeroSlide(idx)}
                         aria-label={`Chọn ảnh ${idx + 1}`}
-                        className="h-1.5 rounded-full bg-white/25 overflow-hidden cursor-pointer"
+                        className="h-1 rounded-full bg-white/30 overflow-hidden cursor-pointer"
                       >
                         {idx === heroSlide && (
                           <span
@@ -344,37 +335,37 @@ export function LandingPage({
                             className="block h-full w-full bg-[#4ADE80] nexus-slide-progress rounded-full"
                           />
                         )}
-                        {idx < heroSlide && <span className="block h-full w-full bg-white/75 rounded-full" />}
+                        {idx < heroSlide && <span className="block h-full w-full bg-white/80 rounded-full" />}
                       </button>
                     ))}
                   </div>
                 </div>
               </div>
 
-              {/* Glassmorphic Live KPI Bar */}
-              <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 grid grid-cols-3 divide-x divide-white/15">
-                <div className="px-3 py-3.5 text-center">
-                  <div className="text-xl font-extrabold text-[#4ADE80] nexus-num">{summary.availableRooms}</div>
-                  <div className="text-[11px] text-emerald-50/90 font-medium mt-0.5">Phòng còn trống</div>
+              {/* Compact Live KPI Strip */}
+              <div className="rounded-xl bg-slate-900/70 border border-white/15 grid grid-cols-3 divide-x divide-white/15">
+                <div className="px-2.5 py-2 text-center">
+                  <div className="text-lg font-extrabold text-[#4ADE80] nexus-num leading-tight">{summary.availableRooms}</div>
+                  <div className="text-[11px] text-slate-200 font-medium">Phòng còn trống</div>
                 </div>
-                <div className="px-3 py-3.5 text-center">
-                  <div className="text-xl font-extrabold text-[#FCD34D] nexus-num">100%</div>
-                  <div className="text-[11px] text-emerald-50/90 font-medium mt-0.5">Minh bạch phí</div>
+                <div className="px-2.5 py-2 text-center">
+                  <div className="text-lg font-extrabold text-[#FCD34D] nexus-num leading-tight">100%</div>
+                  <div className="text-[11px] text-slate-200 font-medium">Minh bạch phí</div>
                 </div>
-                <div className="px-3 py-3.5 text-center">
-                  <div className="text-xl font-extrabold text-white nexus-num">&lt; 1 phút</div>
-                  <div className="text-[11px] text-emerald-50/90 font-medium mt-0.5">Phản hồi Zalo</div>
+                <div className="px-2.5 py-2 text-center">
+                  <div className="text-lg font-extrabold text-white nexus-num leading-tight">&lt; 1 phút</div>
+                  <div className="text-[11px] text-slate-200 font-medium">Phản hồi Zalo</div>
                 </div>
               </div>
 
-              {/* Spotlight Room Card */}
+              {/* Compact Spotlight Room Card */}
               {spotlightRoom && (
                 <button
                   type="button"
                   onClick={() => onOpenDetail(spotlightRoom)}
-                  className="nexus-card-lift w-full text-left rounded-2xl bg-white text-[#0F172A] p-3.5 border border-white/80 shadow-lg flex items-center gap-3.5 group cursor-pointer"
+                  className="nexus-card-lift w-full text-left rounded-xl bg-white text-[#0F172A] p-2.5 border border-white shadow-lg flex items-center gap-3 group cursor-pointer"
                 >
-                  <div className="w-24 h-20 rounded-xl overflow-hidden shrink-0 bg-slate-100">
+                  <div className="w-16 h-14 rounded-lg overflow-hidden shrink-0 bg-slate-100">
                     <img
                       src={spotlightRoom.primaryImageUrl}
                       alt={spotlightRoom.title}
@@ -383,19 +374,19 @@ export function LandingPage({
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEF3C7] text-[#B45309]">
-                        <BadgeCheck className="w-3.5 h-3.5 text-[#D97706]" />
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FEF3C7] text-[#B45309]">
+                        <BadgeCheck className="w-3 h-3 text-[#D97706]" />
                         Phòng nổi bật
                       </span>
-                      <span className="text-xs sm:text-sm font-extrabold text-[#0D6E66] nexus-num">
+                      <span className="text-xs sm:text-[13px] font-extrabold text-[#0D6E66] nexus-num">
                         {formatPriceVnd(spotlightRoom.monthlyPrice)}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-xs sm:text-[13px] font-bold text-[#0F172A] line-clamp-1 group-hover:text-[#0D6E66] transition-colors">
+                    <p className="mt-0.5 text-xs font-bold text-[#0F172A] line-clamp-1 group-hover:text-[#0D6E66] transition-colors">
                       {spotlightRoom.title}
                     </p>
-                    <p className="mt-1 text-xs text-[#475569] flex items-center gap-1 truncate">
-                      <MapPin className="w-3.5 h-3.5 text-[#0D6E66] shrink-0" />
+                    <p className="text-[11px] text-[#475569] flex items-center gap-1 truncate">
+                      <MapPin className="w-3 h-3 text-[#0D6E66] shrink-0" />
                       Cách {spotlightRoom.landmarkShortName} {formatDistance(spotlightRoom.distanceMeters)}
                     </p>
                   </div>
@@ -406,23 +397,33 @@ export function LandingPage({
         </div>
       </section>
 
-      {/* Clean Quick Category Pill Strip */}
-      <div className="bg-white border-b border-slate-200">
-        <div className="max-w-[1220px] mx-auto px-4 lg:px-6 py-3.5 flex items-center gap-2.5 overflow-x-auto no-scrollbar">
-          {QUICK_CATEGORIES.map((cat) => {
-            const Icon = cat.icon;
-            return (
-              <button
-                key={cat.label}
-                type="button"
-                onClick={() => onSelectCategoryTag(cat.tag)}
-                className="nexus-btn shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#F8FAFC] hover:bg-[#ECFDF8] border border-slate-200/90 hover:border-[#0D6E66]/50 text-xs font-semibold text-[#334155] hover:text-[#0D6E66] cursor-pointer"
-              >
-                <Icon className="w-3.5 h-3.5 text-[#0D6E66]" />
-                <span>{cat.label}</span>
-              </button>
-            );
-          })}
+      {/* Clean Horizontal Quick Filter Bar (Airbnb / Tromoi style — visible above the fold!) */}
+      <div className="bg-white border-b border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <div className="max-w-[1220px] mx-auto px-4 lg:px-6 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar min-w-0">
+            {QUICK_CATEGORIES.map((cat) => {
+              const Icon = cat.icon;
+              return (
+                <button
+                  key={cat.label}
+                  type="button"
+                  onClick={() => onSelectCategoryTag(cat.tag)}
+                  className="nexus-btn shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 hover:border-[#0D6E66] text-xs font-semibold text-[#1E293B] hover:text-[#0D6E66] cursor-pointer"
+                >
+                  <Icon className="w-3.5 h-3.5 text-[#0D6E66]" />
+                  <span>{cat.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={onBrowseAllAvailable}
+            className="nexus-btn hidden sm:inline-flex shrink-0 items-center gap-1.5 px-3.5 py-2 rounded-full border border-slate-300 bg-white hover:border-[#0D6E66] hover:text-[#0D6E66] text-xs font-bold text-[#0F172A] cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Bộ lọc nâng cao</span>
+          </button>
         </div>
       </div>
 

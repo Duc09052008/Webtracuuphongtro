@@ -20,6 +20,7 @@ interface NavbarProps {
   siteConfig?: SiteConfig;
   selectedWardId: number | null;
   searchQuery: string;
+  hideSearch?: boolean;
   onSelectWard: (wardId: number | null) => void;
   onSearchSubmit: (query: string) => void;
   onNavigateHome: () => void;
@@ -38,6 +39,7 @@ export function Navbar({
   siteConfig,
   selectedWardId,
   searchQuery,
+  hideSearch = false,
   onSelectWard,
   onSearchSubmit,
   onNavigateHome,
@@ -73,7 +75,7 @@ export function Navbar({
 
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-[0_1px_4px_rgba(15,23,42,0.06)]">
-      <div className="max-w-[1220px] mx-auto px-4 lg:px-6 h-[66px] md:h-[74px] flex items-center justify-between gap-3.5">
+      <div className="max-w-[1220px] mx-auto px-4 lg:px-6 h-[62px] md:h-[68px] flex items-center justify-between gap-3.5">
         <button
           type="button"
           onClick={onNavigateHome}
@@ -95,99 +97,111 @@ export function Navbar({
           </div>
         </button>
 
-        {/* Desktop Area Picker (>= md) */}
-        <div className="relative hidden md:block shrink-0">
-          <button
-            type="button"
-            onClick={() => setAreaOpen((prev) => !prev)}
-            className="flex items-center gap-2 h-10 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-white hover:border-[#0F766E]/40 text-sm font-medium text-[#1E293B] transition-colors cursor-pointer"
-          >
-            <MapPin className="w-4 h-4 text-[#0F766E] shrink-0" />
-            <span className="max-w-[155px] truncate">{activeWardName}</span>
-            <ChevronDown className="w-4 h-4 text-[#64748B]" />
-          </button>
+        {/* Desktop Center: Area Picker + Search (hidden on Landing to avoid duplicate search bar, Airbnb/Zillow style) */}
+        <div className="hidden md:flex items-center gap-2.5 flex-1 justify-center max-w-[540px]">
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setAreaOpen((prev) => !prev)}
+              className="flex items-center gap-2 h-10 px-3.5 rounded-full border border-slate-200 bg-[#F8FAFC] hover:bg-white hover:border-[#0D6E66]/50 text-sm font-medium text-[#1E293B] transition-colors cursor-pointer"
+            >
+              <MapPin className="w-4 h-4 text-[#0D6E66] shrink-0" />
+              <span className="max-w-[165px] truncate">{activeWardName}</span>
+              <ChevronDown className="w-4 h-4 text-[#64748B]" />
+            </button>
 
-          {areaOpen && (
-            <>
-              <div className="fixed inset-0 z-30" onClick={() => setAreaOpen(false)} />
-              <div className="absolute left-0 mt-2 w-72 max-h-[400px] overflow-y-auto rounded-xl bg-white border border-[#CBD5E1] shadow-md py-1.5 z-40">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSelectWard(null);
-                    setAreaOpen(false);
-                    onNavigateDirectory();
-                  }}
-                  className={`w-full px-3.5 py-2 text-left text-sm flex items-center justify-between hover:bg-[#F8FAFC] cursor-pointer ${
-                    selectedWardId === null
-                      ? 'text-[#0F766E] font-semibold bg-[#F0FDFA]'
-                      : 'text-[#334155]'
-                  }`}
-                >
-                  <span>Tất cả khu vực (Đồng Nai &amp; Lân cận)</span>
-                </button>
-                <div className="my-1 border-t border-[#E2E8F0]" />
-                {wards.map((ward) => (
+            {areaOpen && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setAreaOpen(false)} />
+                <div className="absolute left-0 mt-2 w-72 max-h-[400px] overflow-y-auto rounded-xl bg-white border border-[#CBD5E1] shadow-md py-1.5 z-40">
                   <button
-                    key={ward.wardId}
                     type="button"
                     onClick={() => {
-                      onSelectWard(ward.wardId);
+                      onSelectWard(null);
                       setAreaOpen(false);
                       onNavigateDirectory();
                     }}
                     className={`w-full px-3.5 py-2 text-left text-sm flex items-center justify-between hover:bg-[#F8FAFC] cursor-pointer ${
-                      selectedWardId === ward.wardId
+                      selectedWardId === null
                         ? 'text-[#0F766E] font-semibold bg-[#F0FDFA]'
                         : 'text-[#334155]'
                     }`}
                   >
-                    <div>
-                      <div>{ward.name}</div>
-                      <div className="text-xs text-[#475569]">{ward.district}</div>
-                    </div>
-                    <span className="text-xs font-semibold text-[#15803D] bg-[#DCFCE7] px-2 py-0.5 rounded-full">
-                      {ward.availableCount} trống
-                    </span>
+                    <span>Tất cả khu vực (Đồng Nai &amp; Lân cận)</span>
                   </button>
-                ))}
+                  <div className="my-1 border-t border-[#E2E8F0]" />
+                  {wards.map((ward) => (
+                    <button
+                      key={ward.wardId}
+                      type="button"
+                      onClick={() => {
+                        onSelectWard(ward.wardId);
+                        setAreaOpen(false);
+                        onNavigateDirectory();
+                      }}
+                      className={`w-full px-3.5 py-2 text-left text-sm flex items-center justify-between hover:bg-[#F8FAFC] cursor-pointer ${
+                        selectedWardId === ward.wardId
+                          ? 'text-[#0F766E] font-semibold bg-[#F0FDFA]'
+                          : 'text-[#334155]'
+                      }`}
+                    >
+                      <div>
+                        <div>{ward.name}</div>
+                        <div className="text-xs text-[#475569]">{ward.district}</div>
+                      </div>
+                      <span className="text-xs font-semibold text-[#15803D] bg-[#DCFCE7] px-2 py-0.5 rounded-full">
+                        {ward.availableCount} trống
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+
+          {hideSearch ? (
+            <button
+              type="button"
+              onClick={onNavigateDirectory}
+              className="h-10 px-4 rounded-full text-sm font-semibold text-[#334155] hover:text-[#0D6E66] hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Danh sách phòng trống
+            </button>
+          ) : (
+            <form onSubmit={handleSubmit} className="flex-1 min-w-[200px] max-w-[340px]">
+              <div className="relative flex items-center">
+                <Search className="w-4 h-4 text-[#64748B] absolute left-3 pointer-events-none" />
+                <input
+                  type="text"
+                  value={localSearch}
+                  onChange={(e) => setLocalSearch(e.target.value)}
+                  aria-label="Tìm phòng trọ"
+                  placeholder="Tìm trường, KCN, #P102..."
+                  className="w-full h-10 pl-9 pr-16 rounded-full border border-[#CBD5E1] bg-[#F8FAFC] focus:bg-white focus:border-[#0D6E66] outline-none text-sm text-[#0F172A] placeholder:text-[#64748B] transition-colors"
+                />
+                {localSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocalSearch('');
+                      onSearchSubmit('');
+                    }}
+                    aria-label="Xóa tìm kiếm"
+                    className="absolute right-13 p-1 text-[#475569] hover:text-[#0F172A] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  className="nexus-btn absolute right-1.5 h-7 px-3 rounded-full bg-[#0D6E66] hover:bg-[#09564F] text-white text-xs font-bold cursor-pointer"
+                >
+                  Tìm
+                </button>
               </div>
-            </>
+            </form>
           )}
         </div>
-
-        {/* Desktop Search Form (>= md) */}
-        <form onSubmit={handleSubmit} className="hidden md:block flex-1 min-w-[200px] max-w-[340px]">
-          <div className="relative flex items-center">
-            <Search className="w-4 h-4 text-[#64748B] absolute left-3 pointer-events-none" />
-            <input
-              type="text"
-              value={localSearch}
-              onChange={(e) => setLocalSearch(e.target.value)}
-              placeholder="Tìm trường, KCN, khu vực..."
-              className="w-full h-10 pl-9 pr-16 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] focus:bg-white focus:border-[#0F766E] outline-none text-sm text-[#0F172A] placeholder:text-[#64748B] transition-colors"
-            />
-            {localSearch && (
-              <button
-                type="button"
-                onClick={() => {
-                  setLocalSearch('');
-                  onSearchSubmit('');
-                }}
-                aria-label="Xóa tìm kiếm"
-                className="absolute right-13 p-1 text-[#475569] hover:text-[#0F172A] cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-            <button
-              type="submit"
-              className="nexus-btn absolute right-1.5 h-7 px-3 rounded-lg bg-[#0D6E66] hover:bg-[#09564F] text-white text-xs font-bold cursor-pointer"
-            >
-              Tìm
-            </button>
-          </div>
-        </form>
 
         {/* Auth & Role Action Buttons */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -294,45 +308,47 @@ export function Navbar({
         </div>
       </div>
 
-      {/* Mobile Clean Tier-2 Search & Ward Picker (< md) */}
-      <div className="md:hidden px-4 pb-2.5 flex items-center gap-2">
-        <select
-          value={selectedWardId ?? ''}
-          onChange={(e) => {
-            onSelectWard(e.target.value ? Number(e.target.value) : null);
-            onNavigateDirectory();
-          }}
-          aria-label="Chọn khu vực"
-          className="h-9 max-w-[135px] px-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#1E293B] outline-none shrink-0"
-        >
-          <option value="">Tất cả KV</option>
-          {wards.map((w) => (
-            <option key={w.wardId} value={w.wardId}>
-              {w.name}
-            </option>
-          ))}
-        </select>
+      {/* Mobile Clean Tier-2 Search & Ward Picker (< md, hidden on Landing where Hero has search) */}
+      {!hideSearch && (
+        <div className="md:hidden px-4 pb-2.5 flex items-center gap-2">
+          <select
+            value={selectedWardId ?? ''}
+            onChange={(e) => {
+              onSelectWard(e.target.value ? Number(e.target.value) : null);
+              onNavigateDirectory();
+            }}
+            aria-label="Chọn khu vực"
+            className="h-9 max-w-[135px] px-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#1E293B] outline-none shrink-0"
+          >
+            <option value="">Tất cả KV</option>
+            {wards.map((w) => (
+              <option key={w.wardId} value={w.wardId}>
+                {w.name}
+              </option>
+            ))}
+          </select>
 
-        <form onSubmit={handleSubmit} className="flex-1 min-w-0">
-          <div className="relative flex items-center">
-            <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 pointer-events-none" />
-            <input
-              type="text"
-              value={localSearch}
-              onChange={(e) => setLocalSearch(e.target.value)}
-              aria-label="Tìm phòng trọ"
-              placeholder="Tìm trường, KCN, giá..."
-              className="w-full h-9 pl-8 pr-14 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#0D6E66] outline-none text-xs text-[#0F172A]"
-            />
-            <button
-              type="submit"
-              className="absolute right-1 h-7 px-2.5 rounded-md bg-[#0F766E] text-white text-xs font-bold cursor-pointer"
-            >
-              Tìm
-            </button>
-          </div>
-        </form>
-      </div>
+          <form onSubmit={handleSubmit} className="flex-1 min-w-0">
+            <div className="relative flex items-center">
+              <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-2.5 pointer-events-none" />
+              <input
+                type="text"
+                value={localSearch}
+                onChange={(e) => setLocalSearch(e.target.value)}
+                aria-label="Tìm phòng trọ"
+                placeholder="Tìm trường, KCN, #P102..."
+                className="w-full h-9 pl-8 pr-14 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#0D6E66] outline-none text-xs text-[#0F172A]"
+              />
+              <button
+                type="submit"
+                className="absolute right-1 h-7 px-2.5 rounded-md bg-[#0F766E] text-white text-xs font-bold cursor-pointer"
+              >
+                Tìm
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </header>
   );
 }

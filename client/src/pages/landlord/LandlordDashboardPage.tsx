@@ -2270,7 +2270,7 @@ export function LandlordDashboardPage({
   return (
     <div className="min-h-screen bg-[#F8FAFC] relative">
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-[#0F172A] text-white text-sm font-semibold shadow-md flex items-center gap-3">
+        <div className="fixed bottom-20 right-5 z-50 px-4 py-3 rounded-xl bg-[#0F172A] text-white text-sm font-semibold shadow-lg flex items-center gap-3">
           <CheckCircle2 className="w-4 h-4 text-[#4ADE80] shrink-0" />
           <span>{toast.msg}</span>
           {toast.undoRoom && (

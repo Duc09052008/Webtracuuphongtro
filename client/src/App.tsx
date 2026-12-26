@@ -709,6 +709,7 @@ export function App() {
           siteConfig={bootstrap.siteConfig}
           selectedWardId={null}
           searchQuery={filters.q}
+          hideSearch
           onSelectWard={handleSelectWardFromNav}
           onSearchSubmit={handleGlobalSearch}
           onNavigateHome={() => navigate({ name: 'landing' }, '/')}
@@ -739,6 +740,7 @@ export function App() {
         siteConfig={bootstrap.siteConfig}
         selectedWardId={filters.wardIds.length === 1 ? filters.wardIds[0] : null}
         searchQuery={filters.q}
+        hideSearch={route.name === 'landing'}
         onSelectWard={handleSelectWardFromNav}
         onSearchSubmit={handleGlobalSearch}
         onNavigateHome={() => navigate({ name: 'landing' }, '/')}
