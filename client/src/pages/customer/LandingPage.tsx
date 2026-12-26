@@ -98,6 +98,9 @@ export function LandingPage({
   const [heroQuery, setHeroQuery] = useState('');
   const [heroSlide, setHeroSlide] = useState(0);
   const [glidePaused, setGlidePaused] = useState(false);
+  const [glideProgress, setGlideProgress] = useState(0);
+  const glideRef = useRef<HTMLDivElement | null>(null);
+  const glideHoveredRef = useRef(false);
   const [wizLandmarkId, setWizLandmarkId] = useState<string>('');
   const [wizPrice, setWizPrice] = useState<PriceRangeKey | ''>('');
   const [wizPriority, setWizPriority] = useState<'avail' | 'mezzanine' | 'free_hours'>('avail');
@@ -110,6 +113,56 @@ export function LandingPage({
     }, 5800);
     return () => window.clearInterval(timer);
   }, []);
+
+  const syncGlideProgress = () => {
+    const el = glideRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    if (maxScroll <= 0) {
+      setGlideProgress(0);
+      return;
+    }
+    setGlideProgress(Math.round((el.scrollLeft / maxScroll) * 100));
+  };
+
+  const scrollGlideBy = (direction: -1 | 1) => {
+    const el = glideRef.current;
+    if (!el) return;
+    const step = Math.max(300, Math.round(el.clientWidth * 0.65));
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    if (direction === 1 && el.scrollLeft >= maxScroll - 12) {
+      el.scrollTo({ left: 0, behavior: 'smooth' });
+    } else if (direction === -1 && el.scrollLeft <= 12) {
+      el.scrollTo({ left: maxScroll, behavior: 'smooth' });
+    } else {
+      el.scrollBy({ left: direction * step, behavior: 'smooth' });
+    }
+  };
+
+  const handleGlideSliderChange = (pct: number) => {
+    setGlideProgress(pct);
+    const el = glideRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    el.scrollTo({ left: (pct / 100) * maxScroll, behavior: 'auto' });
+  };
+
+  useEffect(() => {
+    if (glidePaused) return;
+    const timer = window.setInterval(() => {
+      if (glideHoveredRef.current) return;
+      const el = glideRef.current;
+      if (!el) return;
+      const maxScroll = el.scrollWidth - el.clientWidth;
+      if (maxScroll <= 0) return;
+      if (el.scrollLeft >= maxScroll - 12) {
+        el.scrollTo({ left: 0, behavior: 'smooth' });
+      } else {
+        el.scrollBy({ left: 340, behavior: 'smooth' });
+      }
+    }, 3600);
+    return () => window.clearInterval(timer);
+  }, [glidePaused]);
 
   const HOME_PAGE_SIZE = 6;
   const totalHomePages = Math.max(1, Math.ceil(recentAvailableRooms.length / HOME_PAGE_SIZE));
@@ -427,9 +480,9 @@ export function LandingPage({
         </div>
       </div>
 
-      {/* Animated Horizontal Photo Glide Gallery ("Không gian thực tế") */}
-      <section className="py-10 bg-gradient-to-b from-white to-[#F6F8F9] border-b border-slate-200/70 overflow-hidden">
-        <div className="max-w-[1220px] mx-auto px-4 lg:px-6 mb-5 flex flex-wrap items-end justify-between gap-3">
+      {/* Interactive Horizontal Photo Glide Gallery ("Không gian thực tế") */}
+      <section className="py-8 bg-gradient-to-b from-white to-[#F6F8F9] border-b border-slate-200/70">
+        <div className="max-w-[1220px] mx-auto px-4 lg:px-6 mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#0D6E66]">
               Trải nghiệm thực tế
@@ -439,13 +492,31 @@ export function LandingPage({
             </h2>
           </div>
           <div className="flex items-center gap-2">
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => scrollGlideBy(-1)}
+                aria-label="Lướt ảnh sang trái"
+                className="nexus-btn w-9 h-9 rounded-full bg-white border border-slate-200 hover:border-[#0D6E66] text-[#334155] hover:text-[#0D6E66] flex items-center justify-center cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollGlideBy(1)}
+                aria-label="Lướt ảnh sang phải"
+                className="nexus-btn w-9 h-9 rounded-full bg-white border border-slate-200 hover:border-[#0D6E66] text-[#334155] hover:text-[#0D6E66] flex items-center justify-center cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => setGlidePaused((p) => !p)}
               className="nexus-btn h-9 px-3.5 rounded-full bg-white border border-slate-200 hover:border-[#0D6E66] text-xs font-bold text-[#334155] hover:text-[#0D6E66] inline-flex items-center gap-1.5 cursor-pointer"
             >
               {glidePaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-              <span>{glidePaused ? 'Tiếp tục lướt' : 'Tạm dừng lướt'}</span>
+              <span>{glidePaused ? 'Tự lướt' : 'Tạm dừng'}</span>
             </button>
             <button
               type="button"
@@ -458,21 +529,24 @@ export function LandingPage({
           </div>
         </div>
 
-        <div className="nexus-glide-viewport relative overflow-hidden">
-          {/* Soft edge fade masks */}
-          <div className="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-20 bg-gradient-to-r from-[#F8FAFB] to-transparent z-10" />
-          <div className="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-20 bg-gradient-to-l from-[#F8FAFB] to-transparent z-10" />
-
+        <div className="max-w-[1220px] mx-auto px-4 lg:px-6">
           <div
-            className="nexus-glide-track gap-4 px-4"
-            style={glidePaused ? { animationPlayState: 'paused' } : undefined}
+            ref={glideRef}
+            onScroll={syncGlideProgress}
+            onMouseEnter={() => {
+              glideHoveredRef.current = true;
+            }}
+            onMouseLeave={() => {
+              glideHoveredRef.current = false;
+            }}
+            className="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-3 no-scrollbar"
           >
-            {[...showcaseItems, ...showcaseItems].map((item, idx) => (
+            {showcaseItems.map((item) => (
               <button
-                key={`${item.id}-${idx}`}
+                key={item.id}
                 type="button"
                 onClick={() => (item.room ? onOpenDetail(item.room) : onBrowseAllAvailable())}
-                className="group relative w-[290px] sm:w-[340px] aspect-[16/10] rounded-2xl overflow-hidden border border-slate-200/80 bg-slate-900 shadow-sm hover:shadow-xl transition-all duration-300 shrink-0 text-left cursor-pointer"
+                className="snap-start group relative w-[285px] sm:w-[325px] aspect-[16/10] rounded-2xl overflow-hidden border border-slate-200/80 bg-slate-900 shadow-sm hover:shadow-xl transition-all duration-300 shrink-0 text-left cursor-pointer"
               >
                 <img
                   src={item.image}
@@ -482,10 +556,10 @@ export function LandingPage({
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/20 to-transparent" />
                 <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                  <span className="px-2.5 py-1 rounded-full bg-white/92 backdrop-blur-md text-[11px] font-extrabold text-[#0D6E66] shadow-xs">
+                  <span className="px-2.5 py-1 rounded-full bg-white text-[11px] font-extrabold text-[#0D6E66] shadow-xs">
                     {item.badge}
                   </span>
-                  <span className="px-2.5 py-1 rounded-full bg-slate-900/75 backdrop-blur-md text-[11px] font-extrabold text-white nexus-num border border-white/15">
+                  <span className="px-2.5 py-1 rounded-full bg-slate-900/85 text-[11px] font-extrabold text-white nexus-num border border-white/15">
                     {item.priceLabel}
                   </span>
                 </div>
@@ -497,6 +571,23 @@ export function LandingPage({
                 </div>
               </button>
             ))}
+          </div>
+
+          {/* Interactive Horizontal Scrollbar / Glide Track */}
+          <div className="mt-2 flex items-center gap-3">
+            <span className="text-[11px] font-semibold text-slate-500 shrink-0">Kéo thanh để lướt</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={glideProgress}
+              onChange={(e) => handleGlideSliderChange(Number(e.target.value))}
+              aria-label="Thanh lướt xem không gian phòng trọ"
+              className="flex-1 h-1.5 rounded-full appearance-none bg-slate-200 accent-[#0D6E66] cursor-pointer"
+            />
+            <span className="text-[11px] font-bold text-[#0D6E66] nexus-num w-9 text-right shrink-0">
+              {glideProgress}%
+            </span>
           </div>
         </div>
       </section>

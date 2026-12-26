@@ -1,5 +1,4 @@
 import {
-  Bookmark,
   Building2,
   ChevronDown,
   LogIn,
@@ -7,6 +6,7 @@ import {
   MapPin,
   Search,
   ShieldAlert,
+  User,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -246,10 +246,10 @@ export function Navbar({
                 <button
                   type="button"
                   onClick={onNavigateSaved}
-                  className="nexus-btn inline-flex items-center gap-1.5 h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl border border-slate-200 hover:border-[#0D6E66] hover:bg-[#ECFDF8] text-xs sm:text-sm font-bold text-[#0D6E66] cursor-pointer"
+                  className="nexus-btn inline-flex items-center gap-1.5 h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl bg-gradient-to-r from-[#0D6E66] to-[#0F766E] hover:from-[#09564F] hover:to-[#0D6E66] text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer"
                 >
-                  <Bookmark className="w-4 h-4" />
-                  <span>Tin đã lưu</span>
+                  <User className="w-4 h-4" />
+                  <span>Tài khoản của tôi</span>
                 </button>
               )}
 
@@ -275,13 +275,27 @@ export function Navbar({
                 </button>
               )}
 
-              <div className="hidden md:flex items-center gap-2.5 pl-3 border-l border-[#E2E8F0]">
-                <div className="leading-tight text-right">
-                  <div className="text-xs font-bold text-[#0F172A] whitespace-nowrap">
-                    {currentUser.fullName.split(/[–-]/)[0].trim()}
+              <div className="hidden md:flex items-center gap-2 pl-3 border-l border-[#E2E8F0]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (currentUser.role === 'ADMIN') onNavigateAdmin();
+                    else if (currentUser.role === 'LANDLORD') onNavigateLandlord();
+                    else onNavigateSaved();
+                  }}
+                  title="Mở trang cá nhân"
+                  className="flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer text-right"
+                >
+                  <div className="leading-tight">
+                    <div className="text-xs font-bold text-[#0F172A] whitespace-nowrap">
+                      {currentUser.fullName.split(/[–-]/)[0].trim()}
+                    </div>
+                    <div className="text-[11px] font-semibold text-[#0D6E66] whitespace-nowrap">{roleBadgeLabel}</div>
                   </div>
-                  <div className="text-xs font-semibold text-[#0F766E] whitespace-nowrap">{roleBadgeLabel}</div>
-                </div>
+                  <div className="w-8 h-8 rounded-full bg-[#0D6E66] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                    {(currentUser.fullName.trim().split(/\s+/).pop()?.[0] ?? 'U').toUpperCase()}
+                  </div>
+                </button>
                 <button
                   type="button"
                   onClick={onLogout}

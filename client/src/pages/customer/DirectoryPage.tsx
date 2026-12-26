@@ -13,9 +13,7 @@ import {
   LayoutGrid,
   List,
   PawPrint,
-  Plus,
   RotateCcw,
-  Search,
   ShieldCheck,
   SlidersHorizontal,
   Snowflake,
@@ -118,7 +116,6 @@ export function DirectoryPage({
   const [showAllWards, setShowAllWards] = useState(false);
   const [showAllLandmarks, setShowAllLandmarks] = useState(false);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
-  const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   useEffect(() => {
     setPage(1);
@@ -347,32 +344,8 @@ export function DirectoryPage({
             </button>
           </div>
 
-          {/* Quick Keyword Filter inside Sidebar */}
-          <div className="mt-4">
-            <div className="relative flex items-center">
-              <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 pointer-events-none" />
-              <input
-                type="text"
-                value={filters.q}
-                onChange={(e) => updateFilters({ q: e.target.value })}
-                placeholder="Tìm tên đường, KCN, trường..."
-                className="w-full h-9 pl-8 pr-7 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#0F766E] outline-none text-xs text-[#0F172A]"
-              />
-              {filters.q && (
-                <button
-                  type="button"
-                  onClick={() => updateFilters({ q: '' })}
-                  className="absolute right-2 text-[#475569] hover:text-[#334155] cursor-pointer"
-                  aria-label="Xóa từ khóa"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Only Available Switch (flat divider block, no nested card) */}
-          <div className="mt-4 py-3.5 border-y border-[#E2E8F0] flex items-center justify-between gap-2">
+          {/* Only Available Switch (flat divider block, no duplicate search box) */}
+          <div className="mt-3.5 py-3 border-b border-[#E2E8F0] flex items-center justify-between gap-2">
             <div>
               <div className="text-[13px] font-bold text-[#14532D]">Chỉ hiện phòng còn trống</div>
               <div className="text-xs text-[#15803D]">Ẩn các phòng đã nhận cọc</div>
@@ -638,34 +611,14 @@ export function DirectoryPage({
 
         {/* Main Content Area */}
         <div id="directory-results" className="flex-1 min-w-0 w-full">
-          {/* Quick Category Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-2">
-            {CATEGORY_TABS.map((tab) => (
-              <button
-                key={tab.label}
-                type="button"
-                onClick={() => updateFilters({ categoryTag: tab.key })}
-                className={`shrink-0 h-9 px-3.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
-                  filters.categoryTag === tab.key
-                    ? 'bg-[#0F766E] border-[#0F766E] text-white'
-                    : 'bg-white border-[#E2E8F0] text-[#475569] hover:border-[#0F766E]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Results Header Card */}
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 mb-5 shadow-2xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {/* Unified Compact Results & Category Header (zero stacked redundant boxes) */}
+          <div className="nexus-surface rounded-2xl p-4 mb-5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div>
-                <h1 className="text-lg sm:text-[21px] font-extrabold text-[#0F172A] tracking-tight">
-                  Danh sách phòng trọ khu vực {selectedAreaHeading}
+                <h1 className="text-lg sm:text-[20px] font-extrabold text-[#0F172A] tracking-tight">
+                  Phòng trọ khu vực {selectedAreaHeading}{' '}
+                  <span className="text-sm font-bold text-[#0D6E66] nexus-num">({totalCount} phòng)</span>
                 </h1>
-                <p className="mt-0.5 text-xs sm:text-sm text-[#64748B]">
-                  Hiển thị <strong className="text-[#0F172A]">{totalCount}</strong> phòng phù hợp theo yêu cầu của bạn
-                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -675,7 +628,7 @@ export function DirectoryPage({
                     updateFilters({ sort: e.target.value as DirectoryFilters['sort'] })
                   }
                   aria-label="Sắp xếp phòng"
-                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-xs sm:text-sm font-semibold text-[#0F172A] outline-none focus:border-[#0F766E] cursor-pointer"
+                  className="h-9 px-3 rounded-lg border border-slate-200 bg-[#F8FAFC] text-xs sm:text-sm font-semibold text-[#0F172A] outline-none focus:border-[#0D6E66] cursor-pointer"
                 >
                   <option value="updated_desc">Mới nhất</option>
                   <option value="price_asc">Giá thấp đến cao</option>
@@ -683,8 +636,7 @@ export function DirectoryPage({
                   <option value="distance_asc">Gần trường/KCN nhất</option>
                 </select>
 
-                {/* Grid / List View Switcher (flat non-nested buttons) */}
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => setViewMode('grid')}
@@ -692,8 +644,8 @@ export function DirectoryPage({
                     title="Dạng lưới"
                     className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
                       viewMode === 'grid'
-                        ? 'bg-[#0F766E] border-[#0F766E] text-white'
-                        : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#334155] hover:border-[#0F766E]'
+                        ? 'bg-[#0D6E66] border-[#0D6E66] text-white'
+                        : 'bg-[#F8FAFC] border-slate-200 text-[#334155] hover:border-[#0D6E66]'
                     }`}
                   >
                     <LayoutGrid className="w-4 h-4" />
@@ -705,8 +657,8 @@ export function DirectoryPage({
                     title="Dạng danh sách"
                     className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
                       viewMode === 'list'
-                        ? 'bg-[#0F766E] border-[#0F766E] text-white'
-                        : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#334155] hover:border-[#0F766E]'
+                        ? 'bg-[#0D6E66] border-[#0D6E66] text-white'
+                        : 'bg-[#F8FAFC] border-slate-200 text-[#334155] hover:border-[#0D6E66]'
                     }`}
                   >
                     <List className="w-4 h-4" />
@@ -715,124 +667,51 @@ export function DirectoryPage({
               </div>
             </div>
 
-            {/* Active Filter Chips */}
-            <div className="mt-3.5 pt-3.5 border-t border-[#F1F5F9] flex flex-wrap items-center gap-2">
-              <span className="text-xs text-[#64748B] font-medium">Đang lọc:</span>
-              {activeChips.length === 0 ? (
-                <span className="text-xs font-medium text-[#475569]">Tất cả phòng hệ thống</span>
-              ) : (
-                activeChips.map((chip) => (
+            {/* Inline Quick Category Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+              {CATEGORY_TABS.map((tab) => (
+                <button
+                  key={tab.label}
+                  type="button"
+                  onClick={() => updateFilters({ categoryTag: tab.key })}
+                  className={`nexus-btn shrink-0 h-8 px-3 rounded-full text-xs font-bold border cursor-pointer ${
+                    filters.categoryTag === tab.key
+                      ? 'bg-[#0D6E66] border-[#0D6E66] text-white'
+                      : 'bg-[#F8FAFC] border-slate-200 text-[#475569] hover:border-[#0D6E66] hover:text-[#0D6E66]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Active Filter Chips (only shown when filters are active) */}
+            {activeChips.length > 0 && (
+              <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-[#64748B] font-medium mr-0.5">Đang lọc:</span>
+                {activeChips.map((chip) => (
                   <button
                     key={chip.id}
                     type="button"
                     onClick={chip.onRemove}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F0FDFA] border border-[#99F6E4] text-xs font-semibold text-[#0F766E] hover:bg-[#CCFBF1] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-semibold text-[#0F172A] hover:border-red-300 hover:text-red-700 transition-colors cursor-pointer"
                   >
                     <span>{chip.label}</span>
                     <X className="w-3 h-3" />
                   </button>
-                ))
-              )}
-
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setQuickAddOpen((p) => !p)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-xs font-bold text-[#004EC4] transition-colors cursor-pointer"
-                >
-                  <Plus className="w-3 h-3" />
-                  <span>Thêm tiêu chí</span>
-                </button>
-
-                {quickAddOpen && (
-                  <>
-                    <div className="fixed inset-0 z-20" onClick={() => setQuickAddOpen(false)} />
-                    <div className="absolute left-0 mt-2 w-72 sm:w-80 rounded-2xl bg-white border border-[#E2E8F0] shadow-md p-3.5 z-30 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-extrabold text-[#0F172A]">Chọn nhanh tiêu chí lọc</span>
-                        <button
-                          type="button"
-                          onClick={() => setQuickAddOpen(false)}
-                          className="p-1 text-[#475569] hover:text-[#334155] cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-
-                      <div className="flex flex-wrap gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => updateFilters({ onlyAvailable: !filters.onlyAvailable })}
-                          className={`px-2.5 py-1 rounded-full text-xs font-bold border cursor-pointer ${
-                            filters.onlyAvailable
-                              ? 'bg-[#15803D] border-[#15803D] text-white'
-                              : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#334155]'
-                          }`}
-                        >
-                          Chỉ phòng còn trống
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateFilters({
-                              maxDistance: filters.maxDistance === 1000 ? null : 1000,
-                            })
-                          }
-                          className={`px-2.5 py-1 rounded-full text-xs font-bold border cursor-pointer ${
-                            filters.maxDistance === 1000
-                              ? 'bg-[#0F766E] border-[#0F766E] text-white'
-                              : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#334155]'
-                          }`}
-                        >
-                          Bán kính &lt; 1km
-                        </button>
-                        {PRICE_OPTIONS.map((opt) => (
-                          <button
-                            key={opt.key}
-                            type="button"
-                            onClick={() => togglePrice(opt.key)}
-                            className={`px-2.5 py-1 rounded-full text-xs font-bold border cursor-pointer ${
-                              filters.priceRanges.includes(opt.key)
-                                ? 'bg-[#0F766E] border-[#0F766E] text-white'
-                                : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#334155]'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                        {filterableAmenities.map((am) => (
-                          <button
-                            key={am.amenityId}
-                            type="button"
-                            onClick={() => toggleAmenity(am.code)}
-                            className={`px-2.5 py-1 rounded-full text-xs font-bold border cursor-pointer ${
-                              filters.amenityCodes.includes(am.code)
-                                ? 'bg-[#0F766E] border-[#0F766E] text-white'
-                                : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#334155]'
-                            }`}
-                          >
-                            {am.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {activeChips.length > 0 && (
+                ))}
                 <button
                   type="button"
                   onClick={() => {
                     setPage(1);
                     onResetFilters();
                   }}
-                  className="text-xs font-semibold text-[#64748B] hover:text-[#DC2626] ml-auto cursor-pointer"
+                  className="text-xs font-bold text-[#0D6E66] hover:text-red-600 ml-auto cursor-pointer"
                 >
-                  Xóa tất cả
+                  Xóa lọc
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
           {/* Room Grid or List */}
