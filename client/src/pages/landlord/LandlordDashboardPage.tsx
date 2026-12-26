@@ -52,6 +52,7 @@ import {
   verifyQuickPin,
 } from '../../api';
 import { ChangePasswordModal } from '../../components/ChangePasswordModal';
+import { ConsoleButton, FilterPill, KpiCard } from '../../components/ConsoleUI';
 import { NexusLogo } from '../../components/Icons';
 import type {
   Amenity,
@@ -248,6 +249,8 @@ export function LandlordDashboardPage({
       setRejectionNotes(res.rejectionNotes ?? {});
       setServerSuggestedCode(res.nextSuggestedRoomCode ?? null);
       setTrustStats(res.trustStats ?? null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể tải danh sách phòng. Vui lòng đăng nhập lại.');
     } finally {
       setLoading(false);
     }
@@ -870,33 +873,29 @@ export function LandlordDashboardPage({
                   { key: 'BOOKED', label: `Đã nhận cọc (${summary.bookedRooms})` },
                 ] as const
               ).map((tab) => (
-                <button
+                <FilterPill
                   key={tab.key}
-                  type="button"
+                  active={statusTab === tab.key}
                   onClick={() => setStatusTab(tab.key)}
-                  className={`h-9 px-3.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap ${
-                    statusTab === tab.key
-                      ? 'bg-[#0F172A] border-[#0F172A] text-white'
-                      : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#334155] hover:border-[#0F766E]'
-                  }`}
                 >
                   {tab.label}
-                </button>
+                </FilterPill>
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowMoreFilters((p) => !p)}
-              className={`h-9 px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
+            <ConsoleButton
+              variant={
                 showMoreFilters || approvalTab !== 'ALL' || landmarkFilter !== 'ALL' || roomSort !== 'updated_desc'
-                  ? 'bg-[#F0FDFA] border-[#0F766E] text-[#0F766E]'
-                  : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#475569] hover:border-[#0F766E]/40'
-              }`}
+                  ? 'soft'
+                  : 'secondary'
+              }
+              size="sm"
+              onClick={() => setShowMoreFilters((p) => !p)}
+              className="shrink-0"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>Lọc nâng cao</span>
-            </button>
+            </ConsoleButton>
 
             {summary.availableRooms > 0 && (
               <button
@@ -1528,44 +1527,30 @@ export function LandlordDashboardPage({
 
     return (
       <div className="space-y-5">
-        {/* KPI summary with real SQL Money totals */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          <div className="nexus-surface nexus-card-lift rounded-2xl border-l-4 border-l-[#0D6E66] p-5 sm:p-6 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#475569]">Phòng đang có khách ở</p>
-              <p className="mt-2 text-3xl font-extrabold text-[#0F172A] nexus-num">{tenants.length}</p>
-              <p className="mt-1.5 text-xs text-[#64748B] nexus-num">/{summary.totalRooms} tổng phòng quản lý</p>
-            </div>
-            <div className="w-12 h-12 rounded-2xl bg-[#ECFDF8] border border-[#CCFBF1] text-[#0D6E66] flex items-center justify-center">
-              <Users className="w-6 h-6" />
-            </div>
-          </div>
-
-          <div className="nexus-surface nexus-card-lift rounded-2xl border-l-4 border-l-[#D97706] p-5 sm:p-6 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.06em] text-amber-800">Chờ thu ({totalUnpaidCount} phiếu)</p>
-              <p className="mt-2 text-2xl sm:text-3xl font-extrabold text-amber-700 nexus-num">
-                {formatMoney(totalPendingAmount)}
-              </p>
-              <p className="mt-1.5 text-xs text-amber-800/90">Chưa đóng hoặc chờ xác nhận</p>
-            </div>
-            <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-700 flex items-center justify-center">
-              <Receipt className="w-6 h-6" />
-            </div>
-          </div>
-
-          <div className="nexus-surface nexus-card-lift rounded-2xl border-l-4 border-l-[#15803D] p-5 sm:p-6 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#15803D]">Đã thu ({totalPaidCount} phiếu)</p>
-              <p className="mt-2 text-2xl sm:text-3xl font-extrabold text-[#15803D] nexus-num">
-                {formatMoney(totalCollectedAmount)}
-              </p>
-              <p className="mt-1.5 text-xs text-[#15803D]/90">Tổng tiền phòng &amp; điện nước đã thu</p>
-            </div>
-            <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] border border-[#BBF7D0] text-[#15803D] flex items-center justify-center">
-              <CheckCircle2 className="w-6 h-6" />
-            </div>
-          </div>
+        {/* KPI summary with shared KpiCard */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <KpiCard
+            label="Phòng đang có khách ở"
+            value={tenants.length}
+            unit={`/ ${summary.totalRooms} phòng`}
+            subtext="Đang quản lý hợp đồng & điện nước"
+            tone="emerald"
+            icon={<Users className="w-5 h-5" />}
+          />
+          <KpiCard
+            label={`Chờ thu (${totalUnpaidCount} phiếu)`}
+            value={formatMoney(totalPendingAmount)}
+            subtext="Chưa đóng hoặc chờ xác nhận"
+            tone="amber"
+            icon={<Receipt className="w-5 h-5" />}
+          />
+          <KpiCard
+            label={`Đã thu (${totalPaidCount} phiếu)`}
+            value={formatMoney(totalCollectedAmount)}
+            subtext="Tổng tiền phòng & điện nước đã thu"
+            tone="emerald"
+            icon={<CheckCircle2 className="w-5 h-5" />}
+          />
         </section>
 
         {/* Unassigned booked rooms quick prompt */}
@@ -2381,47 +2366,46 @@ export function LandlordDashboardPage({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold text-[#0F172A] bg-[#F0FDF4] border border-[#BBF7D0] px-2.5 py-1 rounded-full">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="hidden xl:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-semibold text-[#334155] bg-slate-50 border border-slate-200">
                   <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
-                  Hotline Zalo: {currentUser.zaloPhone || currentUser.phone}
+                  Zalo: <strong className="text-[#0F172A]">{currentUser.zaloPhone || currentUser.phone}</strong>
                 </span>
-                <button
-                  type="button"
+                <ConsoleButton
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setPinLocked(true)}
-                  className="lg:hidden h-8 px-2.5 rounded-lg border border-[#E2E8F0] text-xs font-semibold text-[#64748B] inline-flex items-center gap-1 cursor-pointer"
+                  className="lg:hidden"
                 >
                   <Lock className="w-3.5 h-3.5" />
                   <span>PIN</span>
-                </button>
-                <button
-                  type="button"
+                </ConsoleButton>
+                <ConsoleButton
+                  variant={easyMode ? 'primary' : 'soft'}
+                  size="sm"
                   onClick={toggleEasyMode}
-                  className={`h-9 px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                    easyMode
-                      ? 'bg-[#0F766E] border-[#0F766E] text-white shadow-xs'
-                      : 'bg-[#FFFBEB] border-amber-300 text-amber-900 hover:bg-amber-100'
-                  }`}
                   title="Phóng to chữ và nút bấm rõ ràng cho cô/chú chủ trọ lớn tuổi"
                 >
-                  <span>{easyMode ? '✓ Đang bật: Chế độ Chữ To' : 'Chế độ Chữ To · Dễ Dùng'}</span>
-                </button>
-                <button
-                  type="button"
+                  <span>{easyMode ? '✓ Chế độ Chữ To' : 'Chế độ Chữ To'}</span>
+                </ConsoleButton>
+                <ConsoleButton
+                  variant="secondary"
+                  size="sm"
                   onClick={onNavigateDirectory ?? onNavigateHome}
-                  className="h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-xs font-bold text-[#0F172A] inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <span>Xem giao diện tìm kiếm</span>
-                </button>
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Xem trang khách</span>
+                </ConsoleButton>
                 {onLogout && (
-                  <button
-                    type="button"
+                  <ConsoleButton
+                    variant="danger"
+                    size="sm"
                     onClick={onLogout}
-                    className="lg:hidden h-9 px-2.5 rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-xs font-bold text-[#DC2626] inline-flex items-center gap-1 cursor-pointer"
+                    className="lg:hidden"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                     <span>Thoát</span>
-                  </button>
+                  </ConsoleButton>
                 )}
               </div>
             </div>
@@ -2474,34 +2458,22 @@ export function LandlordDashboardPage({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={onNavigateHome}
-                  className="nexus-btn h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-[#334155] inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Trang khách</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportCsv}
-                  className="nexus-btn h-10 px-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-[#0F172A] inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <FileSpreadsheet className="w-4 h-4 text-[#15803D]" />
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <ConsoleButton variant="secondary" size="md" onClick={handleExportCsv}>
+                  <FileSpreadsheet className="w-4 h-4 text-[#0D6E66]" />
                   <span>Xuất Excel</span>
-                </button>
-                <button
-                  type="button"
+                </ConsoleButton>
+                <ConsoleButton
+                  variant="primary"
+                  size="md"
                   onClick={() => {
                     setEditingRoom(null);
                     setModalOpen(true);
                   }}
-                  className="nexus-btn h-10 px-5 rounded-xl bg-gradient-to-r from-[#0D6E66] to-[#0F766E] hover:from-[#09564F] hover:to-[#0D6E66] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm hover:shadow-md cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Thêm phòng mới</span>
-                </button>
+                </ConsoleButton>
               </div>
             </section>
 
@@ -2572,88 +2544,42 @@ export function LandlordDashboardPage({
             {/* 3 Accent-Left-Bordered KPI Cards */}
             {navSection === 'rooms' && (
               <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <button
-                  type="button"
+                <KpiCard
+                  label="Tổng số phòng quản lý"
+                  value={summary.totalRooms}
+                  unit="phòng"
+                  subtext="100% đồng bộ máy chủ"
+                  tone="slate"
+                  icon={<Building2 className="w-5 h-5" />}
                   onClick={() => {
                     setStatusTab('ALL');
                     setNavSection('rooms');
                   }}
-                  className={`nexus-surface nexus-card-lift rounded-2xl border-l-4 border-l-slate-700 p-5 sm:p-6 flex items-center justify-between text-left cursor-pointer ${
-                    statusTab === 'ALL' ? 'ring-2 ring-slate-900/10' : ''
-                  }`}
-                >
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#475569]">
-                      Tổng số phòng quản lý
-                    </p>
-                    <div className="mt-2 flex items-baseline gap-1.5">
-                      <span className="text-[32px] leading-none font-extrabold text-[#0F172A] nexus-num">{summary.totalRooms}</span>
-                      <span className="text-xs font-semibold text-[#64748B]">phòng</span>
-                    </div>
-                    <p className="mt-2 text-xs font-medium text-[#475569] flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
-                      100% đồng bộ máy chủ
-                    </p>
-                  </div>
-                  <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                    <Building2 className="w-6 h-6" />
-                  </div>
-                </button>
-
-                <button
-                  type="button"
+                />
+                <KpiCard
+                  label="Còn trống (Hiển thị)"
+                  value={summary.availableRooms}
+                  unit="phòng"
+                  subtext="Đang nhận khách & chat Zalo"
+                  tone="emerald"
+                  icon={<CheckCircle2 className="w-5 h-5" />}
                   onClick={() => {
                     setStatusTab('AVAILABLE');
                     setNavSection('rooms');
                   }}
-                  className={`nexus-surface nexus-card-lift rounded-2xl border-l-4 border-l-[#15803D] p-5 sm:p-6 flex items-center justify-between text-left cursor-pointer ${
-                    statusTab === 'AVAILABLE' ? 'ring-2 ring-[#15803D]/25' : ''
-                  }`}
-                >
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#15803D]">
-                      Còn trống (Hiển thị)
-                    </p>
-                    <div className="mt-2 flex items-baseline gap-1.5">
-                      <span className="text-[32px] leading-none font-extrabold text-[#15803D] nexus-num">{summary.availableRooms}</span>
-                      <span className="text-xs font-semibold text-[#15803D]">phòng</span>
-                    </div>
-                    <p className="mt-2 text-xs font-semibold text-[#15803D]">
-                      Đang nhận khách &amp; chat Zalo
-                    </p>
-                  </div>
-                  <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] border border-[#BBF7D0] text-[#15803D] flex items-center justify-center shrink-0">
-                    <CheckCircle2 className="w-6 h-6" />
-                  </div>
-                </button>
-
-                <button
-                  type="button"
+                />
+                <KpiCard
+                  label="Đã nhận cọc (Tạm ẩn)"
+                  value={summary.bookedRooms}
+                  unit="phòng"
+                  subtext="Đã khóa nút liên hệ tự động"
+                  tone="rose"
+                  icon={<Lock className="w-5 h-5" />}
                   onClick={() => {
                     setStatusTab('BOOKED');
                     setNavSection('rooms');
                   }}
-                  className={`nexus-surface nexus-card-lift rounded-2xl border-l-4 border-l-[#DC2626] p-5 sm:p-6 flex items-center justify-between text-left cursor-pointer ${
-                    statusTab === 'BOOKED' ? 'ring-2 ring-[#B91C1C]/25' : ''
-                  }`}
-                >
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-[0.06em] text-[#991B1B]">
-                      Đã nhận cọc (Tạm ẩn)
-                    </p>
-                    <div className="mt-2 flex items-baseline gap-1.5">
-                      <span className="text-[32px] leading-none font-extrabold text-[#B91C1C] nexus-num">{summary.bookedRooms}</span>
-                      <span className="text-xs font-semibold text-[#991B1B]">phòng</span>
-                    </div>
-                    <p className="mt-2 text-xs font-semibold text-[#991B1B] flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#B91C1C]" />
-                      Đã khóa nút liên hệ tự động
-                    </p>
-                  </div>
-                  <div className="w-12 h-12 rounded-2xl bg-[#FEE2E2] border border-[#FECACA] text-[#DC2626] flex items-center justify-center shrink-0">
-                    <Lock className="w-6 h-6" />
-                  </div>
-                </button>
+                />
               </section>
             )}
 

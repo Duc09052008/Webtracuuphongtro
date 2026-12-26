@@ -507,9 +507,43 @@ function saveDb(db: StaticDbState): void {
 }
 
 function currentStaticUser(db: StaticDbState, token: string | null): StoredUser | null {
-  if (!token || !token.startsWith(TOKEN_PREFIX)) return null;
-  const userId = Number(token.slice(TOKEN_PREFIX.length));
-  return db.users.find((u) => u.userId === userId && u.isActive) ?? null;
+  if (!token) return null;
+  if (token.startsWith(TOKEN_PREFIX)) {
+    const userId = Number(token.slice(TOKEN_PREFIX.length));
+    return db.users.find((u) => u.userId === userId && u.isActive) ?? null;
+  }
+  // Gracefully map a live JWT token (e.g., when switching from local SQL server to static demo fallback)
+  const parts = token.split('.');
+  if (parts.length === 3) {
+    try {
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const json = atob(base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '='));
+      const payload = JSON.parse(json) as Record<string, unknown>;
+      const email = String(
+        payload.email ??
+          payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress'] ??
+          ''
+      )
+        .trim()
+        .toLowerCase();
+      if (email) {
+        const byEmail = db.users.find((u) => u.email.toLowerCase() === email && u.isActive);
+        if (byEmail) return byEmail;
+      }
+      const subId = Number(
+        payload.sub ??
+          payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier'] ??
+          0
+      );
+      if (subId > 0) {
+        const byId = db.users.find((u) => u.userId === subId && u.isActive);
+        if (byId) return byId;
+      }
+    } catch {
+      // ignore invalid jwt payload
+    }
+  }
+  return null;
 }
 
 function computeOwnerTrustScore(db: StaticDbState, ownerUserId: number): { trustScore: number; penaltyCount: number } {

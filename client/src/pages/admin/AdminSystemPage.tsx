@@ -61,6 +61,7 @@ import {
   updateUserStatus,
 } from '../../api';
 import { ChangePasswordModal } from '../../components/ChangePasswordModal';
+import { ConsoleButton, FilterPill, KpiCard, type KpiTone } from '../../components/ConsoleUI';
 import { NexusLogo } from '../../components/Icons';
 import type {
   AdminOverviewResponse,
@@ -856,23 +857,19 @@ export function AdminSystemPage({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
+          <div className="flex items-center gap-2">
+            <ConsoleButton
+              variant="dark-glass"
+              size="md"
               onClick={() => setPasswordModalOpen(true)}
-              className="nexus-btn h-10 px-4 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <KeyRound className="w-4 h-4 text-[#5EEAD4]" />
               <span>Đổi mật khẩu</span>
-            </button>
-            <button
-              type="button"
-              onClick={onNavigateHome}
-              className="nexus-btn h-10 px-4 rounded-xl bg-white text-[#071F1E] hover:bg-emerald-50 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
-            >
+            </ConsoleButton>
+            <ConsoleButton variant="secondary" size="md" onClick={onNavigateHome}>
               <ArrowLeft className="w-4 h-4" />
               <span>Xem trang khách</span>
-            </button>
+            </ConsoleButton>
           </div>
         </div>
       </header>
@@ -927,80 +924,92 @@ export function AdminSystemPage({
               )}
             </div>
             {data.stats.pendingRooms > 0 && (
-              <button
-                type="button"
+              <ConsoleButton
+                variant="primary"
+                size="sm"
                 disabled={bulkApproving}
                 onClick={() => {
                   if (window.confirm(`Duyệt hiển thị đồng loạt ${data.stats.pendingRooms} phòng đang chờ?`)) {
                     void handleBulkApprovePending();
                   }
                 }}
-                className="nexus-btn h-8 px-3.5 rounded-lg bg-[#0D6E66] hover:bg-[#09564F] disabled:opacity-50 text-white text-xs font-bold cursor-pointer shrink-0"
+                className="shrink-0"
               >
                 {bulkApproving ? 'Đang duyệt...' : `Duyệt nhanh ${data.stats.pendingRooms} phòng chờ`}
-              </button>
+              </ConsoleButton>
             )}
           </section>
         )}
 
-        {/* System KPI Grid */}
-        <section className="grid grid-cols-2 lg:grid-cols-6 gap-4">
-          {[
-            {
-              label: 'Tổng phòng',
-              val: data.stats.totalRooms,
-              color: 'text-[#0F172A]',
-              accent: 'bg-slate-700',
-              onClick: () => {
-                setTab('rooms');
-                setApprovalFilter('ALL');
-                setAdminStatusFilter('ALL');
-                setAdminOwnerFilter('ALL');
-                setAdminWardFilter('ALL');
+        {/* System KPI Grid (shared KpiCard) */}
+        <section className="grid grid-cols-2 lg:grid-cols-6 gap-3.5">
+          {(
+            [
+              {
+                label: 'Tổng phòng',
+                val: data.stats.totalRooms,
+                tone: 'slate' as KpiTone,
+                onClick: () => {
+                  setTab('rooms');
+                  setApprovalFilter('ALL');
+                  setAdminStatusFilter('ALL');
+                  setAdminOwnerFilter('ALL');
+                  setAdminWardFilter('ALL');
+                },
               },
-            },
-            {
-              label: 'Chờ duyệt',
-              val: data.stats.pendingRooms,
-              color: 'text-amber-600',
-              accent: 'bg-amber-500',
-              onClick: () => {
-                setTab('rooms');
-                setApprovalFilter('PENDING');
-                setAdminStatusFilter('ALL');
-                setAdminOwnerFilter('ALL');
+              {
+                label: 'Chờ duyệt',
+                val: data.stats.pendingRooms,
+                tone: 'amber' as KpiTone,
+                onClick: () => {
+                  setTab('rooms');
+                  setApprovalFilter('PENDING');
+                  setAdminStatusFilter('ALL');
+                  setAdminOwnerFilter('ALL');
+                },
               },
-            },
-            {
-              label: 'Đang trống',
-              val: data.stats.availableApprovedRooms,
-              color: 'text-[#15803D]',
-              accent: 'bg-[#15803D]',
-              onClick: () => {
-                setTab('rooms');
-                setApprovalFilter('APPROVED');
-                setAdminStatusFilter('AVAILABLE');
-                setAdminOwnerFilter('ALL');
+              {
+                label: 'Đang trống',
+                val: data.stats.availableApprovedRooms,
+                tone: 'emerald' as KpiTone,
+                onClick: () => {
+                  setTab('rooms');
+                  setApprovalFilter('APPROVED');
+                  setAdminStatusFilter('AVAILABLE');
+                  setAdminOwnerFilter('ALL');
+                },
               },
-            },
-            { label: 'Chủ trọ', val: data.stats.totalLandlords, color: 'text-[#0D6E66]', accent: 'bg-[#0D6E66]', onClick: () => { setTab('users'); setUserRoleFilter('LANDLORD'); } },
-            { label: 'Kết nối Zalo', val: data.stats.totalInquiries, color: 'text-[#0068FF]', accent: 'bg-[#0068FF]', onClick: () => setTab('inquiries') },
-            { label: 'Báo cáo mở', val: data.stats.openReports, color: 'text-[#DC2626]', accent: 'bg-[#DC2626]', onClick: () => setTab('reports') },
-          ].map((kpi) => (
-            <button
+              {
+                label: 'Chủ trọ',
+                val: data.stats.totalLandlords,
+                tone: 'emerald' as KpiTone,
+                onClick: () => {
+                  setTab('users');
+                  setUserRoleFilter('LANDLORD');
+                },
+              },
+              {
+                label: 'Kết nối Zalo',
+                val: data.stats.totalInquiries,
+                tone: 'sky' as KpiTone,
+                onClick: () => setTab('inquiries'),
+              },
+              {
+                label: 'Báo cáo mở',
+                val: data.stats.openReports,
+                tone: 'rose' as KpiTone,
+                onClick: () => setTab('reports'),
+              },
+            ]
+          ).map((kpi) => (
+            <KpiCard
               key={kpi.label}
-              type="button"
+              label={kpi.label}
+              value={kpi.val}
+              tone={kpi.tone}
+              compact
               onClick={kpi.onClick}
-              className="nexus-surface nexus-card-lift rounded-2xl overflow-hidden text-left cursor-pointer"
-            >
-              <div className={`h-1 w-full ${kpi.accent}`} />
-              <div className="p-4">
-                <div className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#64748B]">
-                  {kpi.label}
-                </div>
-                <div className={`mt-2 text-[26px] leading-none font-extrabold nexus-num ${kpi.color}`}>{kpi.val}</div>
-              </div>
-            </button>
+            />
           ))}
         </section>
 
@@ -1048,7 +1057,7 @@ export function AdminSystemPage({
                 Kiểm duyệt &amp; Danh sách phòng toàn sàn
               </h2>
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {(
                     [
                       { k: 'ALL', label: `Tất cả · ${data.rooms.length}` },
@@ -1057,18 +1066,13 @@ export function AdminSystemPage({
                       { k: 'REJECTED', label: 'Đã từ chối' },
                     ] as const
                   ).map((f) => (
-                    <button
+                    <FilterPill
                       key={f.k}
-                      type="button"
+                      active={approvalFilter === f.k}
                       onClick={() => setApprovalFilter(f.k)}
-                      className={`h-9 px-3 rounded-lg text-xs font-bold cursor-pointer ${
-                        approvalFilter === f.k
-                          ? 'bg-[#0F172A] text-white'
-                          : 'bg-[#F8FAFC] text-[#475569] border border-[#E2E8F0]'
-                      }`}
                     >
                       {f.label}
-                    </button>
+                    </FilterPill>
                   ))}
                 </div>
 
