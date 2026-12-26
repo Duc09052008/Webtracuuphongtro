@@ -489,7 +489,34 @@ function createInitialDb(): StaticDbState {
 function loadDb(): StaticDbState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as StaticDbState;
+    if (raw) {
+      const parsed = JSON.parse(raw) as StaticDbState;
+      if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.rooms)) {
+        // Self-heal stale localStorage schemas so Admin & new oversight modules never break
+        let mutated = false;
+        const adminAccount = parsed.users.find((u) => u.email.toLowerCase() === 'admin@nexus.vn');
+        if (!adminAccount) {
+          const defaults = createInitialDb();
+          const defaultAdmin = defaults.users.find((u) => u.role === 'ADMIN');
+          if (defaultAdmin) {
+            parsed.users.push(defaultAdmin);
+            mutated = true;
+          }
+        } else if (adminAccount.role !== 'ADMIN' || !adminAccount.isActive) {
+          adminAccount.role = 'ADMIN';
+          adminAccount.isActive = true;
+          mutated = true;
+        }
+        if (!Array.isArray(parsed.tenants) || !Array.isArray(parsed.bills)) {
+          const defaults = createInitialDb();
+          if (!Array.isArray(parsed.tenants)) parsed.tenants = defaults.tenants ?? [];
+          if (!Array.isArray(parsed.bills)) parsed.bills = defaults.bills ?? [];
+          mutated = true;
+        }
+        if (mutated) saveDb(parsed);
+        return parsed;
+      }
+    }
   } catch {
     // ignore corrupted storage
   }
@@ -1890,7 +1917,11 @@ export const staticApi = {
           };
         }),
       bills: [...(db.bills ?? [])]
-        .sort((a, b) => Number(a.isPaid) - Number(b.isPaid) || b.createdAt.localeCompare(a.createdAt))
+        .sort(
+          (a, b) =>
+            Number(Boolean(a.isPaid)) - Number(Boolean(b.isPaid)) ||
+            String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? ''))
+        )
         .map((b) => {
           const rm = db.rooms.find((r) => r.roomId === b.roomId);
           const ow = rm ? db.users.find((u) => u.userId === rm.ownerUserId) : undefined;

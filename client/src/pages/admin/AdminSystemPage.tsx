@@ -806,21 +806,23 @@ export function AdminSystemPage({
         <div className="max-w-md w-full bg-white rounded-2xl border border-[#FECACA] p-6 text-center space-y-3 shadow-sm">
           <h1 className="text-lg font-extrabold text-[#0F172A]">Không thể tải dữ liệu Quản trị viên</h1>
           <p className="text-sm text-[#475569]">{loadError}</p>
-          <div className="flex justify-center gap-2 pt-2">
-            <button
-              type="button"
-              onClick={loadOverview}
-              className="h-10 px-4 rounded-xl bg-[#0F766E] text-white text-sm font-bold cursor-pointer"
-            >
+          <div className="flex flex-wrap justify-center gap-2 pt-2">
+            <ConsoleButton variant="primary" size="md" onClick={loadOverview}>
               Thử tải lại
-            </button>
-            <button
-              type="button"
-              onClick={onNavigateHome}
-              className="h-10 px-4 rounded-xl border border-[#CBD5E1] text-sm font-semibold text-[#334155] cursor-pointer"
+            </ConsoleButton>
+            <ConsoleButton
+              variant="soft"
+              size="md"
+              onClick={() => {
+                setCustomApiBase(null);
+                window.location.reload();
+              }}
             >
+              Đặt lại kết nối mặc định
+            </ConsoleButton>
+            <ConsoleButton variant="secondary" size="md" onClick={onNavigateHome}>
               Về trang chủ
-            </button>
+            </ConsoleButton>
           </div>
         </div>
       </div>

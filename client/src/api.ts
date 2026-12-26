@@ -62,6 +62,10 @@ function resolveInitialApiBase(): string {
     // ignore storage access issues
   }
   const envUrl = (import.meta.env.VITE_API_URL as string | undefined)?.trim() ?? '';
+  // Ephemeral trycloudflare.com quick-tunnels expire on PC restart; only allow permanent domains from build-time VITE_API_URL
+  if (envUrl && /\.trycloudflare\.com\b/i.test(envUrl)) {
+    return '';
+  }
   return envUrl ? envUrl.replace(/\/+$/, '') : '';
 }
 
@@ -175,16 +179,32 @@ async function requestJson<T>(url: string, init: RequestInit | undefined, fallba
 
   try {
     const targetUrl = customApiBase && url.startsWith('/') ? `${customApiBase}${url}` : url;
-    const res = await fetch(targetUrl, {
-      ...(customApiBase ? { credentials: 'omit' as RequestCredentials } : {}),
-      ...init,
-      headers,
-    });
+    const controller = customApiBase ? new AbortController() : null;
+    const timeoutId = controller ? window.setTimeout(() => controller.abort(), 4500) : null;
+    let res: Response;
+    try {
+      res = await fetch(targetUrl, {
+        ...(customApiBase ? { credentials: 'omit' as RequestCredentials } : {}),
+        ...init,
+        signal: controller?.signal ?? init?.signal,
+        headers,
+      });
+    } finally {
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+    }
     const contentType = res.headers.get('content-type') || '';
 
-    // If static host returns 404 HTML instead of API JSON, switch gracefully to static fallback store
+    // If static host or dead reverse tunnel (e.g. Cloudflare 530/502/503) returns non-JSON HTML, fallback cleanly
     if (!contentType.includes('application/json')) {
-      if (res.status === 404 || res.status === 405 || res.ok) {
+      if (res.status === 404 || res.status === 405 || res.status >= 500 || res.ok) {
+        if (/\.trycloudflare\.com\b/i.test(customApiBase)) {
+          try {
+            localStorage.removeItem(API_BASE_STORAGE_KEY);
+          } catch {
+            // ignore
+          }
+          customApiBase = '';
+        }
         useStaticFallback = true;
         return fallbackFn();
       }
@@ -203,8 +223,19 @@ async function requestJson<T>(url: string, init: RequestInit | undefined, fallba
 
     return (await res.json()) as T;
   } catch (err) {
-    // Network error (e.g. backend offline / static deploy): fallback automatically
-    if (err instanceof TypeError) {
+    // Network error or dead tunnel timeout: fallback automatically
+    if (
+      err instanceof TypeError ||
+      (err instanceof DOMException && err.name === 'AbortError')
+    ) {
+      if (/\.trycloudflare\.com\b/i.test(customApiBase)) {
+        try {
+          localStorage.removeItem(API_BASE_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
+        customApiBase = '';
+      }
       useStaticFallback = true;
       return fallbackFn();
     }
@@ -212,15 +243,23 @@ async function requestJson<T>(url: string, init: RequestInit | undefined, fallba
   }
 }
 
-export function loginUser(identifier: string, password: string): Promise<AuthResponse> {
-  return requestJson<AuthResponse>(
+function normalizeAuthUser(user: AuthUser): AuthUser {
+  const roleUpper = String(user.role || 'CUSTOMER').trim().toUpperCase();
+  const normalizedRole: UserRole =
+    roleUpper === 'ADMIN' || roleUpper === 'LANDLORD' ? roleUpper : 'CUSTOMER';
+  return { ...user, role: normalizedRole };
+}
+
+export async function loginUser(identifier: string, password: string): Promise<AuthResponse> {
+  const res = await requestJson<AuthResponse>(
     '/api/auth/login',
     { method: 'POST', body: JSON.stringify({ identifier, password }) },
     () => staticApi.login(identifier, password)
   );
+  return { ...res, user: normalizeAuthUser(res.user) };
 }
 
-export function registerUser(payload: {
+export async function registerUser(payload: {
   fullName: string;
   email: string;
   phone: string;
@@ -229,19 +268,21 @@ export function registerUser(payload: {
   zaloPhone?: string;
   quickPin?: string;
 }): Promise<AuthResponse> {
-  return requestJson<AuthResponse>(
+  const res = await requestJson<AuthResponse>(
     '/api/auth/register',
     { method: 'POST', body: JSON.stringify(payload) },
     () => staticApi.register(payload)
   );
+  return { ...res, user: normalizeAuthUser(res.user) };
 }
 
-export function fetchCurrentUser(): Promise<{ user: AuthUser }> {
-  return requestJson<{ user: AuthUser }>(
+export async function fetchCurrentUser(): Promise<{ user: AuthUser }> {
+  const res = await requestJson<{ user: AuthUser }>(
     '/api/auth/me',
     undefined,
     () => staticApi.me(getStoredToken())
   );
+  return { user: normalizeAuthUser(res.user) };
 }
 
 export function verifyQuickPin(pin: string): Promise<{ valid: boolean; message: string }> {
