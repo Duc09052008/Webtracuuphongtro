@@ -1,5 +1,6 @@
 using Dapper;
 using Microsoft.Data.SqlClient;
+using NexusServer.Auth;
 
 namespace NexusServer.Data;
 
@@ -208,6 +209,78 @@ public static class SchemaInitializer
             SET BankBin = N'VCB', BankAccountNo = N'0121000889922', BankAccountName = N'TRAN THI LAN ANH'
             WHERE Email = N'chutro.amata@nexus.vn' AND BankBin IS NULL;
             """);
+
+        // Ensure 3 additional regional Landlord accounts exist & map their ward clusters cleanly (idempotent)
+        var defaultPwHash = SecurityService.HashPassword("Nexus@123");
+        var defaultPinHash = SecurityService.HashPassword("2026");
+        var regionalLandlords = new[]
+        {
+            (
+                Email: "chutro.anbinh@nexus.vn",
+                FullName: "Chú Hùng - Nhà trọ KCN Biên Hòa 2 & Hố Nai",
+                Phone: "0938112244",
+                BankBin: "MB",
+                BankAccNo: "0938112244",
+                BankAccName: "NGUYEN VAN HUNG",
+                WardNames: new[] { "P. An Bình", "P. Hố Nai" }
+            ),
+            (
+                Email: "chutro.trangdai@nexus.vn",
+                FullName: "Chị Thảo - Nhà trọ ĐH Công nghệ ĐN & Thạnh Phú",
+                Phone: "0945223355",
+                BankBin: "TCB",
+                BankAccNo: "190388992211",
+                BankAccName: "LE THI THAO",
+                WardNames: new[] { "P. Trảng Dài", "Xã Thạnh Phú" }
+            ),
+            (
+                Email: "chutro.langdh@nexus.vn",
+                FullName: "Anh Khoa - Nhà trọ Làng ĐH Quốc Gia – Dĩ An",
+                Phone: "0979334466",
+                BankBin: "ACB",
+                BankAccNo: "88991122",
+                BankAccName: "PHAM DANG KHOA",
+                WardNames: new[] { "P. Đông Hòa" }
+            )
+        };
+
+        foreach (var ll in regionalLandlords)
+        {
+            var existingLlId = await conn.QuerySingleOrDefaultAsync<int?>(
+                "SELECT UserId FROM dbo.Users WHERE LOWER(Email) = LOWER(@Email)",
+                new { ll.Email });
+
+            if (!existingLlId.HasValue)
+            {
+                var newLlId = await conn.QuerySingleAsync<int>("""
+                    INSERT INTO dbo.Users (FullName, Email, Phone, PasswordHash, Role, ZaloPhone, QuickPin, IsVerified, IsActive, BankBin, BankAccountNo, BankAccountName)
+                    OUTPUT INSERTED.UserId
+                    VALUES (@FullName, @Email, @Phone, @PasswordHash, N'LANDLORD', @Phone, @QuickPin, 1, 1, @BankBin, @BankAccNo, @BankAccName)
+                    """,
+                    new
+                    {
+                        ll.FullName,
+                        ll.Email,
+                        ll.Phone,
+                        PasswordHash = defaultPwHash,
+                        QuickPin = defaultPinHash,
+                        ll.BankBin,
+                        ll.BankAccNo,
+                        ll.BankAccName
+                    });
+
+                await conn.ExecuteAsync("""
+                    UPDATE r
+                    SET r.OwnerUserId = @NewOwnerId,
+                        r.ZaloPhone = @Phone,
+                        r.ContactName = @FullName
+                    FROM dbo.Rooms r
+                    INNER JOIN dbo.Wards w ON w.WardId = r.WardId
+                    WHERE w.Name IN @WardNames;
+                    """,
+                    new { NewOwnerId = newLlId, ll.Phone, ll.FullName, ll.WardNames });
+            }
+        }
 
         var existingCount = await conn.QuerySingleAsync<int>("SELECT COUNT(*) FROM dbo.RoomTenants");
         if (existingCount == 0)

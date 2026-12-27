@@ -35,7 +35,7 @@ import type {
   Amenity,
 } from './types';
 
-const STORAGE_KEY = 'nexus_static_db_v10';
+const STORAGE_KEY = 'nexus_static_db_v11';
 const TOKEN_PREFIX = 'nexus-static-token:';
 
 interface StoredUser extends AuthUser {
@@ -219,6 +219,9 @@ function createInitialDb(): StaticDbState {
     { userId: 3, fullName: 'Cô Lan - Nhà trọ Bửu Long', email: 'chutro.buulong@nexus.vn', phone: '0909445566', password: 'Nexus@123', role: 'LANDLORD', zaloPhone: '0909445566', quickPin: '1234', isVerified: true, isActive: true, hasQuickPin: true },
     { userId: 4, fullName: 'Trần Nguyễn Thanh Đức', email: 'admin@nexus.vn', phone: '0901002026', password: 'Admin@2026', role: 'ADMIN', zaloPhone: '0901002026', quickPin: '2026', isVerified: true, isActive: true, hasQuickPin: true },
     { userId: 5, fullName: 'Anh Minh - Điều phối Cụm KCN', email: 'chutro.dongnai@nexus.vn', phone: '0905667788', password: 'Nexus@123', role: 'LANDLORD', zaloPhone: '0905667788', quickPin: '2026', isVerified: true, isActive: true, hasQuickPin: true },
+    { userId: 6, fullName: 'Chú Hùng - Nhà trọ KCN Biên Hòa 2 & Hố Nai', email: 'chutro.anbinh@nexus.vn', phone: '0938112244', password: 'Nexus@123', role: 'LANDLORD', zaloPhone: '0938112244', quickPin: '2026', isVerified: true, isActive: true, hasQuickPin: true, bankBin: 'MB', bankAccountNo: '0938112244', bankAccountName: 'NGUYEN VAN HUNG' },
+    { userId: 7, fullName: 'Chị Thảo - Nhà trọ ĐH Công nghệ ĐN & Thạnh Phú', email: 'chutro.trangdai@nexus.vn', phone: '0945223355', password: 'Nexus@123', role: 'LANDLORD', zaloPhone: '0945223355', quickPin: '2026', isVerified: true, isActive: true, hasQuickPin: true, bankBin: 'TCB', bankAccountNo: '190388992211', bankAccountName: 'LE THI THAO' },
+    { userId: 8, fullName: 'Anh Khoa - Nhà trọ Làng ĐH Quốc Gia – Dĩ An', email: 'chutro.langdh@nexus.vn', phone: '0979334466', password: 'Nexus@123', role: 'LANDLORD', zaloPhone: '0979334466', quickPin: '2026', isVerified: true, isActive: true, hasQuickPin: true, bankBin: 'ACB', bankAccountNo: '88991122', bankAccountName: 'PHAM DANG KHOA' },
   ];
 
   const seedSpecs: {
@@ -292,7 +295,15 @@ function createInitialDb(): StaticDbState {
 
   const rooms: Room[] = seedSpecs.map((s, idx) => {
     const id = idx + 1;
-    const owner = users.find((u) => u.userId === s.ownerId)!;
+    const resolvedOwnerId =
+      s.wardId === 5 || s.wardId === 12
+        ? 6
+        : s.wardId === 4 || s.wardId === 11
+        ? 7
+        : s.wardId === 10
+        ? 8
+        : s.ownerId;
+    const owner = users.find((u) => u.userId === resolvedOwnerId)!;
     const ward = wards.find((w) => w.wardId === s.wardId)!;
     const lm = landmarks.find((l) => l.landmarkId === s.landmarkId)!;
     const imgs = makeRoomImages(id);
