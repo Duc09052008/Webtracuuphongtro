@@ -2253,20 +2253,27 @@ export const staticApi = {
         user.hasQuickPin = true;
       }
     }
-    if (payload.fullName?.trim()) user.fullName = payload.fullName.trim();
+    const nextFullName = payload.fullName?.trim() || null;
+    if (nextFullName) user.fullName = nextFullName;
+    let nextZalo: string | null = null;
     if (payload.zaloPhone?.trim()) {
       const cleanZalo = payload.zaloPhone.trim();
       if (!isValidVnPhone(cleanZalo)) throw new Error('Số Zalo phải gồm đúng 10 chữ số bắt đầu bằng số 0.');
       user.zaloPhone = cleanZalo;
-      if (user.role === 'LANDLORD') {
-        const nowIso = new Date().toISOString();
-        db.rooms.forEach((r) => {
-          if (r.ownerUserId === user.userId) {
-            r.zaloPhone = cleanZalo;
-            r.updatedAt = nowIso;
+      nextZalo = cleanZalo;
+    }
+    if (user.role === 'LANDLORD' && (nextFullName || nextZalo)) {
+      const nowIso = new Date().toISOString();
+      db.rooms.forEach((r) => {
+        if (r.ownerUserId === user.userId) {
+          if (nextZalo) r.zaloPhone = nextZalo;
+          if (nextFullName) {
+            r.contactName = nextFullName;
+            r.ownerName = nextFullName;
           }
-        });
-      }
+          r.updatedAt = nowIso;
+        }
+      });
     }
     if (user.role === 'LANDLORD') {
       if (payload.bankBin !== undefined) user.bankBin = payload.bankBin.trim() || null;

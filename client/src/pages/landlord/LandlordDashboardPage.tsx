@@ -551,7 +551,7 @@ export function LandlordDashboardPage({
       onUserUpdated?.(res.user);
       await Promise.all([loadMyRooms(), onDataChanged()]);
       setProfilePin('');
-      showToast('Đã cập nhật SĐT Zalo, VietQR ngân hàng & đồng bộ sang toàn bộ phòng');
+      showToast('Đã cập nhật tên người liên hệ, SĐT Zalo & VietQR đồng bộ sang toàn bộ phòng');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Không thể cập nhật cài đặt');
     } finally {

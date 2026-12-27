@@ -349,11 +349,16 @@ public static class AuthEndpoints
                     BankAccountName = bankAccName
                 });
 
-            if (payload.Role == "LANDLORD" && zaloPhone is not null)
+            if (payload.Role == "LANDLORD" && (zaloPhone is not null || fullName is not null))
             {
-                await db.ExecuteAsync(
-                    "UPDATE dbo.Rooms SET ZaloPhone = @ZaloPhone, UpdatedAt = SYSDATETIME() WHERE OwnerUserId = @UserId",
-                    new { ZaloPhone = zaloPhone, UserId = payload.UserId });
+                await db.ExecuteAsync("""
+                    UPDATE dbo.Rooms
+                    SET ZaloPhone = COALESCE(@ZaloPhone, ZaloPhone),
+                        ContactName = COALESCE(@FullName, ContactName),
+                        UpdatedAt = SYSDATETIME()
+                    WHERE OwnerUserId = @UserId
+                    """,
+                    new { ZaloPhone = zaloPhone, FullName = fullName, UserId = payload.UserId });
             }
 
             var row = await db.QuerySingleAsync<(
