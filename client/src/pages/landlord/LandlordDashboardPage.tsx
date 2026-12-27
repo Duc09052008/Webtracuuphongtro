@@ -1646,7 +1646,7 @@ export function LandlordDashboardPage({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
                       {room && (
                         <button
                           type="button"
@@ -1736,7 +1736,7 @@ export function LandlordDashboardPage({
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
                       <button
                         type="button"
                         onClick={() => handleToggleBillPaid(bill)}
@@ -1993,7 +1993,7 @@ export function LandlordDashboardPage({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
                 {inq.customerPhone && (
                   <a
                     href={`https://zalo.me/${inq.customerPhone.replace(/\D/g, '')}`}
@@ -2386,7 +2386,8 @@ export function LandlordDashboardPage({
                   onClick={toggleEasyMode}
                   title="Phóng to chữ và nút bấm rõ ràng cho cô/chú chủ trọ lớn tuổi"
                 >
-                  <span>{easyMode ? '✓ Chế độ Chữ To' : 'Chế độ Chữ To'}</span>
+                  <span className="hidden sm:inline">{easyMode ? '✓ Chế độ Chữ To' : 'Chế độ Chữ To'}</span>
+                  <span className="sm:hidden">{easyMode ? '✓ Chữ To' : 'Chữ To'}</span>
                 </ConsoleButton>
                 <ConsoleButton
                   variant="secondary"
@@ -2394,24 +2395,25 @@ export function LandlordDashboardPage({
                   onClick={onNavigateDirectory ?? onNavigateHome}
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Xem trang khách</span>
+                  <span className="hidden sm:inline">Xem trang khách</span>
+                  <span className="sm:hidden">Trang khách</span>
                 </ConsoleButton>
                 {onLogout && (
                   <ConsoleButton
                     variant="danger"
-                    size="sm"
+                    size="icon"
                     onClick={onLogout}
+                    aria-label="Đăng xuất"
                     className="lg:hidden"
                   >
                     <LogOut className="w-3.5 h-3.5" />
-                    <span>Thoát</span>
                   </ConsoleButton>
                 )}
               </div>
             </div>
 
             {/* Mobile Nav Tabs (< lg) */}
-            <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-1">
+            <div className="lg:hidden flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-1 no-scrollbar">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active = navSection === item.key;
@@ -2458,7 +2460,7 @@ export function LandlordDashboardPage({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
                 <ConsoleButton variant="secondary" size="md" onClick={handleExportCsv}>
                   <FileSpreadsheet className="w-4 h-4 text-[#0D6E66]" />
                   <span>Xuất Excel</span>

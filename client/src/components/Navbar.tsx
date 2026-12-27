@@ -6,7 +6,6 @@ import {
   MapPin,
   Search,
   ShieldAlert,
-  User,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -242,25 +241,15 @@ export function Navbar({
             </>
           ) : (
             <>
-              {currentUser.role === 'CUSTOMER' && (
-                <button
-                  type="button"
-                  onClick={onNavigateSaved}
-                  className="nexus-btn inline-flex items-center gap-1.5 h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl bg-gradient-to-r from-[#0D6E66] to-[#0F766E] hover:from-[#09564F] hover:to-[#0D6E66] text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer"
-                >
-                  <User className="w-4 h-4" />
-                  <span>Tài khoản của tôi</span>
-                </button>
-              )}
-
               {currentUser.role === 'LANDLORD' && (
                 <button
                   type="button"
                   onClick={onNavigateLandlord}
-                  className="nexus-btn inline-flex items-center gap-1.5 h-9 sm:h-10 px-3.5 rounded-xl bg-gradient-to-r from-[#0D6E66] to-[#0F766E] hover:from-[#09564F] hover:to-[#0D6E66] text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer"
+                  className="nexus-btn inline-flex items-center gap-1.5 h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl bg-gradient-to-r from-[#0D6E66] to-[#0F766E] hover:from-[#09564F] hover:to-[#0D6E66] text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer"
                 >
                   <Building2 className="w-4 h-4" />
-                  <span>Quản lý phòng</span>
+                  <span className="hidden sm:inline">Quản lý phòng</span>
+                  <span className="sm:hidden">Quản lý</span>
                 </button>
               )}
 
@@ -268,14 +257,15 @@ export function Navbar({
                 <button
                   type="button"
                   onClick={onNavigateAdmin}
-                  className="nexus-btn inline-flex items-center gap-1.5 h-9 sm:h-10 px-3.5 rounded-xl bg-[#071F1E] hover:bg-[#0D2E2C] text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer"
+                  className="nexus-btn inline-flex items-center gap-1.5 h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl bg-[#071F1E] hover:bg-[#0D2E2C] text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer"
                 >
                   <ShieldAlert className="w-4 h-4 text-[#2DD4BF]" />
                   <span>Quản trị</span>
                 </button>
               )}
 
-              <div className="hidden md:flex items-center gap-2 pl-3 border-l border-[#E2E8F0]">
+              {/* Unified Clickable Avatar Profile Trigger (Desktop & Mobile — no duplicate "Tài khoản của tôi" button) */}
+              <div className="flex items-center gap-1.5 sm:gap-2 md:pl-3 md:border-l md:border-[#E2E8F0]">
                 <button
                   type="button"
                   onClick={() => {
@@ -284,15 +274,16 @@ export function Navbar({
                     else onNavigateSaved();
                   }}
                   title="Mở trang cá nhân"
-                  className="flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer text-right"
+                  aria-label="Mở trang cá nhân"
+                  className="nexus-btn flex items-center gap-2 px-1.5 sm:px-2.5 py-1 rounded-full sm:rounded-xl hover:bg-slate-100 border border-slate-200/80 md:border-transparent transition-colors cursor-pointer text-right"
                 >
-                  <div className="leading-tight">
+                  <div className="hidden md:block leading-tight">
                     <div className="text-xs font-bold text-[#0F172A] whitespace-nowrap">
                       {currentUser.fullName.split(/[–-]/)[0].trim()}
                     </div>
                     <div className="text-[11px] font-semibold text-[#0D6E66] whitespace-nowrap">{roleBadgeLabel}</div>
                   </div>
-                  <div className="w-8 h-8 rounded-full bg-[#0D6E66] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-[#0D6E66] text-white text-xs font-extrabold flex items-center justify-center shrink-0 shadow-2xs">
                     {(currentUser.fullName.trim().split(/\s+/).pop()?.[0] ?? 'U').toUpperCase()}
                   </div>
                 </button>
@@ -301,22 +292,11 @@ export function Navbar({
                   onClick={onLogout}
                   title="Đăng xuất"
                   aria-label="Đăng xuất"
-                  className="h-9 w-9 rounded-lg hover:bg-red-50 text-[#475569] hover:text-[#B91C1C] inline-flex items-center justify-center transition-colors cursor-pointer"
+                  className="h-9 w-9 rounded-xl border border-slate-200/80 md:border-transparent hover:bg-red-50 text-[#475569] hover:text-[#B91C1C] inline-flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
               </div>
-
-              {/* Mobile Visible Logout Button */}
-              <button
-                type="button"
-                onClick={onLogout}
-                title="Đăng xuất"
-                aria-label="Đăng xuất"
-                className="md:hidden h-9 w-9 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] hover:text-[#DC2626] inline-flex items-center justify-center cursor-pointer"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
             </>
           )}
         </div>

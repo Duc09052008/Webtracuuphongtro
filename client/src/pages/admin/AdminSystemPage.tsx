@@ -980,17 +980,19 @@ export function AdminSystemPage({
               )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <ConsoleButton variant="soft" size="sm" onClick={() => setPasswordModalOpen(true)}>
                 <KeyRound className="w-3.5 h-3.5" />
-                <span>Đổi mật khẩu</span>
+                <span className="hidden sm:inline">Đổi mật khẩu</span>
+                <span className="sm:hidden">Mật khẩu</span>
               </ConsoleButton>
               <ConsoleButton variant="secondary" size="sm" onClick={onNavigateHome}>
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Xem trang khách</span>
+                <span className="hidden sm:inline">Xem trang khách</span>
+                <span className="sm:hidden">Khách</span>
               </ConsoleButton>
               {onLogout && (
-                <ConsoleButton variant="danger" size="sm" onClick={onLogout} className="lg:hidden">
+                <ConsoleButton variant="danger" size="icon" onClick={onLogout} aria-label="Đăng xuất" className="lg:hidden">
                   <LogOut className="w-3.5 h-3.5" />
                 </ConsoleButton>
               )}

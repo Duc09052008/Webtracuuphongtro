@@ -287,29 +287,30 @@ export function LandingPage({
                   'Cập nhật trạng thái còn trống theo thời gian thực, dự toán trọn gói điện nước và Phiếu chốt giá minh bạch trước khi đi xem.'}
               </p>
 
-              {/* Central Unified Elevated Search Pill (Airbnb / Zillow style — zero clipped placeholder) */}
+              {/* Central Unified Elevated Search Pill (Airbnb / Zillow style — zero clipped placeholder on Desktop & Mobile) */}
               <form
                 onSubmit={handleHeroSubmit}
-                className="mt-5 bg-white rounded-full p-1.5 shadow-[0_16px_40px_-14px_rgba(0,0,0,0.45)] border border-white flex items-center gap-2"
+                className="mt-5 bg-white rounded-full p-1.5 shadow-[0_16px_40px_-14px_rgba(0,0,0,0.45)] border border-white flex items-center gap-1.5 sm:gap-2"
               >
                 <div className="relative flex-1 min-w-0 flex items-center">
-                  <Search className="w-4.5 h-4.5 text-[#0D6E66] absolute left-4 pointer-events-none shrink-0" />
+                  <Search className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#0D6E66] absolute left-3.5 sm:left-4 pointer-events-none shrink-0" />
                   <input
                     type="text"
                     value={heroQuery}
                     onChange={(e) => setHeroQuery(e.target.value)}
                     aria-label="Tìm trường, KCN, phường hoặc mã phòng"
-                    placeholder="Nhập tên trường, KCN, phường hoặc #P102"
-                    className="w-full h-11 pl-11 pr-3 text-sm sm:text-[15px] text-[#0F172A] placeholder:text-slate-500 bg-transparent outline-none font-medium"
+                    placeholder="Nhập trường, KCN, phường hoặc #P102"
+                    className="w-full h-10 sm:h-11 pl-10 sm:pl-11 pr-2 sm:pr-3 text-xs sm:text-[15px] text-[#0F172A] placeholder:text-slate-500 bg-transparent outline-none font-medium"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="nexus-btn h-11 px-5 sm:px-6 rounded-full bg-gradient-to-r from-[#0D6E66] to-[#0F766E] hover:from-[#09564F] hover:to-[#0D6E66] text-white text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-sm shrink-0 cursor-pointer"
+                  className="nexus-btn h-10 sm:h-11 px-4 sm:px-6 rounded-full bg-gradient-to-r from-[#0D6E66] to-[#0F766E] hover:from-[#09564F] hover:to-[#0D6E66] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-sm shrink-0 cursor-pointer"
                 >
-                  <span>Tìm phòng</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <span>Tìm</span>
+                  <span className="hidden sm:inline">phòng</span>
+                  <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </button>
               </form>
 
