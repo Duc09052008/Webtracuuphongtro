@@ -21,6 +21,7 @@ import {
   Pencil,
   Phone,
   Plus,
+  Printer,
   QrCode,
   Receipt,
   RefreshCw,
@@ -35,6 +36,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   checkoutRoomTenant,
@@ -73,6 +75,7 @@ import type {
   Ward,
 } from '../../types';
 import {
+  buildVietQrUrl,
   daysUntilDate,
   formatDistance,
   formatMoney,
@@ -190,6 +193,7 @@ export function LandlordDashboardPage({
 
   const [leadSearch, setLeadSearch] = useState('');
   const [leadStatusFilter, setLeadStatusFilter] = useState<'ALL' | LeadStatus>('ALL');
+  const [zaloTemplateRoomId, setZaloTemplateRoomId] = useState<number>(0);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [bulkConfirming, setBulkConfirming] = useState(false);
   const [inlinePriceRoomId, setInlinePriceRoomId] = useState<number | null>(null);
@@ -803,8 +807,6 @@ export function LandlordDashboardPage({
     { key: 'inquiries', label: 'Lịch hẹn xem phòng', icon: CalendarDays, badge: newLeadsCount || undefined },
     { key: 'zalo', label: 'Kết nối Zalo', icon: MessageSquare },
   ];
-
-  const zaloPhoneDigits = (currentUser.zaloPhone || currentUser.phone || '').replace(/\D/g, '');
 
   const handleCopyRoomPost = (room: Room) => {
     const shareUrl = `${window.location.origin}${window.location.pathname}#/phong/${room.roomCode.replace(/^#/, '')}`;
@@ -2089,168 +2091,452 @@ export function LandlordDashboardPage({
     </section>
   );
 
-  const renderZaloWorkspace = () => (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 shadow-2xs space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-[#EFF6FF] text-[#004EC4] flex items-center justify-center">
-            <MessageSquare className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-extrabold text-[#0F172A]">Cấu hình Hotline Zalo &amp; Bảo mật PIN</h2>
-            <p className="text-xs text-[#64748B]">
-              Số Zalo này được gắn tự động vào nút &ldquo;Liên hệ Zalo&rdquo; và mã QR của tất cả phòng thuộc tài khoản bạn.
-            </p>
-          </div>
-        </div>
+  const handlePrintZaloPoster = () => {
+    const cleanDigits = (profileZalo || currentUser.zaloPhone || currentUser.phone || '').replace(/\D/g, '');
+    if (!cleanDigits) {
+      showToast('Vui lòng nhập số Hotline Zalo hợp lệ trước khi in.');
+      return;
+    }
+    const zaloUrl = `https://zalo.me/${cleanDigits}`;
+    const qrApiImg = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=10&data=${encodeURIComponent(zaloUrl)}`;
+    const availCount = rooms.filter((r) => r.status === 'AVAILABLE').length;
+    const win = window.open('', '_blank', 'width=680,height=840');
+    if (!win) {
+      showToast('Trình duyệt đang chặn cửa sổ in. Vui lòng cho phép pop-up để in bảng QR.');
+      return;
+    }
+    win.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Bảng QR Zalo - ${profileName || currentUser.fullName}</title>
+      <style>
+        body{font-family:system-ui,-apple-system,sans-serif;margin:0;padding:32px;background:#fff;color:#0f172a;display:flex;justify-content:center}
+        .poster{width:100%;max-width:520px;border:3px solid #0D6E66;border-radius:24px;padding:32px;text-align:center}
+        .badge{display:inline-block;background:#ECFDF8;color:#0D6E66;border:1px solid #99F6E4;padding:6px 16px;border-radius:999px;font-weight:800;font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+        h1{margin:16px 0 6px;font-size:26px;font-weight:900}
+        .sub{margin:0 0 20px;color:#475569;font-size:15px}
+        .qr-box{display:inline-block;padding:16px;border:2px dashed #0D6E66;border-radius:20px;background:#fff;margin:8px 0 18px}
+        .phone{font-size:28px;font-weight:900;color:#0068FF;letter-spacing:.03em;margin:6px 0}
+        .hint{margin:10px 0 0;font-size:14px;color:#334155;line-height:1.5}
+        .foot{margin-top:22px;padding-top:14px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748B}
+        @media print{body{padding:0}.poster{border-width:2px}}
+      </style></head><body>
+      <div class="poster">
+        <div class="badge">Phòng Trọ Nexus · Chính Chủ Xác Thực</div>
+        <h1>CHO THUÊ PHÒNG TRỌ</h1>
+        <p class="sub">${(profileName || currentUser.fullName).replace(/</g, '&lt;')} · Hiện có ${availCount} phòng còn trống</p>
+        <div class="qr-box"><img src="${qrApiImg}" width="260" height="260" alt="QR Zalo" /></div>
+        <div class="phone">Zalo / ĐT: ${cleanDigits}</div>
+        <p class="hint">Mở Zalo quét mã QR để xem hình thật, bảng giá điện nước minh bạch và hẹn xem phòng ngay — không qua môi giới.</p>
+        <div class="foot">Đồng bộ trạng thái phòng trống trực tiếp từ hệ thống Phòng Trọ Nexus</div>
+      </div>
+      <script>window.onload=function(){setTimeout(function(){window.print();},400);};</script>
+    </body></html>`);
+    win.document.close();
+  };
 
-        <form onSubmit={handleSaveProfile} className="space-y-3.5 pt-2 border-t border-[#F1F5F9]">
-          <div>
-            <label className="block text-xs font-bold text-[#334155] mb-1">Tên hiển thị Chủ trọ</label>
-            <input
-              type="text"
-              required
-              value={profileName}
-              onChange={(e) => setProfileName(e.target.value)}
-              className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-medium"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-[#334155] mb-1">Hotline Zalo nhận tin khách thuê</label>
-            <input
-              type="tel"
-              required
-              value={profileZalo}
-              onChange={(e) => setProfileZalo(e.target.value)}
-              className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-bold text-[#0068FF]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-[#334155] mb-1">Đổi mã PIN 4 số (để trống nếu giữ nguyên)</label>
-            <input
-              type="text"
-              maxLength={4}
-              value={profilePin}
-              onChange={(e) => setProfilePin(e.target.value.replace(/\D/g, ''))}
-              placeholder="VD: 2026"
-              className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-bold"
-            />
-          </div>
+  const renderZaloWorkspace = () => {
+    const liveZaloDigits = (profileZalo || currentUser.zaloPhone || currentUser.phone || '').replace(/\D/g, '');
+    const liveZaloUrl = `https://zalo.me/${liveZaloDigits}`;
+    const selectedTplRoom =
+      rooms.find((r) => r.roomId === zaloTemplateRoomId) ??
+      rooms.find((r) => r.status === 'AVAILABLE') ??
+      rooms[0] ??
+      null;
+    const otherAvailRooms = rooms.filter(
+      (r) => r.status === 'AVAILABLE' && (!selectedTplRoom || r.roomId !== selectedTplRoom.roomId)
+    );
+    const liveBankLabel = VIET_BANKS.find((b) => b.bin === profileBankBin)?.label ?? profileBankBin;
+    const previewVietQrUrl =
+      profileBankBin && profileBankAccountNo.trim().length >= 5
+        ? buildVietQrUrl(
+            profileBankBin,
+            profileBankAccountNo.trim(),
+            profileBankAccountName.trim() || profileName || currentUser.fullName,
+            selectedTplRoom?.monthlyPrice ?? 1800000,
+            `THUE PHONG ${selectedTplRoom?.roomCode?.replace(/^#/, '') || 'NEXUS'}`
+          )
+        : null;
 
-          <div className="pt-3 border-t border-[#F1F5F9] space-y-3">
-            <div>
-              <div className="text-xs font-extrabold text-[#0F172A]">Tài khoản Ngân hàng nhận tiền trọ (VietQR)</div>
-              <p className="text-[11px] text-[#64748B]">
-                Khách thuê có thể quét mã VietQR tự động điền đúng số tiền &amp; nội dung phòng mỗi tháng.
-              </p>
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-[#334155] mb-1">Ngân hàng</label>
-              <select
-                value={profileBankBin}
-                onChange={(e) => setProfileBankBin(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] bg-white text-sm font-semibold"
-              >
-                <option value="">-- Chưa cấu hình VietQR --</option>
-                {VIET_BANKS.map((b) => (
-                  <option key={b.bin} value={b.bin}>
-                    {b.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-[#334155] mb-1">Số tài khoản</label>
-                <input
-                  type="text"
-                  value={profileBankAccountNo}
-                  onChange={(e) => setProfileBankAccountNo(e.target.value.replace(/\s+/g, ''))}
-                  placeholder="VD: 0901234567"
-                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-bold"
-                />
+    const shareRoomLink = selectedTplRoom
+      ? `${window.location.origin}${window.location.pathname}#/phong/${selectedTplRoom.roomCode.replace(/^#/, '')}`
+      : `${window.location.origin}${window.location.pathname}`;
+
+    const quickTemplates = selectedTplRoom
+      ? [
+          {
+            id: 'quote',
+            title: 'Báo giá & Mời xem phòng',
+            badge: 'Hay dùng nhất',
+            text: `Chào bạn, phòng ${selectedTplRoom.roomCode} (${selectedTplRoom.title}) hiện ${selectedTplRoom.status === 'AVAILABLE' ? 'CÒN TRỐNG' : 'ĐÃ NHẬN CỌC'} nha!\n• Giá thuê: ${formatPriceVnd(selectedTplRoom.monthlyPrice)} (${selectedTplRoom.areaSqm}m²)\n• Điện: ${formatMoney(selectedTplRoom.electricityPrice)}/kWh • Nước: ${formatMoney(selectedTplRoom.waterPrice)}${selectedTplRoom.waterBillingType === 'PER_PERSON' ? '/người' : '/m³'}\n• Địa chỉ: ${selectedTplRoom.address || selectedTplRoom.wardName}\n• Xem ảnh thật & dự toán phí: ${shareRoomLink}\nBạn muốn ghé xem phòng khung giờ nào nhắn mình giữ lịch nhé!`,
+          },
+          {
+            id: 'schedule',
+            title: 'Xác nhận lịch hẹn xem phòng',
+            badge: 'Chốt lịch',
+            text: `Mình xác nhận lịch hẹn xem phòng ${selectedTplRoom.roomCode} tại ${selectedTplRoom.address || selectedTplRoom.wardName}.\nTrước khi qua khoảng 15 phút bạn gọi/nhắn Zalo ${liveZaloDigits} để mình ra mở cổng đón nhé!`,
+          },
+          {
+            id: 'deposit',
+            title: 'Gửi STK VietQR đặt cọc giữ phòng',
+            badge: 'Giữ phòng',
+            text: `Để giữ phòng ${selectedTplRoom.roomCode} (${formatPriceVnd(selectedTplRoom.monthlyPrice)}), tiền cọc giữ phòng là ${formatMoney(selectedTplRoom.depositAmount)}.${
+              profileBankBin && profileBankAccountNo
+                ? `\n• Ngân hàng: ${liveBankLabel}\n• STK: ${profileBankAccountNo}\n• Chủ TK: ${profileBankAccountName || profileName}\n• Nội dung CK: COC PHONG ${selectedTplRoom.roomCode.replace(/^#/, '')}`
+                : '\n(Chủ trọ vui lòng điền STK ngân hàng bên trái để tự động chèn STK vào mẫu này)'
+            }\nChuyển xong bạn gửi ảnh biên lai để mình khóa phòng ngay trên hệ thống nhé!`,
+          },
+          {
+            id: 'alt',
+            title: 'Báo hết phòng & Gợi ý phòng trống khác',
+            badge: `${otherAvailRooms.length} phòng trống`,
+            text:
+              otherAvailRooms.length > 0
+                ? `Cảm ơn bạn đã quan tâm phòng ${selectedTplRoom.roomCode}! Hiện phòng này vừa có khách đặt cọc, nhưng bên mình vẫn còn các phòng tương tự đang trống:\n${otherAvailRooms
+                    .slice(0, 3)
+                    .map((r) => `• ${r.roomCode}: ${formatPriceVnd(r.monthlyPrice)} (${r.areaSqm}m² · ${r.wardName})`)
+                    .join('\n')}\nBạn xem ưng căn nào nhắn mình gửi ảnh chi tiết & hẹn xem ngay nha!`
+                : `Cảm ơn bạn đã quan tâm phòng ${selectedTplRoom.roomCode}! Hiện dãy trọ bên mình tạm kín phòng, khi có phòng trống mới mình sẽ báo bạn ngay nhé!`,
+          },
+        ]
+      : [];
+
+    return (
+      <div className="space-y-5">
+        {/* Top Row: Live Zalo QR Card + VietQR Preview */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* Left 7 Cols: Hotline Zalo + PIN + VietQR Form */}
+          <section className="lg:col-span-7 nexus-surface rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#0068FF] border border-[#BFDBFE] flex items-center justify-center shrink-0">
+                <MessageSquare className="w-5 h-5" />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#334155] mb-1">Tên chủ tài khoản (không dấu)</label>
-                <input
-                  type="text"
-                  value={profileBankAccountName}
-                  onChange={(e) => setProfileBankAccountName(e.target.value.toUpperCase())}
-                  placeholder="TRAN THI LAN ANH"
-                  className="w-full h-10 px-3 rounded-lg border border-[#E2E8F0] text-sm font-semibold uppercase"
-                />
+                <h2 className="text-base font-extrabold text-[#0F172A]">Cấu hình Hotline Zalo, Mã PIN &amp; VietQR</h2>
+                <p className="text-xs text-[#64748B]">
+                  Lưu 1 lần — tự đồng bộ tên liên hệ, SĐT Zalo &amp; mã QR lên toàn bộ {rooms.length} phòng của bạn.
+                </p>
               </div>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-2">
-            <button
-              type="submit"
-              disabled={savingProfile}
-              className="py-2.5 px-6 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-bold cursor-pointer"
-            >
-              {savingProfile ? 'Đang lưu...' : 'Lưu cấu hình Zalo & VietQR'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPasswordModalOpen(true)}
-              className="py-2.5 px-4 rounded-xl border border-[#CBD5E1] bg-white hover:border-[#0F766E] text-[#334155] text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <KeyRound className="w-4 h-4 text-[#0F766E]" />
-              <span>Đổi mật khẩu</span>
-            </button>
-            <a
-              href={`https://zalo.me/${zaloPhoneDigits}`}
-              target="_blank"
-              rel="noreferrer"
-              className="py-2.5 px-5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-blue-100 text-[#004EC4] text-sm font-bold inline-flex items-center gap-1.5"
-            >
-              <span>Kiểm tra link Zalo.me</span>
-              <ExternalLink className="w-4 h-4" />
-            </a>
-          </div>
-        </form>
-      </section>
+            <form onSubmit={handleSaveProfile} className="space-y-3.5 pt-2 border-t border-slate-100">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-bold text-[#334155] mb-1">Tên người liên hệ (Chủ trọ)</label>
+                  <input
+                    type="text"
+                    required
+                    value={profileName}
+                    onChange={(e) => setProfileName(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#0D6E66] outline-none text-sm font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#334155] mb-1">Hotline Zalo nhận tin khách</label>
+                  <input
+                    type="tel"
+                    required
+                    value={profileZalo}
+                    onChange={(e) => setProfileZalo(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#0D6E66] outline-none text-sm font-bold text-[#0068FF] nexus-num"
+                  />
+                </div>
+              </div>
 
-      <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 shadow-2xs space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h3 className="text-base font-extrabold text-[#0F172A]">Phòng đang có khách hỏi Zalo nhiều</h3>
-            <p className="text-xs text-[#64748B]">Thống kê lượt bấm liên hệ từ giao diện người tìm trọ</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setNavSection('inquiries')}
-            className="text-xs font-bold text-[#0068FF] hover:underline cursor-pointer"
-          >
-            Xem tất cả lịch hẹn ({inquiries.length}) →
-          </button>
-        </div>
+              <div>
+                <label className="block text-xs font-bold text-[#334155] mb-1">Đổi mã PIN 4 số (để trống nếu giữ nguyên)</label>
+                <input
+                  type="text"
+                  maxLength={4}
+                  value={profilePin}
+                  onChange={(e) => setProfilePin(e.target.value.replace(/\D/g, ''))}
+                  placeholder="VD: 2026"
+                  className="w-full sm:w-56 h-10 px-3 rounded-xl border border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#0D6E66] outline-none text-sm font-bold nexus-num"
+                />
+              </div>
 
-        <div className="divide-y divide-[#F1F5F9]">
-          {[...rooms]
-            .sort((a, b) => b.inquiryCount - a.inquiryCount)
-            .slice(0, 5)
-            .map((r) => (
-              <div key={r.roomId} className="py-3 flex items-center justify-between gap-3">
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <span className="px-2 py-0.5 rounded bg-[#F1F5F9] text-xs font-extrabold text-[#0F172A] shrink-0 mt-0.5">
-                    {r.roomCode}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-[#0F172A] leading-snug">{r.title}</p>
-                    <p className="text-xs text-[#475569] mt-0.5">{r.wardName}</p>
+              <div className="pt-3 border-t border-slate-100 space-y-3">
+                <div>
+                  <div className="text-xs font-extrabold text-[#0F172A]">Tài khoản Ngân hàng nhận tiền trọ (VietQR)</div>
+                  <p className="text-[11px] text-[#64748B]">
+                    Tự động sinh mã VietQR điền sẵn số tiền &amp; nội dung phòng cho khách quét mỗi tháng.
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#334155] mb-1">Ngân hàng</label>
+                  <select
+                    value={profileBankBin}
+                    onChange={(e) => setProfileBankBin(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#0D6E66] outline-none text-sm font-semibold"
+                  >
+                    <option value="">-- Chưa cấu hình VietQR --</option>
+                    {VIET_BANKS.map((b) => (
+                      <option key={b.bin} value={b.bin}>
+                        {b.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-[#334155] mb-1">Số tài khoản</label>
+                    <input
+                      type="text"
+                      value={profileBankAccountNo}
+                      onChange={(e) => setProfileBankAccountNo(e.target.value.replace(/\s+/g, ''))}
+                      placeholder="VD: 0901234567"
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#0D6E66] outline-none text-sm font-bold nexus-num"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#334155] mb-1">Tên chủ tài khoản (không dấu)</label>
+                    <input
+                      type="text"
+                      value={profileBankAccountName}
+                      onChange={(e) => setProfileBankAccountName(e.target.value.toUpperCase())}
+                      placeholder="TRAN THI LAN ANH"
+                      className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-[#F8FAFC] focus:bg-white focus:border-[#0D6E66] outline-none text-sm font-semibold uppercase"
+                    />
                   </div>
                 </div>
-                <span className="px-3 py-1 rounded-full bg-[#EFF6FF] text-[#004EC4] text-xs font-bold shrink-0">
-                  {r.inquiryCount} lượt hỏi
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-2">
+                <ConsoleButton type="submit" variant="primary" size="md" disabled={savingProfile}>
+                  <span>{savingProfile ? 'Đang lưu...' : 'Lưu cấu hình Zalo & VietQR'}</span>
+                </ConsoleButton>
+                <ConsoleButton variant="secondary" size="md" onClick={() => setPasswordModalOpen(true)}>
+                  <KeyRound className="w-4 h-4 text-[#0D6E66]" />
+                  <span>Đổi mật khẩu</span>
+                </ConsoleButton>
+              </div>
+            </form>
+          </section>
+
+          {/* Right 5 Cols: Live Zalo QR Poster Card + Live VietQR Preview */}
+          <div className="lg:col-span-5 space-y-5">
+            {/* Live Zalo QR & Printable Gate Poster */}
+            <section className="nexus-surface rounded-2xl p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-[#0F172A]">Mã QR Zalo dán cổng trọ</h3>
+                  <p className="text-xs text-slate-500">Khách đi ngang quét QR là nhắn thẳng Zalo của bạn</p>
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#ECFDF8] border border-[#99F6E4] text-[11px] font-bold text-[#0D6E66] shrink-0">
+                  Trực tiếp
                 </span>
               </div>
-            ))}
+
+              <div className="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/80">
+                <div className="p-2.5 rounded-xl bg-white border border-slate-200 shadow-2xs shrink-0">
+                  <QRCodeSVG value={liveZaloUrl} size={112} level="M" />
+                </div>
+                <div className="min-w-0 flex-1 space-y-2 text-center sm:text-left">
+                  <div className="text-xs font-bold text-[#0F172A] truncate">{profileName || currentUser.fullName}</div>
+                  <div className="text-sm font-extrabold text-[#0068FF] nexus-num">{liveZaloDigits || 'Chưa có SĐT'}</div>
+                  <div className="text-[11px] text-slate-500 truncate">{liveZaloUrl}</div>
+                  <div className="flex flex-wrap justify-center sm:justify-start gap-1.5 pt-1">
+                    <ConsoleButton
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(liveZaloUrl).catch(() => {});
+                        showToast(`Đã copy link ${liveZaloUrl}`);
+                      }}
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy link</span>
+                    </ConsoleButton>
+                    <ConsoleButton variant="soft" size="sm" onClick={handlePrintZaloPoster}>
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>In bảng QR</span>
+                    </ConsoleButton>
+                  </div>
+                </div>
+              </div>
+
+              <a
+                href={liveZaloUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="nexus-btn w-full h-9 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] hover:bg-blue-100 text-[#0068FF] text-xs font-bold inline-flex items-center justify-center gap-1.5"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>Mở kiểm tra Zalo.me/{liveZaloDigits}</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </section>
+
+            {/* Live VietQR Verification Card */}
+            <section className="nexus-surface rounded-2xl p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-extrabold text-[#0F172A]">Xem trước mã VietQR nhận tiền</h3>
+                  <p className="text-[11px] text-slate-500">Quét thử bằng app ngân hàng để chắc chắn đúng STK</p>
+                </div>
+                <QrCode className="w-4 h-4 text-[#0D6E66] shrink-0" />
+              </div>
+
+              {previewVietQrUrl ? (
+                <div className="flex items-center gap-3.5 p-3 rounded-xl bg-[#F8FAFC] border border-slate-200/80">
+                  <img
+                    src={previewVietQrUrl}
+                    alt="Xem trước VietQR"
+                    className="w-24 h-24 rounded-lg object-contain bg-white border border-slate-200 p-1 shrink-0"
+                  />
+                  <div className="min-w-0 text-xs space-y-1">
+                    <div className="font-extrabold text-[#0F172A] truncate">{liveBankLabel}</div>
+                    <div className="font-bold text-[#0D6E66] nexus-num">{profileBankAccountNo}</div>
+                    <div className="text-[11px] text-slate-600 uppercase truncate">
+                      {profileBankAccountName || profileName}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500 text-center">
+                  Chọn Ngân hàng &amp; nhập Số tài khoản bên trái để xem trước mã VietQR ngay tại đây.
+                </div>
+              )}
+            </section>
+          </div>
         </div>
-      </section>
-    </div>
-  );
+
+        {/* Bottom Row: 1-Click Quick Reply Templates + Top Inquiry Rooms */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* Left 7 Cols: 4 1-Click Zalo Quick Reply Templates */}
+          <section className="lg:col-span-7 nexus-surface rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-extrabold text-[#0F172A]">Mẫu tin nhắn trả lời nhanh Zalo (1 chạm)</h3>
+                <p className="text-xs text-slate-500">Chọn phòng để tự điền giá, địa chỉ, điện nước &amp; STK — bấm Copy dán thẳng Zalo</p>
+              </div>
+              {rooms.length > 0 && (
+                <select
+                  value={selectedTplRoom?.roomId ?? ''}
+                  onChange={(e) => setZaloTemplateRoomId(Number(e.target.value))}
+                  aria-label="Chọn phòng cho mẫu tin nhắn"
+                  className="h-9 px-3 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs font-bold text-[#0F172A] outline-none focus:border-[#0D6E66] shrink-0"
+                >
+                  {rooms.map((r) => (
+                    <option key={r.roomId} value={r.roomId}>
+                      {r.roomCode} · {formatPriceVnd(r.monthlyPrice)} ({r.status === 'AVAILABLE' ? 'Trống' : 'Đã cọc'})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            {quickTemplates.length === 0 ? (
+              <p className="text-xs text-slate-500 py-4 text-center">Chưa có phòng nào để tạo mẫu tin nhắn.</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {quickTemplates.map((tpl) => (
+                  <div
+                    key={tpl.id}
+                    className="rounded-xl border border-slate-200 bg-[#F8FAFC] p-3.5 flex flex-col justify-between gap-3"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-extrabold text-[#0F172A]">{tpl.title}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-[#0D6E66] shrink-0">
+                          {tpl.badge}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 leading-relaxed whitespace-pre-line line-clamp-4">
+                        {tpl.text}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 pt-2 border-t border-slate-200/70">
+                      <ConsoleButton
+                        variant="primary"
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(tpl.text).catch(() => {});
+                          showToast(`Đã copy mẫu "${tpl.title}" (${selectedTplRoom?.roomCode})`);
+                        }}
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy mẫu</span>
+                      </ConsoleButton>
+                      <a
+                        href={liveZaloUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(tpl.text).catch(() => {});
+                          showToast(`Đã copy mẫu & mở Zalo`);
+                        }}
+                        className="nexus-btn h-9 px-3 rounded-xl bg-[#EFF6FF] hover:bg-blue-100 border border-[#BFDBFE] text-[#0068FF] text-xs font-bold inline-flex items-center gap-1 shrink-0"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>Zalo</span>
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Right 5 Cols: Top Rooms with 1-Click Actions */}
+          <section className="lg:col-span-5 nexus-surface rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-extrabold text-[#0F172A]">Phòng có khách hỏi Zalo nhiều</h3>
+                <p className="text-xs text-slate-500">Bấm copy bài đăng hoặc mở lịch hẹn ngay</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNavSection('inquiries')}
+                className="text-xs font-bold text-[#0D6E66] hover:underline cursor-pointer shrink-0"
+              >
+                Lịch hẹn ({inquiries.length}) →
+              </button>
+            </div>
+
+            <div className="divide-y divide-slate-100">
+              {[...rooms]
+                .sort((a, b) => b.inquiryCount - a.inquiryCount)
+                .slice(0, 5)
+                .map((r) => (
+                  <div key={r.roomId} className="py-3 flex items-center justify-between gap-2.5">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[11px] font-extrabold text-[#0F172A] shrink-0 mt-0.5">
+                        {r.roomCode}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-bold text-[#0F172A] line-clamp-1">{r.title}</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          {r.wardName} · <strong className="text-[#0D6E66] nexus-num">{formatPriceVnd(r.monthlyPrice)}</strong>
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyRoomPost(r)}
+                        title="Copy bài đăng chuẩn Zalo/FB"
+                        className="w-8 h-8 rounded-lg border border-slate-200 hover:border-[#0D6E66] text-slate-600 hover:text-[#0D6E66] inline-flex items-center justify-center cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLeadSearch(r.roomCode);
+                          setNavSection('inquiries');
+                        }}
+                        className="px-2.5 py-1 rounded-full bg-[#EFF6FF] hover:bg-blue-100 border border-[#BFDBFE] text-[#0068FF] text-[11px] font-bold cursor-pointer nexus-num"
+                      >
+                        {r.inquiryCount} hỏi
+                      </button>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </section>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] relative">
